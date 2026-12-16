@@ -1,5 +1,6 @@
 export { analyzeSource, createRules } from "./analyze";
 export type { AnalyzeOptions } from "./analyze";
+export { analyzableSource, erbToRuby } from "./template";
 export { isTestFile, LANGUAGES, languageFromFileName } from "./languages";
 export { createDeepNestingRule, DEEP_NESTING_RULE_ID, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 export {

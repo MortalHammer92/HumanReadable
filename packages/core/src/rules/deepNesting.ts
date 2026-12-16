@@ -1,4 +1,4 @@
-import { functionName } from "../syntax";
+import { functionName, isTestBlockCallback } from "../syntax";
 import type { CodeNode, Issue, LanguageSpec, Rule } from "../types";
 
 export const DEEP_NESTING_RULE_ID = "HR002";
@@ -6,7 +6,7 @@ export const DEFAULT_MAX_NESTING_DEPTH = 3;
 
 /** True when the node opens a new level of nesting (an `else if` only continues a chain). */
 function opensNestingLevel(node: CodeNode, language: LanguageSpec): boolean {
-  if (!language.nestingTypes.includes(node.type)) {
+  if (!language.nestingTypes.includes(node.type) || isTestBlockCallback(node)) {
     return false;
   }
   const parentType = node.parent?.type;

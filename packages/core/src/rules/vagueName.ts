@@ -26,6 +26,7 @@ interface DeclaredName {
 // like `(a, b) => a - b` or `[p.price for p in products]`.
 const ONE_LINE_OWNER_TYPES = [
   "lambda",
+  "block",
   "list_comprehension",
   "set_comprehension",
   "dictionary_comprehension",

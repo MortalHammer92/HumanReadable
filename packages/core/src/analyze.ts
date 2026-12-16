@@ -1,5 +1,6 @@
 import { isTestFile } from "./languages";
 import { withSyntaxTree } from "./parser";
+import { analyzableSource } from "./template";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
@@ -42,7 +43,7 @@ export async function analyzeSource(
 ): Promise<Issue[]> {
   const rules = createRules(options);
   const context = { language, isTestFile: options.fileName ? isTestFile(options.fileName) : false };
-  return withSyntaxTree(source, language, (root) =>
+  return withSyntaxTree(analyzableSource(source, language), language, (root) =>
     rules.flatMap((rule) => rule.check(root, context)).sort(byPosition),
   );
 }

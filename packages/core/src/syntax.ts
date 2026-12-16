@@ -20,6 +20,7 @@ const NAMING_PARENTS: Record<string, string> = {
   pair: "key",
   assignment_expression: "left",
   public_field_definition: "name",
+  assignment: "left",
 };
 
 /** Finds the node that holds a function's name: its own name, or the variable or key it is stored in. */
@@ -49,4 +50,23 @@ export function functionHeaderRange(node: CodeNode): { start: Point; end: Point 
     start: node.startPosition,
     end: { row: node.startPosition.row, column: node.startPosition.column + firstLine.length },
   };
+}
+
+// Test frameworks group tests in blocks like `describe("cart", () => { ... })` or RSpec's
+// `describe "cart" do ... end`: their size comes from the number of tests inside, not from logic.
+const TEST_BLOCK_CALL = /^(describe|context|suite|it|test|specify|feature|scenario)(\.\w+)?$/;
+
+/** True for the anonymous function or block given straight to `describe`, `it`, `test`… */
+export function isTestBlockCallback(node: CodeNode): boolean {
+  if (node.childForFieldName("name") !== null) {
+    return false;
+  }
+  // JavaScript passes the callback inside the call's arguments; Ruby attaches the block to the call.
+  for (const call of [node.parent, node.parent?.parent]) {
+    const callee = call?.childForFieldName("function") ?? call?.childForFieldName("method");
+    if (callee && TEST_BLOCK_CALL.test(callee.text)) {
+      return true;
+    }
+  }
+  return false;
 }

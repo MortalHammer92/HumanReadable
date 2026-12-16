@@ -68,7 +68,62 @@ const JAVASCRIPT_NAMING = {
   lineCommentPrefix: "//",
 };
 
+// Ruby blocks (`items.each do |item| ... end`) are Ruby's loops: they count as a nesting level
+// instead of starting a new function like JavaScript callbacks do.
+const RUBY_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
+  wasmFile: "tree-sitter-ruby.wasm",
+  functionTypes: ["method", "singleton_method", "lambda"],
+  nestingTypes: ["if", "unless", "while", "until", "for", "case", "begin", "block", "do_block"],
+  elseIfWrapperTypes: [],
+  declarationSites: [
+    { nodeType: "method", field: "name", kind: "function" },
+    { nodeType: "singleton_method", field: "name", kind: "function" },
+    { nodeType: "class", field: "name", kind: "class" },
+    { nodeType: "module", field: "name", kind: "class" },
+    { nodeType: "assignment", field: "left", kind: "variable", valueField: "right" },
+    { nodeType: "method_parameters", kind: "parameter" },
+    { nodeType: "lambda_parameters", kind: "parameter" },
+    { nodeType: "optional_parameter", field: "name", kind: "parameter" },
+    { nodeType: "keyword_parameter", field: "name", kind: "parameter" },
+    { nodeType: "splat_parameter", field: "name", kind: "parameter" },
+    { nodeType: "hash_splat_parameter", field: "name", kind: "parameter" },
+    { nodeType: "block_parameter", field: "name", kind: "parameter" },
+    { nodeType: "block_parameters", kind: "loop" },
+    { nodeType: "exception_variable", kind: "variable" },
+    { nodeType: "for", field: "pattern", kind: "loop" },
+  ],
+  identifierTypes: ["identifier", "constant"],
+  namePatternTypes: ["left_assignment_list", "destructured_parameter"],
+  namePatternFields: {},
+  namingStyle: "snake_case",
+  numberTypes: ["integer", "float"],
+  numberWrapperTypes: ["unary", "parenthesized_statements"],
+  namedValueSites: [
+    { nodeType: "assignment", field: "right" },
+    { nodeType: "optional_parameter", field: "value" },
+    { nodeType: "keyword_parameter", field: "value" },
+    { nodeType: "pair", field: "value" },
+  ],
+  typeContextTypes: [],
+  commentTypes: ["comment"],
+  lineCommentPrefix: "#",
+};
+
 export const LANGUAGES: readonly LanguageSpec[] = [
+  {
+    ...RUBY_SPEC,
+    id: "ruby",
+    displayName: "Ruby",
+    extensions: [".rb", ".rake", ".gemspec", ".ru"],
+    fileNames: ["Gemfile", "Rakefile", "Guardfile"],
+  },
+  {
+    ...RUBY_SPEC,
+    id: "erb",
+    displayName: "Ruby (ERB template)",
+    extensions: [".erb"],
+    template: "erb",
+  },
   {
     id: "python",
     displayName: "Python",
@@ -159,16 +214,20 @@ export const LANGUAGES: readonly LanguageSpec[] = [
 /** Finds the language of a file from its extension, or returns undefined if it is not supported. */
 export function languageFromFileName(fileName: string): LanguageSpec | undefined {
   const extension = path.extname(fileName).toLowerCase();
+  const baseName = path.basename(fileName);
   // Type declaration files (.d.ts) only describe types: there is nothing to read as logic.
   if (fileName.toLowerCase().endsWith(".d.ts")) {
     return undefined;
   }
-  return LANGUAGES.find((language) => language.extensions.includes(extension));
+  return LANGUAGES.find(
+    (language) => language.extensions.includes(extension) || (language.fileNames ?? []).includes(baseName),
+  );
 }
 
-// Test files by the usual conventions: a tests/ or __tests__/ folder, `*.test.ts`, `*.spec.js`,
-// `test_*.py` or `*_test.py`.
-const TEST_FILE_PATTERN = /(^|[\\/])(tests?|__tests__|spec)[\\/]|\.(test|spec)\.[^.\\/]+$|(^|[\\/])test_[^\\/]*\.py$|_test\.py$/i;
+// Test files by the usual conventions: a tests/, __tests__/ or spec/ folder, `*.test.ts`,
+// `*.spec.js`, `test_*.py`, `*_test.py`, `*_spec.rb` or `*_test.rb`.
+const TEST_FILE_PATTERN =
+  /(^|[\\/])(tests?|__tests__|spec)[\\/]|\.(test|spec)\.[^.\\/]+$|(^|[\\/])test_[^\\/]*\.py$|_(test|spec)\.(py|rb)$/i;
 
 /** True when a file holds tests rather than application code. */
 export function isTestFile(fileName: string): boolean {

@@ -30,7 +30,7 @@ export interface Issue {
   end: Point;
 }
 
-export type LanguageId = "python" | "javascript" | "typescript" | "tsx";
+export type LanguageId = "python" | "javascript" | "typescript" | "tsx" | "ruby" | "erb";
 
 /** What a declared name stands for. It changes which names are acceptable and how the advice is worded. */
 export type NameKind = "function" | "class" | "variable" | "parameter" | "loop";
@@ -56,6 +56,13 @@ export interface LanguageSpec {
   id: LanguageId;
   displayName: string;
   extensions: string[];
+  /** Whole file names that belong to the language even without an extension, like `Gemfile`. */
+  fileNames?: string[];
+  /**
+   * Set for templates that mix markup and code (ERB views): only the code between the template
+   * tags is analyzed, the rest of the file is blanked out so that positions stay the same.
+   */
+  template?: "erb";
   /** Grammar file name inside the tree-sitter-wasms package. */
   wasmFile: string;
   /** Node types that define a function or a method. */

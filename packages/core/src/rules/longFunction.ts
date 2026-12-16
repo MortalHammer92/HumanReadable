@@ -1,17 +1,7 @@
-import { functionHeaderRange, functionName, lineCount, walk } from "../syntax";
-import type { CodeNode, Issue, Rule } from "../types";
+import { functionHeaderRange, functionName, isTestBlockCallback, lineCount, walk } from "../syntax";
+import type { Issue, Rule } from "../types";
 
 export const LONG_FUNCTION_RULE_ID = "HR001";
-
-// Test frameworks group tests in callbacks like `describe("cart", () => { ... })`: their length
-// comes from the number of tests inside, not from tangled logic.
-const TEST_BLOCK_CALL = /^(describe|context|suite|it|test)(\.\w+)?$/;
-
-/** True for an anonymous function passed straight to `describe`, `it`, `test`… */
-function isTestBlockCallback(node: CodeNode): boolean {
-  const callee = node.parent?.parent?.childForFieldName("function");
-  return node.childForFieldName("name") === null && Boolean(callee && TEST_BLOCK_CALL.test(callee.text));
-}
 export const DEFAULT_MAX_FUNCTION_LINES = 40;
 
 /**

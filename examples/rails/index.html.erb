@@ -1,0 +1,8 @@
+<%# Example: an ERB view. HumanReadable checks the Ruby code between the tags. %>
+<%# It should flag the number 1.2 (HR004) and the name `res` (HR003). %>
+<% res = @cart.items.select(&:visible?) %>
+<ul>
+  <% res.each do |item| %>
+    <li><%= item.name %>: <%= item.price * 1.2 %></li>
+  <% end %>
+</ul>

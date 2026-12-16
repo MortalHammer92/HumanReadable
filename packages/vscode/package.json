@@ -28,7 +28,9 @@
     "onLanguage:javascript",
     "onLanguage:javascriptreact",
     "onLanguage:typescript",
-    "onLanguage:typescriptreact"
+    "onLanguage:typescriptreact",
+    "onLanguage:ruby",
+    "onLanguage:erb"
   ],
   "main": "./dist/extension.js",
   "contributes": {
