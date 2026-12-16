@@ -2,107 +2,81 @@
 
 # HumanReadable
 
-> Checks that code — especially AI-generated code — stays readable and consistent for humans.
+> Checks that code — especially AI-generated code — stays readable and consistent for humans, and fixes what can be fixed safely.
 
-HumanReadable is a VS Code extension and a command-line tool. It uses simple, predictable
-rules (no AI inside): every warning explains itself and gives the same result every time.
+[Français](README.fr.md)
 
-It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
-can read, understand and maintain.
+HumanReadable is a VS Code extension, a command-line tool, a language server and an MCP server for AI
+agents. Its rules are simple and predictable (no AI inside): every warning explains itself and gives the
+same result every time. It is **not** a tool to hide that code was written by an AI: its goal is code a
+person can read, understand and maintain.
 
-**Status:** v0.6 — readability and consistency rules, safe automatic fixes (also on save), structural refactorings with preview, project cleanup, language server and MCP server for AI agents, for Python, JavaScript, TypeScript and Ruby.
+**Languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go.
 
-## What it checks today
+## Rules
 
 | Rule | What it flags |
 |---|---|
-| `HR001 long-function` | Functions longer than 40 lines (configurable) |
-| `HR002 deep-nesting` | Code nested more than 3 levels deep inside a function, e.g. an `if` in a `for` in an `if` in a `for` (configurable) |
-| `HR003 vague-name` | Names that do not say what they hold or do: catch-all words (`data`, `result`, `tmp`), numbered names (`result2`), names of one or two letters (`df`), function names made only of generic words (`processData`). Well-known short names (`i`, `x`, `e`, `id`…) are accepted, and extra names can be allowed |
-| `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`, `if retries > 3`). Numbers named where they appear (`VAT_RATE = 0.2`, `{ timeout: 5000 }`, `round(x, digits=2)`) and everyday numbers (-1, 0, 1, 2, 10, 100) are accepted |
-| `HR005 redundant-comment` | Comments that only repeat the code (`# increment i` above `i += 1`). Comments that explain why, doc comments, block comments and tool instructions (`# noqa`, `// eslint-disable`) are left alone |
-| `HR101 naming-style` | Names written in a style the language or the project does not use (`userName` in Python, `get_userName`). Constants in UPPER_CASE, classes in PascalCase and React components are accepted |
-| `HR102 mixed-language` | Names in French in code written in English, or the other way round, and names mixing both (`get_prix`) |
-| `HR103 duplicate-code` | Functions that have the same code as another function of the project, where only names and values differ (copies made by renaming) |
-| `HR104 duplicate-markup` | Blocks of four or more lines repeated across ERB views: a partial should hold them once |
+| `HR001 long-function` | Functions longer than 40 lines (configurable). `describe`/`it` test blocks are left alone |
+| `HR002 deep-nesting` | Code nested more than 3 levels deep in a function (`if` in `for` in `if`…). `else if` chains do not count |
+| `HR003 vague-name` | Names that say nothing: `data`, `result`, `tmp`, `result2`, `df`, `processData`. Well-known short names (`i`, `x`, `e`, `id`) are accepted |
+| `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`). Numbers named where they appear (`VAT_RATE = 0.2`) are accepted |
+| `HR005 redundant-comment` | Comments that only repeat the code (`# increment i`). Comments explaining *why* are kept |
+| `HR101 naming-style` | A style the language or the project does not use (`userName` in Python, `get_userName`) |
+| `HR102 mixed-language` | French names in English code or the other way round, and names mixing both (`get_prix`) |
+| `HR103 duplicate-code` | Functions with the same code as another one of the project, under other names |
+| `HR104 duplicate-markup` | HTML blocks repeated across ERB views, which a partial should hold once |
 
-Languages: Python, JavaScript, TypeScript, Ruby and ERB views (Java, C#, PHP and Go are planned).
+## In VS Code
 
-## Commands
+- Issues are underlined as you type; the status bar shows the score of the file out of 100.
+- The light bulb offers each fix; **Fix All Safe Issues in File** applies them all; the setting
+  `humanreadable.fixOnSave` applies them on every save.
+- **Show Project Report**: score of the project and the files to look at first.
+- **Clean Project**: unused files and functions, removed in one git commit after confirmation.
+- Refactorings with preview: put a number in a named constant, extract repeated HTML into a partial,
+  harmonize names.
+
+## On the command line
 
 ```bash
-humanreadable scan [path]     # every issue, one per line (exit code 1 if there are any)
-humanreadable report [path]   # readability score out of 100 and the files to look at first
-humanreadable fix [path]      # apply every safe fix, then review with `git diff` (--dry-run to preview)
-humanreadable init [path]     # learn the project's naming style and language into .humanreadable.json
+humanreadable scan [path]            # every issue (exit code 1 if any) --format text|json|sarif|agent
+humanreadable fix [path]             # safe fixes; --dry-run --diff to preview them
+humanreadable report [path]          # score out of 100 and the files to look at first
+humanreadable clean [path]           # unused code and data; --apply removes the safe part in one git commit
+humanreadable init [path]            # learn the project's naming style and language into .humanreadable.json
+humanreadable lsp                    # language server for Neovim, Helix, Zed, Sublime…
+humanreadable mcp                    # MCP server for Claude Code, Codex, Gemini CLI, Copilot
 ```
 
 ### Safe fixes
 
-Like RuboCop's `-a`, `fix` only applies changes that keep the program's behavior exactly, and checks
-that every file still parses afterwards:
+Like RuboCop's `-a`, `fix` only applies changes that keep the program's behavior exactly, checks that
+every file still parses afterwards, and never removes a comment: remove a comment that repeats the code
+(HR005), rename a local variable to the expected style (HR101), flatten deep code by merging two nested
+`if` or skipping early in a loop (HR002).
 
-- remove a comment that repeats the code (HR005);
-- rename a local variable to the expected style everywhere in its function (HR101);
-- flatten deep code (HR002): merge two nested `if` with nothing between them
-  (`if a:` + `if b:` → `if a and b:`), or skip early in a loop (`if not ready: continue`).
+### Cleaning a project
 
-A fix that would remove a comment or change the meaning (an `if` with an `else`) is never applied.
-In VS Code, the light bulb offers each fix, and **HumanReadable: Fix All Safe Issues in File** applies
-them all. To fix on save, turn on the `humanreadable.fixOnSave` setting.
+`clean` sorts what the project no longer uses by how sure it is: **safe** (nothing imports the file, the
+function's name appears nowhere else — removed by `--apply`), **probable** (its name appears in a setting,
+or it is public — shown only), **check** (files a framework loads by convention, decorated functions,
+copies, data files nothing mentions — data is never deleted). `--apply` refuses to start when the
+repository has uncommitted changes, and records everything in one commit (`git revert` undoes it).
 
-### Structural refactorings (with preview)
+### With AI coding agents
 
-These changes need a name only a person can choose, so VS Code asks for it and shows every change in
-its refactoring preview before applying anything:
-
-- **Put a number in a named constant** (light bulb on an HR004 issue): declares `VAT_RATE = 0.2` after
-  the imports and uses it everywhere the same number appears in the file.
-- **Extract Repeated HTML into a Partial** (HR104): creates `_product_card.html.erb` and replaces every
-  copy with `<%= render "products/product_card", product: product %>`, passing the local variables the
-  block uses.
-- **Harmonize Names in File** (HR101): renames every name written in the wrong style through the
-  language's own rename support, so uses in other files follow.
-
-Splitting a long function is left to people or AI agents (see below): HumanReadable points at it and
-checks the result.
-
-### Cleaning a whole project
-
-`humanreadable clean` lists what the project no longer uses, each item marked with how sure it is:
-
-- **safe** — a file no other file imports, or a function whose name appears nowhere else
-  (removed by `clean --apply`);
-- **probable** — unused as far as the code shows, but its name appears in a setting or a script, or it
-  is public and may be called from outside (shown, never removed);
-- **check** — files a framework may load by convention (Rails, scripts), functions registered by a
-  decorator, copied code, and data files (CSV, JSON, Excel…) that no file mentions. Data is never deleted.
-
-`clean --apply` removes the safe items in **one git commit** (undo with `git revert`), and refuses to
-start when the repository has uncommitted changes or when a file would no longer parse.
-In VS Code: **HumanReadable: Clean Project**.
-
-### In other editors and in AI agents
-
-- `humanreadable lsp` is a Language Server Protocol server: Neovim, Helix, Zed, Sublime Text… get the
-  same underlines and fixes as VS Code.
-- `humanreadable mcp` is an MCP server for Claude Code, Codex, Gemini CLI and Copilot: the agent checks
-  and fixes its own code. Setup for each agent: [docs/ai-agents.md](docs/ai-agents.md).
-- `humanreadable scan . --format agent` gives each issue as a task an agent can follow.
-- In VS Code, the setting `humanreadable.fixOnSave` applies the safe fixes on every save.
+The agent writes, HumanReadable finds what is hard to read and fixes what is safe, the agent rewrites the
+rest and checks again. Setup for Claude Code, Codex, Gemini CLI and Copilot: [docs/ai-agents.md](docs/ai-agents.md).
 
 ### In GitHub pull requests
 
-`humanreadable scan . --format sarif` writes a report that GitHub code scanning displays on the
-changed lines of pull requests. A ready-to-use workflow is in [docs/github-workflow.yml](docs/github-workflow.yml).
-
-Add `--format json` to get the results as JSON. In VS Code, the status bar shows the score of the
-open file, and **HumanReadable: Show Project Report** opens the report of the whole workspace.
+`scan --format sarif` is read by GitHub code scanning: issues show up on the changed lines of pull
+requests. A ready-to-use workflow: [docs/github-workflow.yml](docs/github-workflow.yml).
 
 ## Project settings
 
-Put a `.humanreadable.json` file at the root of a project to share settings with everyone working on it.
-VS Code suggests the available settings while you type.
+A `.humanreadable.json` at the root of a project is shared by everyone (VS Code suggests the settings):
 
 ```json
 {
@@ -114,17 +88,7 @@ VS Code suggests the available settings while you type.
 }
 ```
 
-Options typed on the command line win over this file; this file wins over personal VS Code settings.
-
-## Project layout
-
-```
-packages/
-  core/     rule engine (Tree-sitter based, no VS Code dependency)
-  cli/      command-line tool: humanreadable scan <path>
-  vscode/   VS Code extension: underlines issues in the editor
-examples/   sample files with known issues
-```
+Command-line options win over this file; this file wins over personal VS Code settings.
 
 ## Development
 
@@ -134,11 +98,13 @@ Requirements: Node.js 20 or newer.
 npm install
 npm run build
 npm test
-npm run scan:examples
+node packages/cli/dist/index.js scan packages   # HumanReadable checks its own code: 0 issues
+npm run package                                 # builds the .vsix in packages/vscode
 ```
 
-To try the extension, open this folder in VS Code and press **F5**: a new window opens
-with the `examples` folder, and the issues are underlined.
+Open the folder in VS Code and press **F5** to try the extension on the `examples` folder.
+`packages/core` is the rule engine (Tree-sitter, no VS Code dependency), `packages/cli` the command line
+and the servers, `packages/vscode` the extension. See [AGENTS.md](AGENTS.md) to contribute.
 
 ## License
 

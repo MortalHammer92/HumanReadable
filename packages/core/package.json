@@ -1,6 +1,6 @@
 {
   "name": "@humanreadable/core",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Rule engine of HumanReadable: finds code that is hard for humans to read.",
   "license": "MIT",
   "main": "dist/index.js",
@@ -11,5 +11,18 @@
   "dependencies": {
     "tree-sitter-wasms": "0.1.13",
     "web-tree-sitter": "0.22.6"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MortalHammer92/HumanReadable",
+    "directory": "packages/core"
+  },
+  "keywords": [
+    "readability",
+    "clean code",
+    "linter",
+    "ai",
+    "code quality",
+    "tree-sitter"
+  ]
 }

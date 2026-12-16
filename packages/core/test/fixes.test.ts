@@ -189,5 +189,43 @@ describe("safe fixes", () => {
     const fixed = await fixSource(source, language("check.py"), { disabledRules: ["HR003", "HR004"] });
     expect(fixed.source).toContain("# noqa: SIM102");
   });
+
+  it("keeps tabs and writes Go's own syntax", async () => {
+    const lines = await fixed(
+      [
+        "package cart",
+        "",
+        "func sum(data []int) int {",
+        "\ttotal := 0",
+        "\tfor _, item := range data {",
+        "\t\tif item > 0 {",
+        "\t\t\tif item < 500 {",
+        "\t\t\t\tif item != 7 {",
+        "\t\t\t\t\ttotal += item",
+        "\t\t\t\t}",
+        "\t\t\t}",
+        "\t\t}",
+        "\t}",
+        "\treturn total",
+        "}",
+      ],
+      "sum.go",
+    );
+    expect(lines).toEqual([
+      "package cart",
+      "",
+      "func sum(data []int) int {",
+      "\ttotal := 0",
+      "\tfor _, item := range data {",
+      "\t\tif item > 0 && item < 500 {",
+      "\t\t\tif item != 7 {",
+      "\t\t\t\ttotal += item",
+      "\t\t\t}",
+      "\t\t}",
+      "\t}",
+      "\treturn total",
+      "}",
+    ]);
+  });
 });
 

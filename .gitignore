@@ -6,6 +6,11 @@ dist/
 *.tsbuildinfo
 *.vsix
 
+# Copied into the extension folder by its bundle script, for the .vsix
+packages/vscode/README.md
+packages/vscode/CHANGELOG.md
+packages/vscode/LICENSE
+
 # Test and tool output
 coverage/
 *.log

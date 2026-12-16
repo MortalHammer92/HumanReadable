@@ -21,7 +21,7 @@ import { parseArguments, UsageError } from "./options";
 import { loadProject } from "./project";
 import { toSarif } from "./sarif";
 
-export const VERSION = "0.6.0";
+export const VERSION = "1.0.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;

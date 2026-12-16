@@ -2,7 +2,7 @@
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
   "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -24,13 +24,17 @@
     "code quality"
   ],
   "activationEvents": [
-    "onLanguage:python",
+    "onLanguage:csharp",
+    "onLanguage:erb",
+    "onLanguage:go",
+    "onLanguage:java",
     "onLanguage:javascript",
     "onLanguage:javascriptreact",
-    "onLanguage:typescript",
-    "onLanguage:typescriptreact",
+    "onLanguage:php",
+    "onLanguage:python",
     "onLanguage:ruby",
-    "onLanguage:erb"
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -132,9 +136,23 @@
     }
   },
   "dependencies": {
-    "@humanreadable/core": "0.6.0"
+    "@humanreadable/core": "1.0.0"
   },
   "devDependencies": {
-    "@types/vscode": "1.90.0"
+    "@types/vscode": "1.90.0",
+    "esbuild": "^0.21.5",
+    "@vscode/vsce": "^3.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MortalHammer92/HumanReadable"
+  },
+  "homepage": "https://github.com/MortalHammer92/HumanReadable#readme",
+  "bugs": {
+    "url": "https://github.com/MortalHammer92/HumanReadable/issues"
+  },
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "package": "npm run bundle && vsce package --no-dependencies"
   }
 }

@@ -1,0 +1,34 @@
+# Changelog
+
+## 1.0.0
+- Java, C#, PHP and Go join Python, JavaScript, TypeScript, Ruby and ERB.
+- Automatic fixes keep the file's indentation (tabs or spaces) and write Go's own syntax.
+- Ready to publish: bundled `.vsix` with only the grammars it needs, tests on Windows, macOS and Linux,
+  release workflow for GitHub, the VS Code Marketplace, Open VSX and npm. README in English and French.
+
+## 0.6.0
+- Structural refactorings with a preview: put a number in a named constant, extract repeated ERB markup
+  into a partial (passing its local variables), harmonize names through the language's rename support.
+- HR104 duplicate-markup. `fix --diff` shows each change.
+
+## 0.5.0
+- `clean`: unused files and functions, copied code and unreferenced data files, sorted into safe,
+  probable and check. `clean --apply` removes the safe part in one git commit.
+
+## 0.4.0
+- Fix on save in VS Code, a Language Server (`humanreadable lsp`) for other editors, an MCP server
+  (`humanreadable mcp`) for AI coding agents, and `--format agent`.
+
+## 0.3.0
+- Safe automatic fixes: remove redundant comments, rename local variables to the expected style,
+  flatten nested code (merge conditions, skip early in loops). Every fix is checked to keep the file
+  parsing and never removes a comment. `fix` command, VS Code quick fixes, SARIF output for GitHub.
+
+## 0.2.0
+- Ruby and ERB views. Project settings in `.humanreadable.json`. Consistency rules HR101 (naming style),
+  HR102 (French/English mix), HR103 (duplicate functions). Score out of 100, `report` and `init`
+  commands, score in the status bar and a report panel in VS Code.
+
+## 0.1.0
+- Readability rules HR001 to HR005 for Python, JavaScript and TypeScript, in VS Code and on the
+  command line.

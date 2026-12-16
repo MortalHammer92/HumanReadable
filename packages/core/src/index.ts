@@ -28,7 +28,7 @@ export type { AppliedCleanup } from "./cleanupApply";
 export { findAllFiles, IGNORED_DIRECTORIES } from "./files";
 export type { CleanupInput, CleanupItem, CleanupResult, Confidence, OtherFile } from "./cleanup";
 export { readImports, resolveImports } from "./imports";
-export { hasSyntaxError } from "./parser";
+export { hasSyntaxError, useBundledWasm } from "./parser";
 export type { AgentTask } from "./agent";
 export type { FixResult } from "./fixes/fixSource";
 export { guardClauseInLoop, mergeNestedIf } from "./fixes/nesting";

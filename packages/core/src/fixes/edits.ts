@@ -54,7 +54,8 @@ export function dedentLines(text: string, amount: number, keepFirstLine = false)
   if (amount <= 0) {
     return text;
   }
-  const leading = new RegExp(`^ {0,${amount}}`);
+  // Tree-sitter counts a tab as one column, so up to `amount` spaces or tabs are removed.
+  const leading = new RegExp(`^[ \t]{0,${amount}}`);
   return text
     .split("\n")
     .map((line, index) => (keepFirstLine && index === 0 ? line : line.replace(leading, "")))

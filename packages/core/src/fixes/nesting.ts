@@ -15,27 +15,31 @@ const LOOSE_EXPRESSIONS = new Set([
 ]);
 
 // Expressions that `!` can be put in front of without parentheses.
-const TIGHT_EXPRESSIONS = new Set(["identifier", "member_expression", "call_expression", "subscript_expression"]);
+const TIGHT_EXPRESSIONS = new Set(["identifier", "member_expression", "call_expression", "subscript_expression", "selector_expression", "field_access", "method_invocation"]);
 
-const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement"]);
+const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement"]);
+// Blocks of statements in braces: JavaScript, Java, C# and Go call them differently, PHP too.
+const BRACE_BLOCKS = new Set(["block", "statement_block", "compound_statement"]);
 
-type Family = "python" | "javascript" | "ruby";
+type Family = "python" | "javascript" | "ruby" | "go";
 
 function familyOf(language: LanguageSpec): Family | undefined {
   if (language.template) {
     // In templates, code is split across tags: moving it around could break the markup.
     return undefined;
   }
-  if (language.id === "python" || language.id === "ruby") {
+  if (language.id === "python" || language.id === "ruby" || language.id === "go") {
     return language.id;
   }
+  // Java, C#, PHP and Go share JavaScript's `if (a && b) { … }` and `continue;`.
   return "javascript";
 }
 
 /** The condition of an `if`, without the parentheses JavaScript puts around it. */
 function conditionOf(ifNode: CodeNode): CodeNode | null {
   const condition = ifNode.childForFieldName("condition");
-  if (condition?.type === "parenthesized_expression" && condition.namedChildren.length === 1) {
+  // Java wraps the condition in a `condition` node that holds the parentheses.
+  if ((condition?.type === "parenthesized_expression" || condition?.type === "condition") && condition.namedChildren.length === 1) {
     return condition.namedChildren[0] ?? null;
   }
   return condition;
@@ -101,6 +105,15 @@ function keepsEveryComment(replaced: CodeNode, keptStart: Point, keptEnd: Point,
   return true;
 }
 
+/**
+ * The indentation characters of `node`'s line (spaces or tabs, as written in the file), read from
+ * the line of `inner`, which is indented at least as much.
+ */
+function indentationOf(node: CodeNode, inner: CodeNode, owner: CodeNode): string {
+  const line = fullLines(owner, inner.startPosition.row, inner.startPosition.row);
+  return (/^[ \t]*/.exec(line)?.[0] ?? "").slice(0, node.startPosition.column);
+}
+
 /** The full lines of `owner` from row `firstRow` to row `lastRow`, with their indentation. */
 function fullLines(owner: CodeNode, firstRow: number, lastRow: number): string {
   const lines = owner.text.split("\n");
@@ -138,7 +151,8 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
   const newTextByFamily: Record<Family, () => string> = {
     python: () => (bodyOnSameLine ? `if ${both}: ${innerBody.text}` : `if ${both}:\n${bodyLines}`),
     javascript: () => `if (${both}) ${dedentLines(innerBody.text, shift, true)}`,
-    ruby: () => `if ${both}\n${bodyLines}\n${" ".repeat(outer.startPosition.column)}end`,
+    go: () => `if ${both} ${dedentLines(innerBody.text, shift, true)}`,
+    ruby: () => `if ${both}\n${bodyLines}\n${indentationOf(outer, firstStatement, inner)}end`,
   };
   return {
     title: "Merge the two nested conditions into one",
@@ -153,14 +167,14 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
  */
 export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix | undefined {
   const family = familyOf(language);
-  const loop = ifNode.parent?.type === "block" || ifNode.parent?.type === "statement_block" ? ifNode.parent.parent : null;
+  const loop = ifNode.parent && BRACE_BLOCKS.has(ifNode.parent.type) ? ifNode.parent.parent : null;
   const body = isIf(ifNode) ? ifNode.childForFieldName("consequence") : null;
   const condition = isIf(ifNode) ? conditionOf(ifNode) : null;
   if (!family || family === "ruby" || !loop || !LOOP_TYPES.has(loop.type) || !body || !condition) {
     return undefined;
   }
   const loopHasElse = loop.namedChildren.some((child) => child.type === "else_clause");
-  const statements = family === "python" ? body.namedChildren : body.type === "statement_block" ? body.namedChildren : [];
+  const statements = family === "python" || BRACE_BLOCKS.has(body.type) ? body.namedChildren : [];
   const [first] = statements;
   const last = statements[statements.length - 1];
   if (loopHasElse || !hasNoAlternative(ifNode) || bodyOf(loop)?.namedChildren.length !== 1 || !first || !last) {
@@ -169,13 +183,17 @@ export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix
   if (first.startPosition.row === ifNode.startPosition.row || !keepsEveryComment(ifNode, first.startPosition, last.endPosition, language)) {
     return undefined;
   }
-  const indent = " ".repeat(ifNode.startPosition.column);
-  const step = " ".repeat(first.startPosition.column - ifNode.startPosition.column);
+  // Reuse the file's own indentation characters, spaces or tabs.
+  const firstLineIndent = /^[ \t]*/.exec(fullLines(ifNode, first.startPosition.row, first.startPosition.row))?.[0] ?? "";
+  const indent = firstLineIndent.slice(0, ifNode.startPosition.column);
+  const step = firstLineIndent.slice(ifNode.startPosition.column);
   const movedUp = dedentLines(fullLines(ifNode, first.startPosition.row, last.endPosition.row), step.length);
-  const newText =
-    family === "python"
-      ? `if ${negated(condition, family)}:\n${indent}${step}continue\n${movedUp}`
-      : `if (${negated(condition, family)}) {\n${indent}${step}continue;\n${indent}}\n${movedUp}`;
+  const newTextByFamily: Record<Exclude<Family, "ruby">, string> = {
+    python: `if ${negated(condition, family)}:\n${indent}${step}continue\n${movedUp}`,
+    javascript: `if (${negated(condition, family)}) {\n${indent}${step}continue;\n${indent}}\n${movedUp}`,
+    go: `if ${negated(condition, family)} {\n${indent}${step}continue\n${indent}}\n${movedUp}`,
+  };
+  const newText = newTextByFamily[family];
   return {
     title: "Skip early with `continue` so the loop body moves up one level",
     safety: "safe",

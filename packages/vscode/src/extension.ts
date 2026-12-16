@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
@@ -9,6 +10,7 @@ import {
   isIgnored,
   mergeAnalyzeOptions,
   type LoadedConfig,
+  useBundledWasm,
   DEFAULT_ALLOWED_NUMBERS,
   DEFAULT_MAX_FUNCTION_LINES,
   DEFAULT_MAX_NESTING_DEPTH,
@@ -272,6 +274,11 @@ function watchProjectConfigs(configs: ProjectConfigs, controller: DiagnosticsCon
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  // The packaged extension carries its WebAssembly files in dist/; during development they come from node_modules.
+  const bundledWasm = path.join(context.extensionPath, "dist", "wasm");
+  if (existsSync(bundledWasm)) {
+    useBundledWasm(bundledWasm);
+  }
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
   const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");

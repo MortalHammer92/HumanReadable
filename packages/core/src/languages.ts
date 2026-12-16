@@ -111,7 +111,154 @@ const RUBY_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
   lineCommentPrefix: "#",
 };
 
+// Java, C#, PHP and Go write `else if` as an `if` placed straight in the `else` branch.
+const C_LIKE_ELSE_IF = ["if_statement"];
+
+const JAVA_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
+  wasmFile: "tree-sitter-java.wasm",
+  functionTypes: ["method_declaration", "constructor_declaration", "lambda_expression"],
+  nestingTypes: ["if_statement", "for_statement", "enhanced_for_statement", "while_statement", "do_statement", "switch_expression", "try_statement", "try_with_resources_statement", "synchronized_statement"],
+  elseIfWrapperTypes: C_LIKE_ELSE_IF,
+  declarationSites: [
+    { nodeType: "method_declaration", field: "name", kind: "function" },
+    { nodeType: "constructor_declaration", field: "name", kind: "function" },
+    { nodeType: "class_declaration", field: "name", kind: "class" },
+    { nodeType: "interface_declaration", field: "name", kind: "class" },
+    { nodeType: "enum_declaration", field: "name", kind: "class" },
+    { nodeType: "record_declaration", field: "name", kind: "class" },
+    { nodeType: "variable_declarator", field: "name", kind: "variable", valueField: "value" },
+    { nodeType: "formal_parameter", field: "name", kind: "parameter" },
+    { nodeType: "catch_formal_parameter", field: "name", kind: "variable" },
+    { nodeType: "enhanced_for_statement", field: "name", kind: "loop" },
+    { nodeType: "inferred_parameters", kind: "parameter" },
+  ],
+  identifierTypes: ["identifier"],
+  namePatternTypes: [],
+  namePatternFields: {},
+  namingStyle: "camelCase",
+  numberTypes: ["decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal", "decimal_floating_point_literal", "hex_floating_point_literal"],
+  numberWrapperTypes: ["unary_expression", "parenthesized_expression"],
+  namedValueSites: [
+    { nodeType: "variable_declarator", field: "value" },
+    { nodeType: "assignment_expression", field: "right" },
+    { nodeType: "element_value_pair", field: "value" },
+  ],
+  typeContextTypes: [],
+  commentTypes: ["line_comment", "block_comment", "comment"],
+  lineCommentPrefix: "//",
+};
+
+const CSHARP_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
+  wasmFile: "tree-sitter-c_sharp.wasm",
+  functionTypes: ["method_declaration", "constructor_declaration", "local_function_statement", "lambda_expression", "anonymous_method_expression"],
+  nestingTypes: ["if_statement", "for_statement", "for_each_statement", "while_statement", "do_statement", "switch_statement", "try_statement", "using_statement", "lock_statement"],
+  elseIfWrapperTypes: C_LIKE_ELSE_IF,
+  declarationSites: [
+    { nodeType: "method_declaration", field: "name", kind: "function" },
+    { nodeType: "constructor_declaration", field: "name", kind: "function" },
+    { nodeType: "local_function_statement", field: "name", kind: "function" },
+    { nodeType: "class_declaration", field: "name", kind: "class" },
+    { nodeType: "struct_declaration", field: "name", kind: "class" },
+    { nodeType: "interface_declaration", field: "name", kind: "class" },
+    { nodeType: "record_declaration", field: "name", kind: "class" },
+    { nodeType: "enum_declaration", field: "name", kind: "class" },
+    // C# puts the name first in a variable_declarator, without a field name.
+    { nodeType: "variable_declarator", kind: "variable" },
+    { nodeType: "parameter", field: "name", kind: "parameter" },
+    { nodeType: "catch_declaration", field: "name", kind: "variable" },
+    { nodeType: "for_each_statement", field: "left", kind: "loop" },
+  ],
+  identifierTypes: ["identifier"],
+  namePatternTypes: [],
+  namePatternFields: {},
+  namingStyle: "camelCase",
+  // Methods, properties and constants are written in PascalCase in C#.
+  extraNamingStyles: { function: ["PascalCase"], variable: ["PascalCase"] },
+  numberTypes: ["integer_literal", "real_literal"],
+  numberWrapperTypes: ["prefix_unary_expression", "parenthesized_expression"],
+  namedValueSites: [{ nodeType: "equals_value_clause" }, { nodeType: "assignment_expression", field: "right" }],
+  typeContextTypes: [],
+  commentTypes: ["comment"],
+  lineCommentPrefix: "//",
+};
+
+const PHP_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
+  wasmFile: "tree-sitter-php.wasm",
+  functionTypes: ["function_definition", "method_declaration", "anonymous_function_creation_expression", "arrow_function"],
+  nestingTypes: ["if_statement", "for_statement", "foreach_statement", "while_statement", "do_statement", "switch_statement", "try_statement"],
+  elseIfWrapperTypes: [],
+  declarationSites: [
+    { nodeType: "function_definition", field: "name", kind: "function" },
+    { nodeType: "method_declaration", field: "name", kind: "function" },
+    { nodeType: "class_declaration", field: "name", kind: "class" },
+    { nodeType: "interface_declaration", field: "name", kind: "class" },
+    { nodeType: "trait_declaration", field: "name", kind: "class" },
+    { nodeType: "assignment_expression", field: "left", kind: "variable", valueField: "right" },
+    { nodeType: "simple_parameter", field: "name", kind: "parameter" },
+    { nodeType: "variadic_parameter", field: "name", kind: "parameter" },
+    { nodeType: "property_promotion_parameter", field: "name", kind: "parameter" },
+    { nodeType: "const_element", kind: "variable" },
+  ],
+  // PHP writes variables as `$name`: the name sits inside a variable_name node.
+  identifierTypes: ["name"],
+  namePatternTypes: ["variable_name"],
+  namePatternFields: {},
+  namingStyle: "camelCase",
+  // Many PHP projects (WordPress, older code) use snake_case: both are accepted.
+  extraNamingStyles: { function: ["snake_case"], variable: ["snake_case"], parameter: ["snake_case"], loop: ["snake_case"] },
+  numberTypes: ["integer", "float"],
+  numberWrapperTypes: ["unary_op_expression", "parenthesized_expression"],
+  namedValueSites: [
+    { nodeType: "assignment_expression", field: "right" },
+    { nodeType: "simple_parameter", field: "default_value" },
+    { nodeType: "const_element" },
+    { nodeType: "array_element_initializer" },
+  ],
+  typeContextTypes: [],
+  commentTypes: ["comment"],
+  lineCommentPrefix: "//",
+};
+
+const GO_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
+  wasmFile: "tree-sitter-go.wasm",
+  functionTypes: ["function_declaration", "method_declaration", "func_literal"],
+  nestingTypes: ["if_statement", "for_statement", "expression_switch_statement", "type_switch_statement", "select_statement"],
+  elseIfWrapperTypes: C_LIKE_ELSE_IF,
+  declarationSites: [
+    { nodeType: "function_declaration", field: "name", kind: "function" },
+    { nodeType: "method_declaration", field: "name", kind: "function" },
+    { nodeType: "type_spec", field: "name", kind: "class" },
+    { nodeType: "short_var_declaration", field: "left", kind: "variable", valueField: "right" },
+    { nodeType: "var_spec", field: "name", kind: "variable" },
+    { nodeType: "const_spec", field: "name", kind: "variable" },
+    // `a, b int` declares several parameters in one node: take every identifier in it.
+    { nodeType: "parameter_declaration", kind: "parameter" },
+    { nodeType: "range_clause", field: "left", kind: "loop" },
+  ],
+  identifierTypes: ["identifier"],
+  namePatternTypes: ["expression_list"],
+  namePatternFields: {},
+  namingStyle: "camelCase",
+  // Exported names start with a capital letter in Go.
+  extraNamingStyles: { function: ["PascalCase"], variable: ["PascalCase"] },
+  numberTypes: ["int_literal", "float_literal", "imaginary_literal"],
+  numberWrapperTypes: ["unary_expression", "parenthesized_expression", "expression_list"],
+  namedValueSites: [
+    { nodeType: "short_var_declaration", field: "right" },
+    { nodeType: "var_spec", field: "value" },
+    { nodeType: "const_spec", field: "value" },
+    { nodeType: "keyed_element" },
+  ],
+  typeContextTypes: [],
+  commentTypes: ["comment"],
+  lineCommentPrefix: "//",
+};
+
 export const LANGUAGES: readonly LanguageSpec[] = [
+  { ...JAVA_SPEC, id: "java", displayName: "Java", extensions: [".java"] },
+  { ...CSHARP_SPEC, id: "csharp", displayName: "C#", extensions: [".cs"] },
+  { ...PHP_SPEC, id: "php", displayName: "PHP", extensions: [".php"] },
+  { ...GO_SPEC, id: "go", displayName: "Go", extensions: [".go"] },
   {
     ...RUBY_SPEC,
     id: "ruby",

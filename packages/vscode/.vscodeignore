@@ -1,0 +1,7 @@
+# Only dist/ (bundled code and WebAssembly), images/, schemas/ and the docs go into the .vsix.
+src/**
+scripts/**
+node_modules/**
+tsconfig.json
+*.tsbuildinfo
+**/*.map

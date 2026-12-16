@@ -1,0 +1,26 @@
+# On every push and pull request: build, run the tests on Windows, macOS and Linux, and check that
+# HumanReadable's own code passes its own rules.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: HumanReadable checks its own code
+        run: node packages/cli/dist/index.js scan packages

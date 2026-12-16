@@ -49,7 +49,7 @@ export interface Issue {
   fix?: Fix;
 }
 
-export type LanguageId = "python" | "javascript" | "typescript" | "tsx" | "ruby" | "erb";
+export type LanguageId = "python" | "javascript" | "typescript" | "tsx" | "ruby" | "erb" | "java" | "csharp" | "php" | "go";
 
 /** What a declared name stands for. It changes which names are acceptable and how the advice is worded. */
 export type NameKind = "function" | "class" | "variable" | "parameter" | "loop";
@@ -114,8 +114,11 @@ export interface LanguageSpec {
   numberTypes: string[];
   /** Nodes that can wrap a number without changing its role: a minus sign, parentheses. */
   numberWrapperTypes: string[];
-  /** Places where a number gets a name right away, e.g. `VAT_RATE = 0.2` or `round(x, digits=2)`. */
-  namedValueSites: { nodeType: string; field: string }[];
+  /**
+   * Places where a number gets a name right away, e.g. `VAT_RATE = 0.2` or `round(x, digits=2)`.
+   * Without a field, anything inside the node counts as named (C#'s `= 0.2` clause).
+   */
+  namedValueSites: { nodeType: string; field?: string }[];
   /** Nodes that hold types, not values, e.g. the TypeScript literal type in `type Level = 1 | 2`. */
   typeContextTypes: string[];
   /** Node types of comments. */

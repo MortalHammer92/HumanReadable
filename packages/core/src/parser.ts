@@ -1,19 +1,33 @@
+import * as path from "node:path";
 import Parser from "web-tree-sitter";
 import type { CodeNode, LanguageId, LanguageSpec } from "./types";
 
 let initialization: Promise<void> | undefined;
 const loadedLanguages = new Map<LanguageId, Promise<Parser.Language>>();
+// Set by the packaged VS Code extension, which ships its own copy of the WebAssembly files.
+let bundledWasmDirectory: string | undefined;
+
+/**
+ * Loads the Tree-sitter runtime and grammars from `directory` instead of node_modules: used by the
+ * packaged extension, which ships `tree-sitter.wasm` and `grammars/*.wasm` next to its code.
+ */
+export function useBundledWasm(directory: string): void {
+  bundledWasmDirectory = directory;
+}
 
 // The Tree-sitter runtime is a WebAssembly module: it must be loaded once before any parsing.
 function initializeTreeSitter(): Promise<void> {
-  initialization ??= Parser.init();
+  const directory = bundledWasmDirectory;
+  initialization ??= directory ? Parser.init({ locateFile: (file: string) => path.join(directory, file) }) : Parser.init();
   return initialization;
 }
 
 function loadLanguage(spec: LanguageSpec): Promise<Parser.Language> {
   let language = loadedLanguages.get(spec.id);
   if (!language) {
-    const wasmPath = require.resolve(`tree-sitter-wasms/out/${spec.wasmFile}`);
+    const wasmPath = bundledWasmDirectory
+      ? path.join(bundledWasmDirectory, "grammars", spec.wasmFile)
+      : require.resolve(`tree-sitter-wasms/out/${spec.wasmFile}`);
     language = initializeTreeSitter().then(() => Parser.Language.load(wasmPath));
     loadedLanguages.set(spec.id, language);
   }

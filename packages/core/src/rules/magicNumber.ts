@@ -8,7 +8,10 @@ export const DEFAULT_ALLOWED_NUMBERS: readonly number[] = [-1, 0, 1, 2, 10, 100]
 
 /** Reads the value of a number literal, with its minus sign if it has one. */
 function readSignedNumber(literal: CodeNode, outermost: CodeNode): number {
-  const magnitude = Number(literal.text.replace(/_/g, "").replace(/[lLjJnN]$/, ""));
+  const digits = literal.text.replace(/_/g, "");
+  // Type suffixes such as 10L, 2.0f, 9.99m or 3n do not change the value (hex digits are kept).
+  const plain = /^0x/i.test(digits) ? digits : digits.replace(/[lLjJnNfFdDmMuU]+$/, "");
+  const magnitude = Number(plain);
   return outermost.text.trimStart().startsWith("-") ? -magnitude : magnitude;
 }
 
@@ -28,7 +31,7 @@ function isNamedOnTheSpot(placed: CodeNode, language: LanguageSpec): boolean {
     return false;
   }
   return language.namedValueSites.some(
-    (site) => site.nodeType === parent.type && sameNode(parent.childForFieldName(site.field), placed),
+    (site) => site.nodeType === parent.type && (site.field === undefined || sameNode(parent.childForFieldName(site.field), placed)),
   );
 }
 
