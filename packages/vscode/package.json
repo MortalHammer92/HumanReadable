@@ -2,7 +2,7 @@
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
   "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -53,6 +53,21 @@
       {
         "command": "humanreadable.cleanProject",
         "title": "Clean Project (unused files and functions)",
+        "category": "HumanReadable"
+      },
+      {
+        "command": "humanreadable.extractPartial",
+        "title": "Extract Repeated HTML into a Partial…",
+        "category": "HumanReadable"
+      },
+      {
+        "command": "humanreadable.harmonizeNames",
+        "title": "Harmonize Names in File (with preview)",
+        "category": "HumanReadable"
+      },
+      {
+        "command": "humanreadable.extractConstant",
+        "title": "Put Number in a Named Constant…",
         "category": "HumanReadable"
       }
     ],
@@ -106,10 +121,18 @@
         "fileMatch": ".humanreadable.json",
         "url": "./schemas/humanreadable.schema.json"
       }
-    ]
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "humanreadable.extractConstant",
+          "when": "false"
+        }
+      ]
+    }
   },
   "dependencies": {
-    "@humanreadable/core": "0.5.0"
+    "@humanreadable/core": "0.6.0"
   },
   "devDependencies": {
     "@types/vscode": "1.90.0"

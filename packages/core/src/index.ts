@@ -32,6 +32,10 @@ export { hasSyntaxError } from "./parser";
 export type { AgentTask } from "./agent";
 export type { FixResult } from "./fixes/fixSource";
 export { guardClauseInLoop, mergeNestedIf } from "./fixes/nesting";
+export { CONSTANT_NAME, extractConstant } from "./fixes/constant";
+export { unifiedDiff } from "./diff";
+export { DUPLICATE_MARKUP_RULE_ID, duplicateMarkupIssues, extractPartial, findRepeatedMarkup, MIN_PARTIAL_LINES, PARTIAL_NAME } from "./partials";
+export type { MarkupCopy, PartialExtraction } from "./partials";
 export { isTestFile, LANGUAGES, languageFromFileName } from "./languages";
 export { createDeepNestingRule, DEEP_NESTING_RULE_ID, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 export {

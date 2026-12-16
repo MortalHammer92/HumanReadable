@@ -10,7 +10,7 @@ rules (no AI inside): every warning explains itself and gives the same result ev
 It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
 can read, understand and maintain.
 
-**Status:** v0.5 — readability and consistency rules, safe automatic fixes (also on save), project cleanup, language server and MCP server for AI agents, for Python, JavaScript, TypeScript and Ruby.
+**Status:** v0.6 — readability and consistency rules, safe automatic fixes (also on save), structural refactorings with preview, project cleanup, language server and MCP server for AI agents, for Python, JavaScript, TypeScript and Ruby.
 
 ## What it checks today
 
@@ -24,6 +24,7 @@ can read, understand and maintain.
 | `HR101 naming-style` | Names written in a style the language or the project does not use (`userName` in Python, `get_userName`). Constants in UPPER_CASE, classes in PascalCase and React components are accepted |
 | `HR102 mixed-language` | Names in French in code written in English, or the other way round, and names mixing both (`get_prix`) |
 | `HR103 duplicate-code` | Functions that have the same code as another function of the project, where only names and values differ (copies made by renaming) |
+| `HR104 duplicate-markup` | Blocks of four or more lines repeated across ERB views: a partial should hold them once |
 
 Languages: Python, JavaScript, TypeScript, Ruby and ERB views (Java, C#, PHP and Go are planned).
 
@@ -49,6 +50,22 @@ that every file still parses afterwards:
 A fix that would remove a comment or change the meaning (an `if` with an `else`) is never applied.
 In VS Code, the light bulb offers each fix, and **HumanReadable: Fix All Safe Issues in File** applies
 them all. To fix on save, turn on the `humanreadable.fixOnSave` setting.
+
+### Structural refactorings (with preview)
+
+These changes need a name only a person can choose, so VS Code asks for it and shows every change in
+its refactoring preview before applying anything:
+
+- **Put a number in a named constant** (light bulb on an HR004 issue): declares `VAT_RATE = 0.2` after
+  the imports and uses it everywhere the same number appears in the file.
+- **Extract Repeated HTML into a Partial** (HR104): creates `_product_card.html.erb` and replaces every
+  copy with `<%= render "products/product_card", product: product %>`, passing the local variables the
+  block uses.
+- **Harmonize Names in File** (HR101): renames every name written in the wrong style through the
+  language's own rename support, so uses in other files follow.
+
+Splitting a long function is left to people or AI agents (see below): HumanReadable points at it and
+checks the result.
 
 ### Cleaning a whole project
 

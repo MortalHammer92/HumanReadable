@@ -1,0 +1,16 @@
+<%# Example: an ERB view. HumanReadable checks the Ruby code between the tags. %>
+<%# It should flag the number 1.2 (HR004), the name `res` (HR003), and the product card, %>
+<%# which is repeated in home/featured.html.erb (HR104): a partial would hold it once. %>
+<% res = @cart.items.select(&:visible?) %>
+<ul>
+  <% res.each do |item| %>
+    <li><%= item.name %>: <%= item.price * 1.2 %></li>
+  <% end %>
+</ul>
+<% @products.each do |product| %>
+  <div class="card">
+    <h2><%= product.name %></h2>
+    <p><%= product.description %></p>
+    <%= link_to "See", product %>
+  </div>
+<% end %>

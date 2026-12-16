@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import {
   agentReport,
+  unifiedDiff,
   analyzeProject,
   fixSource,
   toAgentTasks,
@@ -20,7 +21,7 @@ import { parseArguments, UsageError } from "./options";
 import { loadProject } from "./project";
 import { toSarif } from "./sarif";
 
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;
@@ -138,6 +139,8 @@ export async function runInit(args: string[]): Promise<number> {
 export interface FileChange {
   fileName: string;
   applied: string[];
+  before: string;
+  after: string;
 }
 
 /** Applies every safe fix of a project. With `dryRun`, nothing is written: the changes are only listed. */
@@ -152,19 +155,22 @@ export async function applySafeFixes(target: string, options: AnalyzeOptions, dr
     if (!dryRun) {
       await fs.writeFile(file.fileName, fixed.source, "utf8");
     }
-    changes.push({ fileName: file.fileName, applied: fixed.applied });
+    changes.push({ fileName: file.fileName, applied: fixed.applied, before: file.source, after: fixed.source });
   }
   return changes;
 }
 
 /** `fix`: applies every safe fix and writes the files back. `--dry-run` only lists what would change. */
 export async function runFix(args: string[]): Promise<number> {
-  const { paths, analyzeOptions, switches } = parseArguments(args, ["--safe", "--dry-run"]);
+  const { paths, analyzeOptions, switches } = parseArguments(args, ["--safe", "--dry-run", "--diff"]);
   const dryRun = switches.has("--dry-run");
   const changes = await applySafeFixes(singlePath(paths, "fix"), analyzeOptions, dryRun);
   for (const change of changes) {
     console.log(displayPath(change.fileName));
     change.applied.forEach((applied) => console.log(`  ${applied}`));
+    if (switches.has("--diff")) {
+      console.log(unifiedDiff(displayPath(change.fileName), change.before, change.after));
+    }
   }
   const fixTotal = changes.reduce((sum, change) => sum + change.applied.length, 0);
   const verb = dryRun ? "Would apply" : "Applied";

@@ -1,0 +1,9 @@
+<%# Example: the same product card as in products/index.html.erb (HR104). %>
+<section class="featured">
+  <% product = @featured %>
+  <div class="card">
+    <h2><%= product.name %></h2>
+    <p><%= product.description %></p>
+    <%= link_to "See", product %>
+  </div>
+</section>

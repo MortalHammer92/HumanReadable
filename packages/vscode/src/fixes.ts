@@ -21,7 +21,7 @@ function issueRange(issue: Issue): vscode.Range {
  * "fix all safe issues" action that also runs on save when the user turns it on.
  */
 export class HumanReadableCodeActions implements vscode.CodeActionProvider {
-  static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix, FIX_ALL_KIND];
+  static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorExtract, FIX_ALL_KIND];
 
   constructor(private readonly issuesOf: (document: vscode.TextDocument) => readonly Issue[]) {}
 
@@ -41,6 +41,11 @@ export class HumanReadableCodeActions implements vscode.CodeActionProvider {
       action.isPreferred = issue.fix.safety === "safe";
       action.diagnostics = context.diagnostics.filter((diagnostic) => diagnostic.code === issue.ruleId);
       actions.push(action);
+    }
+    for (const issue of issues.filter((found) => found.ruleId === "HR004" && issueRange(found).intersection(range))) {
+      const extract = new vscode.CodeAction("HumanReadable: put this number in a named constant…", vscode.CodeActionKind.RefactorExtract);
+      extract.command = { title: extract.title, command: "humanreadable.extractConstant", arguments: [document.uri, issue.start.row] };
+      actions.push(extract);
     }
     if (issues.some((issue) => issue.fix?.safety === "safe")) {
       const fixAll = new vscode.CodeAction("HumanReadable: fix all safe issues in this file", FIX_ALL_KIND);

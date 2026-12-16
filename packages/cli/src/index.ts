@@ -11,7 +11,9 @@ const USAGE = `HumanReadable ${VERSION}
 Usage:
   humanreadable scan [path] [options]    list every issue (exit code 1 if there are any)
   humanreadable report [path] [options]  readability score and the files to look at first
-  humanreadable fix [path] [--dry-run]   apply every safe fix (comments, renames, nesting) to the files
+  humanreadable fix [path] [--dry-run] [--diff]
+                                         apply every safe fix (comments, renames, nesting); --diff shows
+                                         each change, --dry-run only previews
   humanreadable clean [path] [--apply]   find unused files, functions, copies and data; --apply removes
                                          the safe part in one git commit (undo with git revert)
   humanreadable init [path]              learn the project's naming habits into .humanreadable.json

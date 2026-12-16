@@ -21,6 +21,7 @@ import {
 import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
 import { showProjectReport } from "./report";
+import { extractConstantCommand, extractPartialCommand, harmonizeNamesCommand } from "./structural";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
 // Waiting a little after each keystroke avoids re-analyzing the file on every letter typed.
@@ -244,6 +245,14 @@ function registerCommands(controller: DiagnosticsController, cleanupChannel: vsc
     vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
     vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
     vscode.commands.registerCommand("humanreadable.cleanProject", () => cleanProject(cleanupChannel)),
+    vscode.commands.registerCommand("humanreadable.extractConstant", (uri: vscode.Uri, row: number) =>
+      extractConstantCommand(uri, row, readUserSettings()),
+    ),
+    vscode.commands.registerCommand("humanreadable.extractPartial", () => extractPartialCommand(readUserSettings())),
+    vscode.commands.registerCommand("humanreadable.harmonizeNames", () => {
+      const document = vscode.window.activeTextEditor?.document;
+      return document ? harmonizeNamesCommand(controller.issuesOf(document), document) : undefined;
+    }),
     vscode.languages.registerCodeActionsProvider(
       { scheme: "file" },
       new HumanReadableCodeActions((document) => controller.issuesOf(document)),
