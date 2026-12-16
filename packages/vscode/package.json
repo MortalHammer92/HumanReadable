@@ -13,8 +13,16 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Linters"],
-  "keywords": ["readability", "clean code", "ai", "linter", "code quality"],
+  "categories": [
+    "Linters"
+  ],
+  "keywords": [
+    "readability",
+    "clean code",
+    "ai",
+    "linter",
+    "code quality"
+  ],
   "activationEvents": [
     "onLanguage:python",
     "onLanguage:javascript",
@@ -48,9 +56,26 @@
         },
         "humanreadable.allowedNames": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "Names that HumanReadable must accept even if they look vague (rule HR003), e.g. \"df\" in a data-science project."
+        },
+        "humanreadable.allowedNumbers": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "default": [
+            -1,
+            0,
+            1,
+            2,
+            10,
+            100
+          ],
+          "description": "Numbers that HumanReadable accepts without a name (rule HR004)."
         }
       }
     }

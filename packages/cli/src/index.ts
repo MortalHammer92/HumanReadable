@@ -16,6 +16,7 @@ Options for scan:
   --max-function-lines <number>  longest allowed function, in lines (default: 40)
   --max-nesting-depth <number>   deepest allowed nesting inside a function (default: 3)
   --allowed-names <names>        names HR003 must accept, separated by commas (e.g. df,np)
+  --allowed-numbers <numbers>    numbers HR004 accepts without a name (default: -1,0,1,2,10,100)
 
 Exit codes:
   0  no issues found
@@ -70,6 +71,13 @@ function parseScanArguments(args: string[]): ScanOptions {
         throw new UsageError("--allowed-names needs a list of names separated by commas, e.g. df,np");
       }
       analyzeOptions.allowedNames = names;
+      index += 1;
+    } else if (argument === "--allowed-numbers") {
+      const numbers = (args[index + 1] ?? "").split(",").filter((text) => text.trim() !== "").map(Number);
+      if (numbers.length === 0 || numbers.some((value) => Number.isNaN(value))) {
+        throw new UsageError("--allowed-numbers needs a list of numbers separated by commas, e.g. 0,1,60");
+      }
+      analyzeOptions.allowedNumbers = numbers;
       index += 1;
     } else if (argument?.startsWith("--")) {
       throw new UsageError(`Unknown option: ${argument}`);

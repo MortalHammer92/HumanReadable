@@ -77,6 +77,14 @@ export interface LanguageSpec {
   namePatternFields: Record<string, string>;
   /** Writing style of multi-word names, used to word the examples in the advice. */
   namingStyle: "snake_case" | "camelCase";
+  /** Node types of number literals. */
+  numberTypes: string[];
+  /** Nodes that can wrap a number without changing its role: a minus sign, parentheses. */
+  numberWrapperTypes: string[];
+  /** Places where a number gets a name right away, e.g. `VAT_RATE = 0.2` or `round(x, digits=2)`. */
+  namedValueSites: { nodeType: string; field: string }[];
+  /** Nodes that hold types, not values, e.g. the TypeScript literal type in `type Level = 1 | 2`. */
+  typeContextTypes: string[];
 }
 
 export interface RuleContext {

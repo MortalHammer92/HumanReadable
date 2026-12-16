@@ -1,6 +1,7 @@
 import { withSyntaxTree } from "./parser";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
+import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
 import { createVagueNameRule } from "./rules/vagueName";
 import type { Issue, LanguageSpec, Rule } from "./types";
 
@@ -11,6 +12,8 @@ export interface AnalyzeOptions {
   maxNestingDepth?: number;
   /** Names that HR003 must accept in this project, e.g. ["df"] in a data-science project. */
   allowedNames?: string[];
+  /** Numbers that HR004 accepts without a name. Defaults to -1, 0, 1, 2, 10 and 100. */
+  allowedNumbers?: number[];
 }
 
 export function createRules(options: AnalyzeOptions = {}): Rule[] {
@@ -18,6 +21,7 @@ export function createRules(options: AnalyzeOptions = {}): Rule[] {
     createLongFunctionRule(options.maxFunctionLines ?? DEFAULT_MAX_FUNCTION_LINES),
     createDeepNestingRule(options.maxNestingDepth ?? DEFAULT_MAX_NESTING_DEPTH),
     createVagueNameRule(options.allowedNames ?? []),
+    createMagicNumberRule(options.allowedNumbers ?? DEFAULT_ALLOWED_NUMBERS),
   ];
 }
 

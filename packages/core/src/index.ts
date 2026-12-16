@@ -7,6 +7,7 @@ export {
   DEFAULT_MAX_FUNCTION_LINES,
   LONG_FUNCTION_RULE_ID,
 } from "./rules/longFunction";
+export { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS, MAGIC_NUMBER_RULE_ID } from "./rules/magicNumber";
 export { collectDeclaredNames, createVagueNameRule, explainVagueName, splitWords, VAGUE_NAME_RULE_ID } from "./rules/vagueName";
 export type {
   CodeNode,

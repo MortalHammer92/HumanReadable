@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import {
   analyzeSource,
+  DEFAULT_ALLOWED_NUMBERS,
   DEFAULT_MAX_FUNCTION_LINES,
   DEFAULT_MAX_NESTING_DEPTH,
   languageFromFileName,
@@ -29,6 +30,7 @@ function readAnalyzeOptions(): AnalyzeOptions {
     maxFunctionLines: settings.get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES),
     maxNestingDepth: settings.get<number>("maxNestingDepth", DEFAULT_MAX_NESTING_DEPTH),
     allowedNames: settings.get<string[]>("allowedNames", []),
+    allowedNumbers: settings.get<number[]>("allowedNumbers", [...DEFAULT_ALLOWED_NUMBERS]),
   };
 }
 

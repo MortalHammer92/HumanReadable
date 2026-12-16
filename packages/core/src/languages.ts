@@ -51,6 +51,19 @@ const JAVASCRIPT_NAMING = {
   namePatternTypes: ["object_pattern", "array_pattern", "pair_pattern", "assignment_pattern", "rest_pattern"],
   namePatternFields: { pair_pattern: "value", assignment_pattern: "left" },
   namingStyle: "camelCase" as const,
+  numberTypes: ["number"],
+  numberWrapperTypes: ["unary_expression", "parenthesized_expression"],
+  namedValueSites: [
+    { nodeType: "variable_declarator", field: "value" },
+    { nodeType: "assignment_expression", field: "right" },
+    { nodeType: "public_field_definition", field: "value" },
+    { nodeType: "pair", field: "value" },
+    { nodeType: "assignment_pattern", field: "right" },
+    { nodeType: "required_parameter", field: "value" },
+    { nodeType: "optional_parameter", field: "value" },
+    { nodeType: "enum_assignment", field: "value" },
+  ],
+  typeContextTypes: ["literal_type"],
 };
 
 export const LANGUAGES: readonly LanguageSpec[] = [
@@ -95,6 +108,17 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     ],
     namePatternFields: {},
     namingStyle: "snake_case",
+    numberTypes: ["integer", "float"],
+    numberWrapperTypes: ["unary_operator", "parenthesized_expression"],
+    namedValueSites: [
+      { nodeType: "assignment", field: "right" },
+      { nodeType: "named_expression", field: "value" },
+      { nodeType: "keyword_argument", field: "value" },
+      { nodeType: "pair", field: "value" },
+      { nodeType: "default_parameter", field: "value" },
+      { nodeType: "typed_default_parameter", field: "value" },
+    ],
+    typeContextTypes: [],
   },
   {
     id: "javascript",
