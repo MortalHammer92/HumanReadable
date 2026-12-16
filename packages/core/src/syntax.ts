@@ -22,28 +22,27 @@ const NAMING_PARENTS: Record<string, string> = {
   public_field_definition: "name",
 };
 
-/** Returns the name a reader would use for a function, or "anonymous function". */
-export function functionName(node: CodeNode): string {
+/** Finds the node that holds a function's name: its own name, or the variable or key it is stored in. */
+function functionNameNode(node: CodeNode): CodeNode | null {
   const ownName = node.childForFieldName("name");
   if (ownName) {
-    return ownName.text;
+    return ownName;
   }
   const parent = node.parent;
   const nameField = parent ? NAMING_PARENTS[parent.type] : undefined;
-  if (parent && nameField) {
-    const parentName = parent.childForFieldName(nameField);
-    if (parentName) {
-      return parentName.text;
-    }
-  }
-  return "anonymous function";
+  return parent && nameField ? parent.childForFieldName(nameField) : null;
+}
+
+/** Returns the name a reader would use for a function, or "anonymous function". */
+export function functionName(node: CodeNode): string {
+  return functionNameNode(node)?.text ?? "anonymous function";
 }
 
 /** Range to underline for a function: its name if it has one, otherwise its first line. */
 export function functionHeaderRange(node: CodeNode): { start: Point; end: Point } {
-  const ownName = node.childForFieldName("name");
-  if (ownName) {
-    return { start: ownName.startPosition, end: ownName.endPosition };
+  const nameNode = functionNameNode(node);
+  if (nameNode) {
+    return { start: nameNode.startPosition, end: nameNode.endPosition };
   }
   const firstLine = node.text.split("\n")[0] ?? "";
   return {

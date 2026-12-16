@@ -56,6 +56,9 @@ describe("HR001 long-function", () => {
 
     expect(issues).toHaveLength(1);
     expect(issues[0]?.message).toContain('"buildReport"');
+    // The variable name is underlined, not the whole parameter list.
+    expect(issues[0]?.start).toEqual({ row: 0, column: 6 });
+    expect(issues[0]?.end).toEqual({ row: 0, column: 17 });
   });
 
   it("flags a long TypeScript method", async () => {
