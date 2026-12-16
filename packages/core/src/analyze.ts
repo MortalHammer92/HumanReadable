@@ -1,11 +1,15 @@
+import { isTestFile } from "./languages";
 import { withSyntaxTree } from "./parser";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
+import { createRedundantCommentRule } from "./rules/redundantComment";
 import { createVagueNameRule } from "./rules/vagueName";
 import type { Issue, LanguageSpec, Rule } from "./types";
 
 export interface AnalyzeOptions {
+  /** Path of the analyzed file. Test files get gentler rules (see RuleContext.isTestFile). */
+  fileName?: string;
   /** Maximum number of lines in a function before HR001 flags it. */
   maxFunctionLines?: number;
   /** Maximum nesting depth inside a function before HR002 flags it. */
@@ -22,11 +26,12 @@ export function createRules(options: AnalyzeOptions = {}): Rule[] {
     createDeepNestingRule(options.maxNestingDepth ?? DEFAULT_MAX_NESTING_DEPTH),
     createVagueNameRule(options.allowedNames ?? []),
     createMagicNumberRule(options.allowedNumbers ?? DEFAULT_ALLOWED_NUMBERS),
+    createRedundantCommentRule(),
   ];
 }
 
-function byPosition(a: Issue, b: Issue): number {
-  return a.start.row - b.start.row || a.start.column - b.start.column;
+function byPosition(first: Issue, second: Issue): number {
+  return first.start.row - second.start.row || first.start.column - second.start.column;
 }
 
 /** Runs every rule on one file's source code and returns the issues in reading order. */
@@ -36,7 +41,8 @@ export async function analyzeSource(
   options: AnalyzeOptions = {},
 ): Promise<Issue[]> {
   const rules = createRules(options);
+  const context = { language, isTestFile: options.fileName ? isTestFile(options.fileName) : false };
   return withSyntaxTree(source, language, (root) =>
-    rules.flatMap((rule) => rule.check(root, { language })).sort(byPosition),
+    rules.flatMap((rule) => rule.check(root, context)).sort(byPosition),
   );
 }

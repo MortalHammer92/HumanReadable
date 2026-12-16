@@ -1,6 +1,6 @@
 export { analyzeSource, createRules } from "./analyze";
 export type { AnalyzeOptions } from "./analyze";
-export { LANGUAGES, languageFromFileName } from "./languages";
+export { isTestFile, LANGUAGES, languageFromFileName } from "./languages";
 export { createDeepNestingRule, DEEP_NESTING_RULE_ID, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 export {
   createLongFunctionRule,
@@ -8,6 +8,7 @@ export {
   LONG_FUNCTION_RULE_ID,
 } from "./rules/longFunction";
 export { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS, MAGIC_NUMBER_RULE_ID } from "./rules/magicNumber";
+export { createRedundantCommentRule, REDUNDANT_COMMENT_RULE_ID, repeatsCode } from "./rules/redundantComment";
 export { collectDeclaredNames, createVagueNameRule, explainVagueName, splitWords, VAGUE_NAME_RULE_ID } from "./rules/vagueName";
 export type {
   CodeNode,

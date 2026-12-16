@@ -7,19 +7,19 @@ export const MAGIC_NUMBER_RULE_ID = "HR004";
 export const DEFAULT_ALLOWED_NUMBERS: readonly number[] = [-1, 0, 1, 2, 10, 100];
 
 /** Same node? web-tree-sitter creates a new object each time a node is read, so compare positions. */
-function sameNode(a: CodeNode | null, b: CodeNode): boolean {
+function sameNode(candidate: CodeNode | null, target: CodeNode): boolean {
   return (
-    a !== null &&
-    a.type === b.type &&
-    a.startPosition.row === b.startPosition.row &&
-    a.startPosition.column === b.startPosition.column
+    candidate !== null &&
+    candidate.type === target.type &&
+    candidate.startPosition.row === target.startPosition.row &&
+    candidate.startPosition.column === target.startPosition.column
   );
 }
 
 /** Reads the value of a number literal, with its minus sign if it has one. */
-function numberValue(literal: CodeNode, outermost: CodeNode): number {
-  const value = Number(literal.text.replace(/_/g, "").replace(/[lLjJnN]$/, ""));
-  return outermost.text.trimStart().startsWith("-") ? -value : value;
+function readSignedNumber(literal: CodeNode, outermost: CodeNode): number {
+  const magnitude = Number(literal.text.replace(/_/g, "").replace(/[lLjJnN]$/, ""));
+  return outermost.text.trimStart().startsWith("-") ? -magnitude : magnitude;
 }
 
 /** Climbs from the number through minus signs and parentheses: `-(5)` is still the number 5's place. */
@@ -64,15 +64,19 @@ export function createMagicNumberRule(allowedNumbers: readonly number[] = DEFAUL
     id: MAGIC_NUMBER_RULE_ID,
     name: "magic-number",
     description: "Numbers in the logic should have a name that says what they stand for.",
-    check(root, { language }) {
+    check(root, { language, isTestFile }) {
       const issues: Issue[] = [];
+      if (isTestFile) {
+        // Numbers in tests are sample data: naming each of them would make tests harder to read.
+        return issues;
+      }
       for (const node of walk(root)) {
         if (!language.numberTypes.includes(node.type)) {
           continue;
         }
         const placed = outermostWrapper(node, language);
-        const value = numberValue(node, placed);
-        if (allowed.has(value) || isNamedOnTheSpot(placed, language) || isInTypeContext(node, language)) {
+        const signedNumber = readSignedNumber(node, placed);
+        if (allowed.has(signedNumber) || isNamedOnTheSpot(placed, language) || isInTypeContext(node, language)) {
           continue;
         }
         const shown = placed.text;

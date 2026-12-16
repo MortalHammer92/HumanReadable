@@ -24,9 +24,10 @@ function toDiagnostic(issue: Issue): vscode.Diagnostic {
 }
 
 /** Reads the user's HumanReadable settings (File > Preferences > Settings). */
-function readAnalyzeOptions(): AnalyzeOptions {
+function readAnalyzeOptions(fileName: string): AnalyzeOptions {
   const settings = vscode.workspace.getConfiguration("humanreadable");
   return {
+    fileName,
     maxFunctionLines: settings.get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES),
     maxNestingDepth: settings.get<number>("maxNestingDepth", DEFAULT_MAX_NESTING_DEPTH),
     allowedNames: settings.get<string[]>("allowedNames", []),
@@ -38,72 +39,89 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-export function activate(context: vscode.ExtensionContext): void {
-  const diagnostics = vscode.languages.createDiagnosticCollection("humanreadable");
-  const pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
+/** Keeps the underlines of every open file in step with its content. */
+class DiagnosticsController implements vscode.Disposable {
+  private readonly diagnostics = vscode.languages.createDiagnosticCollection("humanreadable");
+  private readonly pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
 
-  async function refreshDocument(document: vscode.TextDocument): Promise<void> {
+  async refresh(document: vscode.TextDocument): Promise<void> {
     const language = languageFromFileName(document.fileName);
     if (!language) {
       return;
     }
     const analyzedVersion = document.version;
     try {
-      const issues = await analyzeSource(document.getText(), language, readAnalyzeOptions());
+      const issues = await analyzeSource(document.getText(), language, readAnalyzeOptions(document.fileName));
       // The user may have typed or closed the file during the analysis: never show outdated results.
       if (document.isClosed || document.version !== analyzedVersion) {
         return;
       }
-      diagnostics.set(document.uri, issues.map(toDiagnostic));
+      this.diagnostics.set(document.uri, issues.map(toDiagnostic));
     } catch (error) {
       console.error(`${DIAGNOSTIC_SOURCE} could not analyze ${document.fileName}`, error);
     }
   }
 
-  function scheduleRefresh(document: vscode.TextDocument): void {
+  scheduleRefresh(document: vscode.TextDocument): void {
     const key = document.uri.toString();
-    clearTimeout(pendingRefreshes.get(key));
-    pendingRefreshes.set(
-      key,
-      setTimeout(() => {
-        pendingRefreshes.delete(key);
-        void refreshDocument(document);
-      }, REFRESH_DELAY_MS),
-    );
+    clearTimeout(this.pendingRefreshes.get(key));
+    const timer = setTimeout(() => {
+      this.pendingRefreshes.delete(key);
+      void this.refresh(document);
+    }, REFRESH_DELAY_MS);
+    this.pendingRefreshes.set(key, timer);
   }
 
-  async function analyzeActiveFile(): Promise<void> {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor) {
-      void vscode.window.showInformationMessage("HumanReadable: open a file to analyze it.");
-      return;
-    }
-    if (!languageFromFileName(editor.document.fileName)) {
-      void vscode.window.showInformationMessage("HumanReadable does not support this file type yet.");
-      return;
-    }
-    await refreshDocument(editor.document);
-    const count = diagnostics.get(editor.document.uri)?.length ?? 0;
-    const summary = count === 0 ? "no issues found." : `${plural(count, "issue")} found.`;
-    void vscode.window.showInformationMessage(`HumanReadable: ${summary}`);
+  refreshAllOpenDocuments(): void {
+    vscode.workspace.textDocuments.forEach((document) => void this.refresh(document));
   }
 
+  forget(document: vscode.TextDocument): void {
+    this.diagnostics.delete(document.uri);
+  }
+
+  issueCount(document: vscode.TextDocument): number {
+    return this.diagnostics.get(document.uri)?.length ?? 0;
+  }
+
+  dispose(): void {
+    this.pendingRefreshes.forEach((timer) => clearTimeout(timer));
+    this.diagnostics.dispose();
+  }
+}
+
+async function analyzeActiveFile(controller: DiagnosticsController): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    void vscode.window.showInformationMessage("HumanReadable: open a file to analyze it.");
+    return;
+  }
+  if (!languageFromFileName(editor.document.fileName)) {
+    void vscode.window.showInformationMessage("HumanReadable does not support this file type yet.");
+    return;
+  }
+  await controller.refresh(editor.document);
+  const count = controller.issueCount(editor.document);
+  const summary = count === 0 ? "no issues found." : `${plural(count, "issue")} found.`;
+  void vscode.window.showInformationMessage(`HumanReadable: ${summary}`);
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const controller = new DiagnosticsController();
   context.subscriptions.push(
-    diagnostics,
-    vscode.workspace.onDidOpenTextDocument((document) => void refreshDocument(document)),
-    vscode.workspace.onDidChangeTextDocument((event) => scheduleRefresh(event.document)),
-    vscode.workspace.onDidCloseTextDocument((document) => diagnostics.delete(document.uri)),
+    controller,
+    vscode.workspace.onDidOpenTextDocument((document) => void controller.refresh(document)),
+    vscode.workspace.onDidChangeTextDocument((event) => controller.scheduleRefresh(event.document)),
+    vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("humanreadable")) {
-        vscode.workspace.textDocuments.forEach((document) => void refreshDocument(document));
+        controller.refreshAllOpenDocuments();
       }
     }),
-    vscode.commands.registerCommand("humanreadable.analyzeFile", analyzeActiveFile),
-    { dispose: () => pendingRefreshes.forEach((timer) => clearTimeout(timer)) },
+    vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
   );
-
   // Files already open when the extension starts are analyzed right away.
-  vscode.workspace.textDocuments.forEach((document) => void refreshDocument(document));
+  controller.refreshAllOpenDocuments();
 }
 
 export function deactivate(): void {

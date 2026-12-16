@@ -10,7 +10,7 @@ rules (no AI inside): every warning explains itself and gives the same result ev
 It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
 can read, understand and maintain.
 
-**Status:** early development (v0.1).
+**Status:** v0.1 — five readability rules for Python, JavaScript and TypeScript.
 
 ## What it checks today
 
@@ -20,6 +20,7 @@ can read, understand and maintain.
 | `HR002 deep-nesting` | Code nested more than 3 levels deep inside a function, e.g. an `if` in a `for` in an `if` in a `for` (configurable) |
 | `HR003 vague-name` | Names that do not say what they hold or do: catch-all words (`data`, `result`, `tmp`), numbered names (`result2`), names of one or two letters (`df`), function names made only of generic words (`processData`). Well-known short names (`i`, `x`, `e`, `id`…) are accepted, and extra names can be allowed |
 | `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`, `if retries > 3`). Numbers named where they appear (`VAT_RATE = 0.2`, `{ timeout: 5000 }`, `round(x, digits=2)`) and everyday numbers (-1, 0, 1, 2, 10, 100) are accepted |
+| `HR005 redundant-comment` | Comments that only repeat the code (`# increment i` above `i += 1`). Comments that explain why, doc comments, block comments and tool instructions (`# noqa`, `// eslint-disable`) are left alone |
 
 Languages: Python, JavaScript, TypeScript (Ruby, Java, C#, PHP and Go are planned).
 

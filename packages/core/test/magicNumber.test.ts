@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSource, languageFromFileName, type AnalyzeOptions, type LanguageSpec } from "../src";
+import { analyzeSource, isTestFile, languageFromFileName, type AnalyzeOptions, type LanguageSpec } from "../src";
 
 function language(fileName: string): LanguageSpec {
   const spec = languageFromFileName(fileName);
@@ -76,5 +76,18 @@ describe("HR004 magic-number in JavaScript and TypeScript", () => {
       "levels.ts",
     );
     expect(numbers).toEqual([]);
+  });
+});
+
+describe("HR004 and test files", () => {
+  it("ignores numbers in test files, which are sample data", async () => {
+    const source = "expect(total([19.9, 5])).toBe(24.9);\n";
+    const issues = await analyzeSource(source, language("cart.test.js"), { fileName: "src/cart.test.js" });
+    expect(issues.filter((issue) => issue.ruleId === "HR004")).toEqual([]);
+  });
+
+  it("recognizes the usual test file names", () => {
+    expect(["tests/test_cart.py", "src/cart.spec.ts", "app/__tests__/cart.js", "cart_test.py"].every(isTestFile)).toBe(true);
+    expect(["src/cart.ts", "src/testing_tools.py", "contest.py"].some(isTestFile)).toBe(false);
   });
 });

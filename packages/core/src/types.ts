@@ -85,10 +85,16 @@ export interface LanguageSpec {
   namedValueSites: { nodeType: string; field: string }[];
   /** Nodes that hold types, not values, e.g. the TypeScript literal type in `type Level = 1 | 2`. */
   typeContextTypes: string[];
+  /** Node types of comments. */
+  commentTypes: string[];
+  /** How a one-line comment starts (`#`, `//`). Block comments and doc comments are left alone. */
+  lineCommentPrefix: string;
 }
 
 export interface RuleContext {
   language: LanguageSpec;
+  /** True for test files, where numbers are test data and `describe`/`it` blocks are long by design. */
+  isTestFile: boolean;
 }
 
 export interface Rule {

@@ -91,3 +91,10 @@ describe("HR001 long-function", () => {
     expect(issues[0]?.message).toContain("(limit: 2)");
   });
 });
+
+describe("HR001 and test files", () => {
+  it("does not flag the callbacks of describe and it blocks", async () => {
+    const source = ['describe("cart", () => {', ...bodyLines(45, "  "), "});", ""].join("\n");
+    expect(await longFunctionIssues(source, language("cart.test.js"))).toEqual([]);
+  });
+});

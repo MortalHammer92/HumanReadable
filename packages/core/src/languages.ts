@@ -64,6 +64,8 @@ const JAVASCRIPT_NAMING = {
     { nodeType: "enum_assignment", field: "value" },
   ],
   typeContextTypes: ["literal_type"],
+  commentTypes: ["comment"],
+  lineCommentPrefix: "//",
 };
 
 export const LANGUAGES: readonly LanguageSpec[] = [
@@ -119,6 +121,8 @@ export const LANGUAGES: readonly LanguageSpec[] = [
       { nodeType: "typed_default_parameter", field: "value" },
     ],
     typeContextTypes: [],
+    commentTypes: ["comment"],
+    lineCommentPrefix: "#",
   },
   {
     id: "javascript",
@@ -160,4 +164,13 @@ export function languageFromFileName(fileName: string): LanguageSpec | undefined
     return undefined;
   }
   return LANGUAGES.find((language) => language.extensions.includes(extension));
+}
+
+// Test files by the usual conventions: a tests/ or __tests__/ folder, `*.test.ts`, `*.spec.js`,
+// `test_*.py` or `*_test.py`.
+const TEST_FILE_PATTERN = /(^|[\\/])(tests?|__tests__|spec)[\\/]|\.(test|spec)\.[^.\\/]+$|(^|[\\/])test_[^\\/]*\.py$|_test\.py$/i;
+
+/** True when a file holds tests rather than application code. */
+export function isTestFile(fileName: string): boolean {
+  return TEST_FILE_PATTERN.test(fileName);
 }

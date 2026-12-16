@@ -1,5 +1,5 @@
 import { lineCount, walk } from "../syntax";
-import type { CodeNode, Issue, LanguageSpec, NameKind, Rule } from "../types";
+import type { CodeNode, DeclarationSite, Issue, LanguageSpec, NameKind, Rule } from "../types";
 import {
   ALWAYS_ALLOWED,
   FRIENDLY_WORDS,
@@ -13,6 +13,9 @@ import {
 
 export const VAGUE_NAME_RULE_ID = "HR003";
 const MAX_SHORT_NAME_LENGTH = 2;
+// A numbered name needs a real word before its number: `x1` is a coordinate, `total2` is a duplicate.
+const MIN_NUMBERED_BASE_LENGTH = 2;
+const DUNDER = "__";
 
 interface DeclaredName {
   node: CodeNode;
@@ -65,22 +68,25 @@ function collectNamesIn(target: CodeNode, kind: NameKind, language: LanguageSpec
   }
 }
 
+/** Adds the names declared at one declaration site, e.g. the `name` of a function definition. */
+function collectNamesAtSite(node: CodeNode, site: DeclarationSite, language: LanguageSpec, names: DeclaredName[]): void {
+  const assignedValue = site.valueField ? node.childForFieldName(site.valueField) : null;
+  const holdsFunction = assignedValue !== null && language.functionTypes.includes(assignedValue.type);
+  const kind: NameKind = holdsFunction ? "function" : site.kind;
+  const targets = site.field ? [node.childForFieldName(site.field)] : node.namedChildren;
+  for (const target of targets) {
+    if (target) {
+      collectNamesIn(target, kind, language, names);
+    }
+  }
+}
+
 /** Finds every name the code declares: functions, classes, variables, parameters and loop variables. */
 export function collectDeclaredNames(root: CodeNode, language: LanguageSpec): DeclaredName[] {
   const names: DeclaredName[] = [];
   for (const node of walk(root)) {
-    for (const site of language.declarationSites) {
-      if (site.nodeType !== node.type) {
-        continue;
-      }
-      const value = site.valueField ? node.childForFieldName(site.valueField) : null;
-      const kind: NameKind = value && language.functionTypes.includes(value.type) ? "function" : site.kind;
-      const targets = site.field ? [node.childForFieldName(site.field)] : node.namedChildren;
-      for (const target of targets) {
-        if (target) {
-          collectNamesIn(target, kind, language, names);
-        }
-      }
+    for (const site of language.declarationSites.filter((candidate) => candidate.nodeType === node.type)) {
+      collectNamesAtSite(node, site, language, names);
     }
   }
   return names;
@@ -107,6 +113,84 @@ function nodeKey(node: CodeNode | undefined): string {
   return node ? `${node.type}:${node.startPosition.row}:${node.startPosition.column}` : "top-level";
 }
 
+/** Everything the checks below need to know about one name. */
+interface NameFacts {
+  name: string;
+  /** The name without the underscores that only mark it as private (`_cache` → `cache`). */
+  core: string;
+  lower: string;
+  words: string[];
+  /** The words with trailing numbers removed: `temp3` → `temp`. */
+  plainWords: string[];
+  kind: NameKind;
+  language: LanguageSpec;
+  inOneLiner: boolean;
+}
+
+type NameCheck = (facts: NameFacts) => string | undefined;
+
+/** 1. A function name made only of a generic verb and generic words: `processData`, `doWork`. */
+const genericFunctionName: NameCheck = ({ name, plainWords, kind, language }) => {
+  const [verb, ...rest] = plainWords;
+  const onlyGenericWords = rest.every((word) => GENERIC_WORDS.has(word) || GENERIC_FUNCTION_WORDS.has(word));
+  if (kind !== "function" || verb === undefined || !GENERIC_VERBS.has(verb) || rest.length === 0 || !onlyGenericWords) {
+    return undefined;
+  }
+  return (
+    `"${name}" is made only of generic words: it does not say what the function really does. ` +
+    `Name the actual task, for example "${styled(["parse", "invoices"], language)}" ` +
+    `rather than "${styled(["process", "data"], language)}".`
+  );
+};
+
+/** 2. The whole name is a catch-all word: `data`, `result`, `tmp`, `newData`. */
+const catchAllName: NameCheck = ({ name, lower, words, plainWords, kind, language }) => {
+  const friendly = (kind === "loop" || kind === "parameter") && words.length === 1 && FRIENDLY_WORDS.has(lower);
+  const allGeneric = plainWords.length > 0 && plainWords.every((word) => GENERIC_WORDS.has(word));
+  if (friendly || lower.length <= MAX_SHORT_NAME_LENGTH || !allGeneric) {
+    return undefined;
+  }
+  if (kind === "class") {
+    return `"${name}" is a generic name: it does not say what this class represents.`;
+  }
+  if (kind === "function") {
+    return `"${name}" is a generic name: it does not say what this function does.`;
+  }
+  const what = kind === "loop" ? "loop variable" : kind;
+  return (
+    `"${name}" is a generic name: it does not say what this ${what} holds. Name it after its content, ` +
+    `for example "${styled(["unpaid", "invoices"], language)}" rather than "data".`
+  );
+};
+
+/** 3. A number that only tells two names apart: `result2`, `user_1`. */
+const numberedName: NameCheck = ({ name, core, language }) => {
+  const base = /^([A-Za-z_]*[A-Za-z])_?(\d+)$/.exec(core)?.[1];
+  if (!base || base.length < MIN_NUMBERED_BASE_LENGTH || NUMBERED_TECH_BASES.has(base.toLowerCase())) {
+    return undefined;
+  }
+  return (
+    `"${name}" only differs from "${base}" by a number. Say in the name how it differs, for example ` +
+    `"${styled(["total", "before", "tax"], language)}" rather than "${styled(["total"], language)}2".`
+  );
+};
+
+/** 4. Too short to mean anything, unless it is a well-known short name or part of a one-liner. */
+const tooShortName: NameCheck = ({ name, core, lower, kind, language, inOneLiner }) => {
+  const wellKnown = SHORT_ALLOWED.has(lower) || (kind === "loop" && SHORT_LOOP_ALLOWED.has(lower));
+  if (core.length > MAX_SHORT_NAME_LENGTH || wellKnown || inOneLiner) {
+    return undefined;
+  }
+  return `"${name}" is too short to say what it holds. Use a full word, for example "${styled(["invoice"], language)}" rather than "inv".`;
+};
+
+const NAME_CHECKS: NameCheck[] = [genericFunctionName, catchAllName, numberedName, tooShortName];
+
+/** True for Python "dunder" names (`__init__`, `__str__`): the language fixes them. */
+function isDunder(name: string): boolean {
+  return name.length > DUNDER.length * 2 && name.startsWith(DUNDER) && name.endsWith(DUNDER);
+}
+
 /** Returns why a name is vague, as the message to show, or undefined when the name is fine. */
 export function explainVagueName(
   name: string,
@@ -114,68 +198,26 @@ export function explainVagueName(
   language: LanguageSpec,
   options: { allowedNames: ReadonlySet<string>; inOneLiner: boolean },
 ): string | undefined {
-  // Python "dunder" names (`__init__`, `__str__`) are fixed by the language.
-  const isDunder = name.length > 4 && name.startsWith("__") && name.endsWith("__");
-  // Leading and trailing underscores only mark a name as private (`_cache`): judge the rest.
   const core = name.replace(/^_+|_+$/g, "");
-  if (isDunder || core === "" || options.allowedNames.has(name) || ALWAYS_ALLOWED.has(core)) {
+  if (isDunder(name) || core === "" || options.allowedNames.has(name) || ALWAYS_ALLOWED.has(core)) {
     return undefined;
   }
   const words = splitWords(core);
-  const wordsWithoutNumbers = words.map((word) => word.replace(/\d+$/, "")).filter((word) => word !== "");
-  const lower = core.toLowerCase();
-
-  // 1. A function name made only of a generic verb and generic words: `processData`, `doWork`.
-  const [verb, ...rest] = wordsWithoutNumbers;
-  if (
-    kind === "function" &&
-    verb !== undefined &&
-    GENERIC_VERBS.has(verb) &&
-    rest.length > 0 &&
-    rest.every((word) => GENERIC_WORDS.has(word) || GENERIC_FUNCTION_WORDS.has(word))
-  ) {
-    return (
-      `"${name}" is made only of generic words: it does not say what the function really does. ` +
-      `Name the actual task, for example "${styled(["parse", "invoices"], language)}" ` +
-      `rather than "${styled(["process", "data"], language)}".`
-    );
-  }
-
-  // 2. The whole name is a catch-all word: `data`, `result`, `tmp`, `newData`.
-  const friendly = (kind === "loop" || kind === "parameter") && words.length === 1 && FRIENDLY_WORDS.has(lower);
-  if (
-    !friendly &&
-    lower.length > MAX_SHORT_NAME_LENGTH &&
-    wordsWithoutNumbers.length > 0 &&
-    wordsWithoutNumbers.every((word) => GENERIC_WORDS.has(word))
-  ) {
-    if (kind === "class") {
-      return `"${name}" is a generic name: it does not say what this class represents.`;
+  const facts: NameFacts = {
+    name,
+    core,
+    lower: core.toLowerCase(),
+    words,
+    plainWords: words.map((word) => word.replace(/\d+$/, "")).filter((word) => word !== ""),
+    kind,
+    language,
+    inOneLiner: options.inOneLiner,
+  };
+  for (const check of NAME_CHECKS) {
+    const message = check(facts);
+    if (message) {
+      return message;
     }
-    if (kind === "function") {
-      return `"${name}" is a generic name: it does not say what this function does.`;
-    }
-    const what = kind === "loop" ? "loop variable" : kind;
-    return (
-      `"${name}" is a generic name: it does not say what this ${what} holds. Name it after its content, ` +
-      `for example "${styled(["unpaid", "invoices"], language)}" rather than "data".`
-    );
-  }
-
-  // 3. A number that only tells two names apart: `result2`, `user_1`.
-  const numbered = /^([A-Za-z_]*[A-Za-z])_?(\d+)$/.exec(core);
-  const base = numbered?.[1];
-  if (base && base.length >= 2 && !NUMBERED_TECH_BASES.has(base.toLowerCase())) {
-    return (
-      `"${name}" only differs from "${base}" by a number. Say in the name how it differs, for example ` +
-      `"${styled(["total", "before", "tax"], language)}" rather than "${styled(["total"], language)}2".`
-    );
-  }
-
-  // 4. Too short to mean anything, unless it is a well-known short name or part of a one-liner.
-  const shortAllowed = SHORT_ALLOWED.has(lower) || (kind === "loop" && SHORT_LOOP_ALLOWED.has(lower));
-  if (core.length <= MAX_SHORT_NAME_LENGTH && !shortAllowed && !options.inOneLiner) {
-    return `"${name}" is too short to say what it holds. Use a full word, for example "${styled(["invoice"], language)}" rather than "inv".`;
   }
   return undefined;
 }
