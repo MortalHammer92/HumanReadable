@@ -1,6 +1,7 @@
 import { withSyntaxTree } from "./parser";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
+import { createVagueNameRule } from "./rules/vagueName";
 import type { Issue, LanguageSpec, Rule } from "./types";
 
 export interface AnalyzeOptions {
@@ -8,12 +9,15 @@ export interface AnalyzeOptions {
   maxFunctionLines?: number;
   /** Maximum nesting depth inside a function before HR002 flags it. */
   maxNestingDepth?: number;
+  /** Names that HR003 must accept in this project, e.g. ["df"] in a data-science project. */
+  allowedNames?: string[];
 }
 
 export function createRules(options: AnalyzeOptions = {}): Rule[] {
   return [
     createLongFunctionRule(options.maxFunctionLines ?? DEFAULT_MAX_FUNCTION_LINES),
     createDeepNestingRule(options.maxNestingDepth ?? DEFAULT_MAX_NESTING_DEPTH),
+    createVagueNameRule(options.allowedNames ?? []),
   ];
 }
 

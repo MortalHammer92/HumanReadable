@@ -15,6 +15,7 @@ Usage:
 Options for scan:
   --max-function-lines <number>  longest allowed function, in lines (default: 40)
   --max-nesting-depth <number>   deepest allowed nesting inside a function (default: 3)
+  --allowed-names <names>        names HR003 must accept, separated by commas (e.g. df,np)
 
 Exit codes:
   0  no issues found
@@ -41,8 +42,10 @@ interface ScanOptions {
   analyzeOptions: AnalyzeOptions;
 }
 
+type NumberSetting = "maxFunctionLines" | "maxNestingDepth";
+
 // Each command-line option that takes a number, and the analysis setting it fills.
-const NUMBER_OPTIONS: Record<string, keyof AnalyzeOptions> = {
+const NUMBER_OPTIONS: Record<string, NumberSetting> = {
   "--max-function-lines": "maxFunctionLines",
   "--max-nesting-depth": "maxNestingDepth",
 };
@@ -60,6 +63,13 @@ function parseScanArguments(args: string[]): ScanOptions {
         throw new UsageError(`${argument} needs a whole number greater than 0.`);
       }
       analyzeOptions[setting] = value;
+      index += 1;
+    } else if (argument === "--allowed-names") {
+      const names = (args[index + 1] ?? "").split(",").map((name) => name.trim()).filter((name) => name !== "");
+      if (names.length === 0) {
+        throw new UsageError("--allowed-names needs a list of names separated by commas, e.g. df,np");
+      }
+      analyzeOptions.allowedNames = names;
       index += 1;
     } else if (argument?.startsWith("--")) {
       throw new UsageError(`Unknown option: ${argument}`);

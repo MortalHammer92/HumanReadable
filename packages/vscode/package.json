@@ -45,6 +45,12 @@
           "default": 3,
           "minimum": 1,
           "description": "Maximum nesting depth inside a function (if, for, while, try…) before HumanReadable flags it (rule HR002)."
+        },
+        "humanreadable.allowedNames": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Names that HumanReadable must accept even if they look vague (rule HR003), e.g. \"df\" in a data-science project."
         }
       }
     }

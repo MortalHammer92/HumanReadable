@@ -18,6 +18,7 @@ can read, understand and maintain.
 |---|---|
 | `HR001 long-function` | Functions longer than 40 lines (configurable) |
 | `HR002 deep-nesting` | Code nested more than 3 levels deep inside a function, e.g. an `if` in a `for` in an `if` in a `for` (configurable) |
+| `HR003 vague-name` | Names that do not say what they hold or do: catch-all words (`data`, `result`, `tmp`), numbered names (`result2`), names of one or two letters (`df`), function names made only of generic words (`processData`). Well-known short names (`i`, `x`, `e`, `id`…) are accepted, and extra names can be allowed |
 
 Languages: Python, JavaScript, TypeScript (Ruby, Java, C#, PHP and Go are planned).
 

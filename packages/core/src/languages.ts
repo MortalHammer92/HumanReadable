@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import type { LanguageSpec } from "./types";
+import type { DeclarationSite, LanguageSpec } from "./types";
 
 // "function" is the name older JavaScript grammars use for function expressions;
 // newer grammars call it "function_expression". Listing both keeps us compatible.
@@ -24,6 +24,35 @@ const JAVASCRIPT_NESTING_TYPES = [
   "try_statement",
 ];
 
+// Where JavaScript and TypeScript code declares names. TypeScript wraps each parameter in a
+// required_parameter or optional_parameter node; plain JavaScript lists them directly.
+const JAVASCRIPT_DECLARATION_SITES: DeclarationSite[] = [
+  { nodeType: "function_declaration", field: "name", kind: "function" },
+  { nodeType: "generator_function_declaration", field: "name", kind: "function" },
+  { nodeType: "function_expression", field: "name", kind: "function" },
+  { nodeType: "function", field: "name", kind: "function" },
+  { nodeType: "method_definition", field: "name", kind: "function" },
+  { nodeType: "class_declaration", field: "name", kind: "class" },
+  { nodeType: "class", field: "name", kind: "class" },
+  { nodeType: "variable_declarator", field: "name", kind: "variable", valueField: "value" },
+  { nodeType: "public_field_definition", field: "name", kind: "variable", valueField: "value" },
+  { nodeType: "formal_parameters", kind: "parameter" },
+  { nodeType: "required_parameter", field: "pattern", kind: "parameter" },
+  { nodeType: "optional_parameter", field: "pattern", kind: "parameter" },
+  { nodeType: "arrow_function", field: "parameter", kind: "parameter" },
+  { nodeType: "catch_clause", field: "parameter", kind: "variable" },
+  { nodeType: "for_in_statement", field: "left", kind: "loop" },
+];
+
+const JAVASCRIPT_NAMING = {
+  declarationSites: JAVASCRIPT_DECLARATION_SITES,
+  identifierTypes: ["identifier", "property_identifier", "type_identifier"],
+  // `const { data } = response` is not listed: the name `data` comes from the object, not from this code.
+  namePatternTypes: ["object_pattern", "array_pattern", "pair_pattern", "assignment_pattern", "rest_pattern"],
+  namePatternFields: { pair_pattern: "value", assignment_pattern: "left" },
+  namingStyle: "camelCase" as const,
+};
+
 export const LANGUAGES: readonly LanguageSpec[] = [
   {
     id: "python",
@@ -41,6 +70,31 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     ],
     // Python writes `elif`, which the grammar already keeps inside the same if_statement.
     elseIfWrapperTypes: [],
+    declarationSites: [
+      { nodeType: "function_definition", field: "name", kind: "function" },
+      { nodeType: "class_definition", field: "name", kind: "class" },
+      { nodeType: "assignment", field: "left", kind: "variable", valueField: "right" },
+      { nodeType: "named_expression", field: "name", kind: "variable" },
+      { nodeType: "as_pattern", field: "alias", kind: "variable" },
+      { nodeType: "parameters", kind: "parameter" },
+      { nodeType: "lambda_parameters", kind: "parameter" },
+      { nodeType: "default_parameter", field: "name", kind: "parameter" },
+      { nodeType: "typed_default_parameter", field: "name", kind: "parameter" },
+      { nodeType: "typed_parameter", kind: "parameter" },
+      { nodeType: "for_statement", field: "left", kind: "loop" },
+      { nodeType: "for_in_clause", field: "left", kind: "loop" },
+    ],
+    identifierTypes: ["identifier"],
+    namePatternTypes: [
+      "pattern_list",
+      "tuple_pattern",
+      "list_pattern",
+      "as_pattern_target",
+      "list_splat_pattern",
+      "dictionary_splat_pattern",
+    ],
+    namePatternFields: {},
+    namingStyle: "snake_case",
   },
   {
     id: "javascript",
@@ -50,6 +104,7 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     functionTypes: JAVASCRIPT_FUNCTION_TYPES,
     nestingTypes: JAVASCRIPT_NESTING_TYPES,
     elseIfWrapperTypes: ["else_clause"],
+    ...JAVASCRIPT_NAMING,
   },
   {
     id: "typescript",
@@ -59,6 +114,7 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     functionTypes: JAVASCRIPT_FUNCTION_TYPES,
     nestingTypes: JAVASCRIPT_NESTING_TYPES,
     elseIfWrapperTypes: ["else_clause"],
+    ...JAVASCRIPT_NAMING,
   },
   {
     id: "tsx",
@@ -68,6 +124,7 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     functionTypes: JAVASCRIPT_FUNCTION_TYPES,
     nestingTypes: JAVASCRIPT_NESTING_TYPES,
     elseIfWrapperTypes: ["else_clause"],
+    ...JAVASCRIPT_NAMING,
   },
 ];
 

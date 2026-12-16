@@ -32,6 +32,22 @@ export interface Issue {
 
 export type LanguageId = "python" | "javascript" | "typescript" | "tsx";
 
+/** What a declared name stands for. It changes which names are acceptable and how the advice is worded. */
+export type NameKind = "function" | "class" | "variable" | "parameter" | "loop";
+
+/**
+ * A place in the syntax tree where the code gives a new name to something.
+ * Example: in Python, the `name` field of a `function_definition` node.
+ */
+export interface DeclarationSite {
+  nodeType: string;
+  /** Field holding the name or the destructuring pattern. Without a field, the node's own children are used. */
+  field?: string;
+  kind: NameKind;
+  /** Field holding the assigned value: if it is a function, the name is judged as a function name. */
+  valueField?: string;
+}
+
 /**
  * Everything the engine needs to know about one programming language.
  * Rules only use these generic lists, so adding a language means adding one entry here.
@@ -51,6 +67,16 @@ export interface LanguageSpec {
    * instead of opening a new level, so it is not counted as nesting.
    */
   elseIfWrapperTypes: string[];
+  /** Places where the code declares a new name (functions, variables, parameters…). */
+  declarationSites: DeclarationSite[];
+  /** Node types that are a single name. */
+  identifierTypes: string[];
+  /** Node types that hold several names at once, e.g. `x, y = point` or `const [first, second] = list`. */
+  namePatternTypes: string[];
+  /** For pattern nodes whose names sit in one field only, e.g. `{ key: localName }` keeps it in `value`. */
+  namePatternFields: Record<string, string>;
+  /** Writing style of multi-word names, used to word the examples in the advice. */
+  namingStyle: "snake_case" | "camelCase";
 }
 
 export interface RuleContext {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSource, languageFromFileName, type LanguageSpec } from "../src";
+import { analyzeSource, languageFromFileName, type AnalyzeOptions, type Issue, type LanguageSpec } from "../src";
+
+/** Keeps only the HR001 issues, so other rules cannot interfere with these tests. */
+async function longFunctionIssues(source: string, spec: LanguageSpec, options?: AnalyzeOptions): Promise<Issue[]> {
+  const issues = await analyzeSource(source, spec, options);
+  return issues.filter((issue) => issue.ruleId === "HR001");
+}
 
 /** Builds `count` simple body lines, indented with `indent`. */
 function bodyLines(count: number, indent: string): string[] {
@@ -31,7 +37,7 @@ describe("languageFromFileName", () => {
 describe("HR001 long-function", () => {
   it("flags a long Python function and underlines its name", async () => {
     const source = ["def build_report(rows):", ...bodyLines(45, "    "), "    return rows", ""].join("\n");
-    const issues = await analyzeSource(source, language("report.py"));
+    const issues = await longFunctionIssues(source, language("report.py"));
 
     expect(issues).toHaveLength(1);
     expect(issues[0]).toMatchObject({
@@ -45,14 +51,14 @@ describe("HR001 long-function", () => {
 
   it("accepts a short Python function", async () => {
     const source = ["def add(a, b):", "    return a + b", ""].join("\n");
-    expect(await analyzeSource(source, language("math.py"))).toEqual([]);
+    expect(await longFunctionIssues(source, language("math.py"))).toEqual([]);
   });
 
   it("names an arrow function after the variable that holds it", async () => {
     const source = ["const buildReport = (rows) => {", ...bodyLines(45, "  "), "  return rows;", "};", ""].join(
       "\n",
     );
-    const issues = await analyzeSource(source, language("report.js"));
+    const issues = await longFunctionIssues(source, language("report.js"));
 
     expect(issues).toHaveLength(1);
     expect(issues[0]?.message).toContain('"buildReport"');
@@ -71,7 +77,7 @@ describe("HR001 long-function", () => {
       "}",
       "",
     ].join("\n");
-    const issues = await analyzeSource(source, language("report.ts"));
+    const issues = await longFunctionIssues(source, language("report.ts"));
 
     expect(issues).toHaveLength(1);
     expect(issues[0]?.message).toContain('"build"');
@@ -79,7 +85,7 @@ describe("HR001 long-function", () => {
 
   it("uses the limit given in the options", async () => {
     const source = ["def add(a, b):", "    total = a + b", "    return total", ""].join("\n");
-    const issues = await analyzeSource(source, language("math.py"), { maxFunctionLines: 2 });
+    const issues = await longFunctionIssues(source, language("math.py"), { maxFunctionLines: 2 });
 
     expect(issues).toHaveLength(1);
     expect(issues[0]?.message).toContain("(limit: 2)");

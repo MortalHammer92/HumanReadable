@@ -28,6 +28,7 @@ function readAnalyzeOptions(): AnalyzeOptions {
   return {
     maxFunctionLines: settings.get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES),
     maxNestingDepth: settings.get<number>("maxNestingDepth", DEFAULT_MAX_NESTING_DEPTH),
+    allowedNames: settings.get<string[]>("allowedNames", []),
   };
 }
 

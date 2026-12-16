@@ -7,4 +7,16 @@ export {
   DEFAULT_MAX_FUNCTION_LINES,
   LONG_FUNCTION_RULE_ID,
 } from "./rules/longFunction";
-export type { CodeNode, Issue, LanguageId, LanguageSpec, Point, Rule, RuleContext, Severity } from "./types";
+export { collectDeclaredNames, createVagueNameRule, explainVagueName, splitWords, VAGUE_NAME_RULE_ID } from "./rules/vagueName";
+export type {
+  CodeNode,
+  DeclarationSite,
+  Issue,
+  LanguageId,
+  LanguageSpec,
+  NameKind,
+  Point,
+  Rule,
+  RuleContext,
+  Severity,
+} from "./types";
