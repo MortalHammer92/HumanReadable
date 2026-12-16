@@ -35,6 +35,9 @@ export type LanguageId = "python" | "javascript" | "typescript" | "tsx" | "ruby"
 /** What a declared name stands for. It changes which names are acceptable and how the advice is worded. */
 export type NameKind = "function" | "class" | "variable" | "parameter" | "loop";
 
+/** How a name is written: user_name, userName, UserName, USER_NAME. */
+export type NameStyle = "snake_case" | "camelCase" | "PascalCase" | "UPPER_CASE";
+
 /**
  * A place in the syntax tree where the code gives a new name to something.
  * Example: in Python, the `name` field of a `function_definition` node.
@@ -82,8 +85,12 @@ export interface LanguageSpec {
   namePatternTypes: string[];
   /** For pattern nodes whose names sit in one field only, e.g. `{ key: localName }` keeps it in `value`. */
   namePatternFields: Record<string, string>;
-  /** Writing style of multi-word names, used to word the examples in the advice. */
+  /** Usual style of function and variable names in this language (HR101 checks it). */
   namingStyle: "snake_case" | "camelCase";
+  /** Other styles accepted for some kinds of names, e.g. PascalCase React components in JavaScript. */
+  extraNamingStyles?: Partial<Record<NameKind, NameStyle[]>>;
+  /** Names fixed by a framework, whatever their style: `setUp` in Python's unittest. */
+  imposedNames?: string[];
   /** Node types of number literals. */
   numberTypes: string[];
   /** Nodes that can wrap a number without changing its role: a minus sign, parentheses. */

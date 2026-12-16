@@ -4,6 +4,8 @@ import { analyzableSource } from "./template";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
+import { createMixedLanguageRule } from "./rules/mixedLanguage";
+import { createNamingStyleRule } from "./rules/namingStyle";
 import { createRedundantCommentRule } from "./rules/redundantComment";
 import { createVagueNameRule } from "./rules/vagueName";
 import type { StyleProfile } from "./config";
@@ -38,6 +40,8 @@ function createAllRules(options: AnalyzeOptions): Rule[] {
     createVagueNameRule(options.allowedNames ?? []),
     createMagicNumberRule(options.allowedNumbers ?? DEFAULT_ALLOWED_NUMBERS),
     createRedundantCommentRule(),
+    createNamingStyleRule(options.style),
+    createMixedLanguageRule(options.style),
   ];
 }
 

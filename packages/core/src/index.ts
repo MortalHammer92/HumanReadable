@@ -20,6 +20,8 @@ export {
   LONG_FUNCTION_RULE_ID,
 } from "./rules/longFunction";
 export { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS, MAGIC_NUMBER_RULE_ID } from "./rules/magicNumber";
+export { convertName, createNamingStyleRule, NAMING_STYLE_RULE_ID, nameStyle } from "./rules/namingStyle";
+export { createMixedLanguageRule, MIXED_LANGUAGE_RULE_ID, nameLanguage } from "./rules/mixedLanguage";
 export { createRedundantCommentRule, REDUNDANT_COMMENT_RULE_ID, repeatsCode } from "./rules/redundantComment";
 export { collectDeclaredNames, createVagueNameRule, explainVagueName, splitWords, VAGUE_NAME_RULE_ID } from "./rules/vagueName";
 export type {
@@ -29,6 +31,7 @@ export type {
   LanguageId,
   LanguageSpec,
   NameKind,
+  NameStyle,
   Point,
   Rule,
   RuleContext,

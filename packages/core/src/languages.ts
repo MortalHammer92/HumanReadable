@@ -51,6 +51,8 @@ const JAVASCRIPT_NAMING = {
   namePatternTypes: ["object_pattern", "array_pattern", "pair_pattern", "assignment_pattern", "rest_pattern"],
   namePatternFields: { pair_pattern: "value", assignment_pattern: "left" },
   namingStyle: "camelCase" as const,
+  // React components are functions written in PascalCase, and so are variables holding classes.
+  extraNamingStyles: { function: ["PascalCase"], variable: ["PascalCase"] } as LanguageSpec["extraNamingStyles"],
   numberTypes: ["number"],
   numberWrapperTypes: ["unary_expression", "parenthesized_expression"],
   namedValueSites: [
@@ -165,6 +167,8 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     ],
     namePatternFields: {},
     namingStyle: "snake_case",
+    // unittest and a few standard modules impose camelCase method names.
+    imposedNames: ["setUp", "tearDown", "setUpClass", "tearDownClass", "setUpModule", "tearDownModule", "maxDiff"],
     numberTypes: ["integer", "float"],
     numberWrapperTypes: ["unary_operator", "parenthesized_expression"],
     namedValueSites: [
