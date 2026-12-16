@@ -1,0 +1,47 @@
+{
+  "name": "humanreadable-vscode",
+  "displayName": "HumanReadable",
+  "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
+  "version": "0.1.0",
+  "publisher": "mortalhammer92",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Linters"],
+  "keywords": ["readability", "clean code", "ai", "linter", "code quality"],
+  "activationEvents": [
+    "onLanguage:python",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "humanreadable.analyzeFile",
+        "title": "Analyze File",
+        "category": "HumanReadable"
+      }
+    ],
+    "configuration": {
+      "title": "HumanReadable",
+      "properties": {
+        "humanreadable.maxFunctionLines": {
+          "type": "number",
+          "default": 40,
+          "minimum": 5,
+          "description": "Maximum number of lines in a function before HumanReadable flags it (rule HR001)."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@humanreadable/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.90.0"
+  }
+}

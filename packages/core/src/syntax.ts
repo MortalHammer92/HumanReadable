@@ -1,0 +1,53 @@
+import type { CodeNode, Point } from "./types";
+
+/** Visits a node and all the nodes inside it, parents before children. */
+export function* walk(node: CodeNode): Generator<CodeNode> {
+  yield node;
+  for (const child of node.namedChildren) {
+    yield* walk(child);
+  }
+}
+
+/** Number of lines a node spans, counting its first and last line. */
+export function lineCount(node: CodeNode): number {
+  return node.endPosition.row - node.startPosition.row + 1;
+}
+
+// Nodes that give their name to an anonymous function stored in them,
+// e.g. `const total = () => ...` or `{ total: function () { ... } }`.
+const NAMING_PARENTS: Record<string, string> = {
+  variable_declarator: "name",
+  pair: "key",
+  assignment_expression: "left",
+  public_field_definition: "name",
+};
+
+/** Returns the name a reader would use for a function, or "anonymous function". */
+export function functionName(node: CodeNode): string {
+  const ownName = node.childForFieldName("name");
+  if (ownName) {
+    return ownName.text;
+  }
+  const parent = node.parent;
+  const nameField = parent ? NAMING_PARENTS[parent.type] : undefined;
+  if (parent && nameField) {
+    const parentName = parent.childForFieldName(nameField);
+    if (parentName) {
+      return parentName.text;
+    }
+  }
+  return "anonymous function";
+}
+
+/** Range to underline for a function: its name if it has one, otherwise its first line. */
+export function functionHeaderRange(node: CodeNode): { start: Point; end: Point } {
+  const ownName = node.childForFieldName("name");
+  if (ownName) {
+    return { start: ownName.startPosition, end: ownName.endPosition };
+  }
+  const firstLine = node.text.split("\n")[0] ?? "";
+  return {
+    start: node.startPosition,
+    end: { row: node.startPosition.row, column: node.startPosition.column + firstLine.length },
+  };
+}

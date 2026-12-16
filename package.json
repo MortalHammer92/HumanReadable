@@ -1,0 +1,26 @@
+{
+  "name": "humanreadable-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "packages/cli",
+    "packages/vscode"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "test": "vitest run",
+    "scan:examples": "node packages/cli/dist/index.js scan examples"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

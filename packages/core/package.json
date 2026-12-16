@@ -1,0 +1,13 @@
+{
+  "name": "@humanreadable/core",
+  "version": "0.1.0",
+  "description": "Rule engine of HumanReadable: finds code that is hard for humans to read.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "dependencies": {
+    "tree-sitter-wasms": "0.1.13",
+    "web-tree-sitter": "0.22.6"
+  }
+}

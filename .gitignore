@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+*.vsix
+
+# Test and tool output
+coverage/
+*.log
+
+# Local secrets (never commit tokens: Marketplace, npm, Open VSX)
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db

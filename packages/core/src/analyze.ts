@@ -1,0 +1,28 @@
+import { withSyntaxTree } from "./parser";
+import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
+import type { Issue, LanguageSpec, Rule } from "./types";
+
+export interface AnalyzeOptions {
+  /** Maximum number of lines in a function before HR001 flags it. */
+  maxFunctionLines?: number;
+}
+
+export function createRules(options: AnalyzeOptions = {}): Rule[] {
+  return [createLongFunctionRule(options.maxFunctionLines ?? DEFAULT_MAX_FUNCTION_LINES)];
+}
+
+function byPosition(a: Issue, b: Issue): number {
+  return a.start.row - b.start.row || a.start.column - b.start.column;
+}
+
+/** Runs every rule on one file's source code and returns the issues in reading order. */
+export async function analyzeSource(
+  source: string,
+  language: LanguageSpec,
+  options: AnalyzeOptions = {},
+): Promise<Issue[]> {
+  const rules = createRules(options);
+  return withSyntaxTree(source, language, (root) =>
+    rules.flatMap((rule) => rule.check(root, { language })).sort(byPosition),
+  );
+}
