@@ -17,6 +17,10 @@ import { loadProject } from "./project";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;
+// Column widths of the text report, so that numbers line up.
+const COUNT_COLUMN_WIDTH = 5;
+const SCORE_COLUMN_WIDTH = 3;
+const ISSUES_COLUMN_WIDTH = 10;
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -71,12 +75,12 @@ export async function runReport(args: string[]): Promise<number> {
   console.log(`Readability score: ${report.score}/100 (${plural(report.files.length, "file")}, ${plural(report.issueTotal, "issue")})\n`);
   console.log("Issues by rule:");
   [...countsByRule].sort(([first], [second]) => first.localeCompare(second)).forEach(([rule, count]) => {
-    console.log(`  ${String(count).padStart(5)}  ${rule}`);
+    console.log(`  ${String(count).padStart(COUNT_COLUMN_WIDTH)}  ${rule}`);
   });
   const worst = report.files.filter((file) => file.issues.length > 0).sort((first, second) => first.score - second.score);
   console.log(`\nFiles to look at first:`);
   worst.slice(0, REPORT_FILE_LIMIT).forEach((file) => {
-    console.log(`  ${String(file.score).padStart(3)}/100  ${plural(file.issues.length, "issue").padEnd(10)}  ${displayPath(file.fileName)}`);
+    console.log(`  ${String(file.score).padStart(SCORE_COLUMN_WIDTH)}/100  ${plural(file.issues.length, "issue").padEnd(ISSUES_COLUMN_WIDTH)}  ${displayPath(file.fileName)}`);
   });
   if (worst.length === 0) {
     console.log("  none: every file is clean.");

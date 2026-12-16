@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
@@ -13,6 +14,8 @@ import {
   type SourceFile,
 } from "@humanreadable/core";
 
+// Size of the random token that lets only our own script run in the report page.
+const NONCE_BYTES = 16;
 // Folders that hold installed or generated code, not code written for the project.
 const EXCLUDED_FOLDERS = "**/{node_modules,dist,build,out,coverage,vendor,.git,.venv,venv,__pycache__}/**";
 
@@ -104,7 +107,7 @@ export async function showProjectReport(userSettings: AnalyzeOptions): Promise<v
   const panel = vscode.window.createWebviewPanel("humanreadableReport", "HumanReadable report", vscode.ViewColumn.Beside, {
     enableScripts: true,
   });
-  const nonce = Math.random().toString(36).slice(2);
+  const nonce = randomBytes(NONCE_BYTES).toString("hex");
   panel.webview.html = reportHtml(report, folder.uri.fsPath, nonce);
   panel.webview.onDidReceiveMessage(async (message: { file: string; line: number }) => {
     const document = await vscode.workspace.openTextDocument(message.file);

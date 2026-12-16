@@ -55,11 +55,11 @@ describe("HR103 duplicate-code", () => {
 
 describe("scores", () => {
   const warning = { severity: "warning" } as Issue;
-  const info = { severity: "info" } as Issue;
+  const notice = { severity: "info" } as Issue;
 
   it("gives 100 to a file without issues and less for each issue", () => {
     expect(fileScore([], 200)).toBe(100);
-    expect(fileScore([warning, info], 100)).toBe(93);
+    expect(fileScore([warning, notice], 100)).toBe(93);
     expect(fileScore([warning], 5)).toBe(90);
     expect(fileScore(Array.from({ length: 40 }, () => warning), 100)).toBe(0);
   });
