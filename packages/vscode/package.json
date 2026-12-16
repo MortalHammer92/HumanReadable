@@ -5,6 +5,11 @@
   "version": "0.1.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#10192C",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -34,6 +39,12 @@
           "default": 40,
           "minimum": 5,
           "description": "Maximum number of lines in a function before HumanReadable flags it (rule HR001)."
+        },
+        "humanreadable.maxNestingDepth": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "description": "Maximum nesting depth inside a function (if, for, while, try…) before HumanReadable flags it (rule HR002)."
         }
       }
     }

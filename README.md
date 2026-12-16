@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="HumanReadable logo" width="128"></p>
+
 # HumanReadable
 
 > Checks that code — especially AI-generated code — stays readable and consistent for humans.
@@ -15,6 +17,7 @@ can read, understand and maintain.
 | Rule | What it flags |
 |---|---|
 | `HR001 long-function` | Functions longer than 40 lines (configurable) |
+| `HR002 deep-nesting` | Code nested more than 3 levels deep inside a function, e.g. an `if` in a `for` in an `if` in a `for` (configurable) |
 
 Languages: Python, JavaScript, TypeScript (Ruby, Java, C#, PHP and Go are planned).
 
@@ -40,7 +43,7 @@ npm run scan:examples
 ```
 
 To try the extension, open this folder in VS Code and press **F5**: a new window opens
-with the `examples` folder, and long functions are underlined.
+with the `examples` folder, and the issues are underlined.
 
 ## License
 

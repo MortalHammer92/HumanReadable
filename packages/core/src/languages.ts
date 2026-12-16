@@ -13,6 +13,17 @@ const JAVASCRIPT_FUNCTION_TYPES = [
   "method_definition",
 ];
 
+// In JavaScript grammars, "for_in_statement" covers both `for…in` and `for…of` loops.
+const JAVASCRIPT_NESTING_TYPES = [
+  "if_statement",
+  "for_statement",
+  "for_in_statement",
+  "while_statement",
+  "do_statement",
+  "switch_statement",
+  "try_statement",
+];
+
 export const LANGUAGES: readonly LanguageSpec[] = [
   {
     id: "python",
@@ -20,6 +31,16 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     extensions: [".py"],
     wasmFile: "tree-sitter-python.wasm",
     functionTypes: ["function_definition"],
+    nestingTypes: [
+      "if_statement",
+      "for_statement",
+      "while_statement",
+      "try_statement",
+      "with_statement",
+      "match_statement",
+    ],
+    // Python writes `elif`, which the grammar already keeps inside the same if_statement.
+    elseIfWrapperTypes: [],
   },
   {
     id: "javascript",
@@ -27,6 +48,8 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     extensions: [".js", ".mjs", ".cjs", ".jsx"],
     wasmFile: "tree-sitter-javascript.wasm",
     functionTypes: JAVASCRIPT_FUNCTION_TYPES,
+    nestingTypes: JAVASCRIPT_NESTING_TYPES,
+    elseIfWrapperTypes: ["else_clause"],
   },
   {
     id: "typescript",
@@ -34,6 +57,8 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     extensions: [".ts", ".mts", ".cts"],
     wasmFile: "tree-sitter-typescript.wasm",
     functionTypes: JAVASCRIPT_FUNCTION_TYPES,
+    nestingTypes: JAVASCRIPT_NESTING_TYPES,
+    elseIfWrapperTypes: ["else_clause"],
   },
   {
     id: "tsx",
@@ -41,6 +66,8 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     extensions: [".tsx"],
     wasmFile: "tree-sitter-tsx.wasm",
     functionTypes: JAVASCRIPT_FUNCTION_TYPES,
+    nestingTypes: JAVASCRIPT_NESTING_TYPES,
+    elseIfWrapperTypes: ["else_clause"],
   },
 ];
 

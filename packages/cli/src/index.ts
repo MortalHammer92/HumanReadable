@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { analyzeSource, languageFromFileName, type Issue } from "@humanreadable/core";
+import { analyzeSource, languageFromFileName, type AnalyzeOptions, type Issue } from "@humanreadable/core";
 
 const VERSION = "0.1.0";
 
 const USAGE = `HumanReadable ${VERSION}
 
 Usage:
-  humanreadable scan <path> [--max-function-lines <number>]
+  humanreadable scan <path> [options]
   humanreadable --help
   humanreadable --version
+
+Options for scan:
+  --max-function-lines <number>  longest allowed function, in lines (default: 40)
+  --max-nesting-depth <number>   deepest allowed nesting inside a function (default: 3)
 
 Exit codes:
   0  no issues found
@@ -34,21 +38,28 @@ class UsageError extends Error {}
 
 interface ScanOptions {
   target: string;
-  maxFunctionLines?: number;
+  analyzeOptions: AnalyzeOptions;
 }
+
+// Each command-line option that takes a number, and the analysis setting it fills.
+const NUMBER_OPTIONS: Record<string, keyof AnalyzeOptions> = {
+  "--max-function-lines": "maxFunctionLines",
+  "--max-nesting-depth": "maxNestingDepth",
+};
 
 function parseScanArguments(args: string[]): ScanOptions {
   let target: string | undefined;
-  let maxFunctionLines: number | undefined;
+  const analyzeOptions: AnalyzeOptions = {};
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--max-function-lines") {
+    const setting = argument === undefined ? undefined : NUMBER_OPTIONS[argument];
+    if (setting) {
       const value = Number(args[index + 1]);
       if (!Number.isInteger(value) || value < 1) {
-        throw new UsageError("--max-function-lines needs a whole number greater than 0.");
+        throw new UsageError(`${argument} needs a whole number greater than 0.`);
       }
-      maxFunctionLines = value;
+      analyzeOptions[setting] = value;
       index += 1;
     } else if (argument?.startsWith("--")) {
       throw new UsageError(`Unknown option: ${argument}`);
@@ -62,7 +73,7 @@ function parseScanArguments(args: string[]): ScanOptions {
   if (target === undefined) {
     throw new UsageError("scan needs a file or folder to check, e.g. `humanreadable scan .`");
   }
-  return { target, maxFunctionLines };
+  return { target, analyzeOptions };
 }
 
 /** Lists the supported source files in a file or folder, skipping installed and generated code. */
@@ -107,7 +118,7 @@ async function runScan(args: string[]): Promise<number> {
       continue;
     }
     const source = await fs.readFile(filePath, "utf8");
-    const issues = await analyzeSource(source, language, { maxFunctionLines: options.maxFunctionLines });
+    const issues = await analyzeSource(source, language, options.analyzeOptions);
     const displayPath = path.relative(process.cwd(), filePath) || filePath;
     for (const issue of issues) {
       console.log(formatIssue(displayPath, issue));

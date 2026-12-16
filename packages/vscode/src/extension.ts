@@ -1,5 +1,12 @@
 import * as vscode from "vscode";
-import { analyzeSource, DEFAULT_MAX_FUNCTION_LINES, languageFromFileName, type Issue } from "@humanreadable/core";
+import {
+  analyzeSource,
+  DEFAULT_MAX_FUNCTION_LINES,
+  DEFAULT_MAX_NESTING_DEPTH,
+  languageFromFileName,
+  type AnalyzeOptions,
+  type Issue,
+} from "@humanreadable/core";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
 // Waiting a little after each keystroke avoids re-analyzing the file on every letter typed.
@@ -13,6 +20,15 @@ function toDiagnostic(issue: Issue): vscode.Diagnostic {
   diagnostic.source = DIAGNOSTIC_SOURCE;
   diagnostic.code = issue.ruleId;
   return diagnostic;
+}
+
+/** Reads the user's HumanReadable settings (File > Preferences > Settings). */
+function readAnalyzeOptions(): AnalyzeOptions {
+  const settings = vscode.workspace.getConfiguration("humanreadable");
+  return {
+    maxFunctionLines: settings.get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES),
+    maxNestingDepth: settings.get<number>("maxNestingDepth", DEFAULT_MAX_NESTING_DEPTH),
+  };
 }
 
 function plural(count: number, word: string): string {
@@ -29,11 +45,8 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     const analyzedVersion = document.version;
-    const maxFunctionLines = vscode.workspace
-      .getConfiguration("humanreadable")
-      .get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES);
     try {
-      const issues = await analyzeSource(document.getText(), language, { maxFunctionLines });
+      const issues = await analyzeSource(document.getText(), language, readAnalyzeOptions());
       // The user may have typed or closed the file during the analysis: never show outdated results.
       if (document.isClosed || document.version !== analyzedVersion) {
         return;

@@ -44,6 +44,13 @@ export interface LanguageSpec {
   wasmFile: string;
   /** Node types that define a function or a method. */
   functionTypes: string[];
+  /** Node types that open one more level of nesting: conditions, loops, try blocks… */
+  nestingTypes: string[];
+  /**
+   * Node types that wrap the `if` of an `else if`. Such an `if` continues a chain of choices
+   * instead of opening a new level, so it is not counted as nesting.
+   */
+  elseIfWrapperTypes: string[];
 }
 
 export interface RuleContext {

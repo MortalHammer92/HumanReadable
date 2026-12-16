@@ -1,14 +1,20 @@
 import { withSyntaxTree } from "./parser";
+import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import type { Issue, LanguageSpec, Rule } from "./types";
 
 export interface AnalyzeOptions {
   /** Maximum number of lines in a function before HR001 flags it. */
   maxFunctionLines?: number;
+  /** Maximum nesting depth inside a function before HR002 flags it. */
+  maxNestingDepth?: number;
 }
 
 export function createRules(options: AnalyzeOptions = {}): Rule[] {
-  return [createLongFunctionRule(options.maxFunctionLines ?? DEFAULT_MAX_FUNCTION_LINES)];
+  return [
+    createLongFunctionRule(options.maxFunctionLines ?? DEFAULT_MAX_FUNCTION_LINES),
+    createDeepNestingRule(options.maxNestingDepth ?? DEFAULT_MAX_NESTING_DEPTH),
+  ];
 }
 
 function byPosition(a: Issue, b: Issue): number {
