@@ -43,12 +43,12 @@ describe("project configuration", () => {
 
   it("ignores files the way .gitignore does", () => {
     const root = path.resolve("/project");
-    const at = (relative: string) => path.join(root, relative);
-    expect(isIgnored(at("legacy/old/cart.py"), root, ["legacy/"])).toBe(true);
-    expect(isIgnored(at("src/legacy/cart.py"), root, ["legacy"])).toBe(true);
-    expect(isIgnored(at("public/app.min.js"), root, ["*.min.js"])).toBe(true);
-    expect(isIgnored(at("scripts/a/b/run.py"), root, ["scripts/**"])).toBe(true);
-    expect(isIgnored(at("src/cart.py"), root, ["legacy/", "*.min.js"])).toBe(false);
-    expect(isIgnored(at("src/cart.py"), root, [])).toBe(false);
+    const inProject = (relative: string) => path.join(root, relative);
+    expect(isIgnored(inProject("legacy/old/cart.py"), root, ["legacy/"])).toBe(true);
+    expect(isIgnored(inProject("src/legacy/cart.py"), root, ["legacy"])).toBe(true);
+    expect(isIgnored(inProject("public/app.min.js"), root, ["*.min.js"])).toBe(true);
+    expect(isIgnored(inProject("scripts/a/b/run.py"), root, ["scripts/**"])).toBe(true);
+    expect(isIgnored(inProject("src/cart.py"), root, ["legacy/", "*.min.js"])).toBe(false);
+    expect(isIgnored(inProject("src/cart.py"), root, [])).toBe(false);
   });
 });

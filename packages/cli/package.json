@@ -1,14 +1,16 @@
 {
   "name": "humanreadable",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Command-line tool that finds code that is hard for humans to read.",
   "license": "MIT",
   "bin": {
     "humanreadable": "dist/index.js"
   },
   "main": "dist/index.js",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "dependencies": {
-    "@humanreadable/core": "0.1.0"
+    "@humanreadable/core": "0.2.0"
   }
 }

@@ -67,21 +67,34 @@ export const ANALYSIS_OPTIONS: OptionSpec[] = [
   },
 ];
 
+export type OutputFormat = "text" | "json";
+
 export interface ParsedArguments {
   paths: string[];
   analyzeOptions: AnalyzeOptions;
+  format: OutputFormat;
   /** Options without a value, like `--safe`. */
   switches: Set<string>;
 }
 
+function parseFormat(text: string): OutputFormat {
+  if (text !== "text" && text !== "json") {
+    throw new UsageError("--format accepts text or json.");
+  }
+  return text;
+}
+
 /** Splits the command-line arguments into paths, analysis options and switches. */
 export function parseArguments(args: string[], allowedSwitches: readonly string[] = []): ParsedArguments {
-  const parsed: ParsedArguments = { paths: [], analyzeOptions: {}, switches: new Set() };
+  const parsed: ParsedArguments = { paths: [], analyzeOptions: {}, format: "text", switches: new Set() };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index] ?? "";
     const spec = ANALYSIS_OPTIONS.find((candidate) => candidate.flag === argument);
     if (spec) {
       spec.apply(parsed.analyzeOptions, args[index + 1] ?? "");
+      index += 1;
+    } else if (argument === "--format") {
+      parsed.format = parseFormat(args[index + 1] ?? "");
       index += 1;
     } else if (allowedSwitches.includes(argument)) {
       parsed.switches.add(argument);

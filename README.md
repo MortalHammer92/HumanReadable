@@ -10,7 +10,7 @@ rules (no AI inside): every warning explains itself and gives the same result ev
 It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
 can read, understand and maintain.
 
-**Status:** v0.1 — five readability rules for Python, JavaScript and TypeScript.
+**Status:** v0.2 — readability and consistency rules, project score and report, for Python, JavaScript, TypeScript and Ruby.
 
 ## What it checks today
 
@@ -21,8 +21,22 @@ can read, understand and maintain.
 | `HR003 vague-name` | Names that do not say what they hold or do: catch-all words (`data`, `result`, `tmp`), numbered names (`result2`), names of one or two letters (`df`), function names made only of generic words (`processData`). Well-known short names (`i`, `x`, `e`, `id`…) are accepted, and extra names can be allowed |
 | `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`, `if retries > 3`). Numbers named where they appear (`VAT_RATE = 0.2`, `{ timeout: 5000 }`, `round(x, digits=2)`) and everyday numbers (-1, 0, 1, 2, 10, 100) are accepted |
 | `HR005 redundant-comment` | Comments that only repeat the code (`# increment i` above `i += 1`). Comments that explain why, doc comments, block comments and tool instructions (`# noqa`, `// eslint-disable`) are left alone |
+| `HR101 naming-style` | Names written in a style the language or the project does not use (`userName` in Python, `get_userName`). Constants in UPPER_CASE, classes in PascalCase and React components are accepted |
+| `HR102 mixed-language` | Names in French in code written in English, or the other way round, and names mixing both (`get_prix`) |
+| `HR103 duplicate-code` | Functions that have the same code as another function of the project, where only names and values differ (copies made by renaming) |
 
 Languages: Python, JavaScript, TypeScript, Ruby and ERB views (Java, C#, PHP and Go are planned).
+
+## Commands
+
+```bash
+humanreadable scan [path]     # every issue, one per line (exit code 1 if there are any)
+humanreadable report [path]   # readability score out of 100 and the files to look at first
+humanreadable init [path]     # learn the project's naming style and language into .humanreadable.json
+```
+
+Add `--format json` to get the results as JSON. In VS Code, the status bar shows the score of the
+open file, and **HumanReadable: Show Project Report** opens the report of the whole workspace.
 
 ## Project settings
 
@@ -34,7 +48,8 @@ VS Code suggests the available settings while you type.
   "maxFunctionLines": 50,
   "rules": { "HR004": "off" },
   "allowedNames": ["df"],
-  "ignore": ["legacy/", "*.min.js"]
+  "ignore": ["legacy/", "*.min.js"],
+  "style": { "naming": { "javascript": "camelCase" }, "naturalLanguage": "english" }
 }
 ```
 

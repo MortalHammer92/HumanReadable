@@ -1,0 +1,119 @@
+import { promises as fs } from "node:fs";
+import * as path from "node:path";
+import {
+  analyzeProject,
+  buildStyleProfile,
+  CONFIG_FILE_NAME,
+  countNameHabits,
+  emptyHabits,
+  readConfig,
+  type Issue,
+  type LanguageId,
+  type NameHabits,
+  type ProjectConfig,
+} from "@humanreadable/core";
+import { parseArguments, UsageError } from "./options";
+import { loadProject } from "./project";
+
+// How many of the worst files the text report lists.
+const REPORT_FILE_LIMIT = 15;
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+function displayPath(fileName: string): string {
+  return path.relative(process.cwd(), fileName) || fileName;
+}
+
+function formatIssue(fileName: string, issue: Issue): string {
+  // Editors and terminals expect one-based lines and columns.
+  const location = `${displayPath(fileName)}:${issue.start.row + 1}:${issue.start.column + 1}`;
+  return `${location}  ${issue.ruleId} ${issue.ruleName}  ${issue.message}`;
+}
+
+function singlePath(paths: string[], command: string): string {
+  if (paths.length > 1) {
+    throw new UsageError(`${command} takes one file or folder, e.g. \`humanreadable ${command} .\``);
+  }
+  return paths[0] ?? ".";
+}
+
+/** `scan`: prints every issue, one per line. Exit code 1 when there is at least one. */
+export async function runScan(args: string[]): Promise<number> {
+  const { paths, analyzeOptions, format } = parseArguments(args);
+  const project = await loadProject(singlePath(paths, "scan"), analyzeOptions);
+  const report = await analyzeProject(project.files, project.options);
+  if (format === "json") {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    report.files.forEach((file) => file.issues.forEach((issue) => console.log(formatIssue(file.fileName, issue))));
+    const summary = `Checked ${plural(report.files.length, "file")}, found ${plural(report.issueTotal, "issue")}.`;
+    console.log(`\n${summary} Readability score: ${report.score}/100.`);
+  }
+  return report.issueTotal > 0 ? 1 : 0;
+}
+
+/** `report`: a summary of the project, its score and the files that need attention first. */
+export async function runReport(args: string[]): Promise<number> {
+  const { paths, analyzeOptions, format } = parseArguments(args);
+  const project = await loadProject(singlePath(paths, "report"), analyzeOptions);
+  const report = await analyzeProject(project.files, project.options);
+  if (format === "json") {
+    console.log(JSON.stringify(report, null, 2));
+    return 0;
+  }
+  const countsByRule = new Map<string, number>();
+  report.files.flatMap((file) => file.issues).forEach((issue) => {
+    const rule = `${issue.ruleId} ${issue.ruleName}`;
+    countsByRule.set(rule, (countsByRule.get(rule) ?? 0) + 1);
+  });
+  console.log(`Readability score: ${report.score}/100 (${plural(report.files.length, "file")}, ${plural(report.issueTotal, "issue")})\n`);
+  console.log("Issues by rule:");
+  [...countsByRule].sort(([first], [second]) => first.localeCompare(second)).forEach(([rule, count]) => {
+    console.log(`  ${String(count).padStart(5)}  ${rule}`);
+  });
+  const worst = report.files.filter((file) => file.issues.length > 0).sort((first, second) => first.score - second.score);
+  console.log(`\nFiles to look at first:`);
+  worst.slice(0, REPORT_FILE_LIMIT).forEach((file) => {
+    console.log(`  ${String(file.score).padStart(3)}/100  ${plural(file.issues.length, "issue").padEnd(10)}  ${displayPath(file.fileName)}`);
+  });
+  if (worst.length === 0) {
+    console.log("  none: every file is clean.");
+  }
+  return 0;
+}
+
+function describeProfile(habitsByLanguage: Map<LanguageId, NameHabits>, config: ProjectConfig): string[] {
+  const lines = Object.entries(config.style?.naming ?? {}).map(([language, style]) => {
+    const habits = habitsByLanguage.get(language as LanguageId) ?? emptyHabits();
+    return `  ${language}: ${style} (${habits.snakeCase} snake_case names, ${habits.camelCase} camelCase names)`;
+  });
+  if (config.style?.naturalLanguage) {
+    lines.push(`  names are written in ${config.style.naturalLanguage}`);
+  }
+  return lines;
+}
+
+/** `init`: learns the project's habits and writes them to .humanreadable.json, keeping other settings. */
+export async function runInit(args: string[]): Promise<number> {
+  const { paths } = parseArguments(args);
+  const target = singlePath(paths, "init");
+  const project = await loadProject(target, {});
+  const habitsByLanguage = new Map<LanguageId, NameHabits>();
+  for (const file of project.files) {
+    const habits = await countNameHabits(file.source, file.language);
+    const total = habitsByLanguage.get(file.language.id) ?? emptyHabits();
+    for (const key of Object.keys(total) as (keyof NameHabits)[]) {
+      total[key] += habits[key];
+    }
+    habitsByLanguage.set(file.language.id, total);
+  }
+  const configPath = path.join(target, CONFIG_FILE_NAME);
+  const existing = await fs.stat(configPath).then(() => readConfig(configPath), () => ({}) as ProjectConfig);
+  const config: ProjectConfig = { ...existing, style: buildStyleProfile(habitsByLanguage) };
+  await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  console.log(`Wrote ${displayPath(configPath)} from ${plural(project.files.length, "file")}:`);
+  describeProfile(habitsByLanguage, config).forEach((line) => console.log(line));
+  return 0;
+}

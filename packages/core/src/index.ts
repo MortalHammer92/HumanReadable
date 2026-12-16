@@ -12,6 +12,13 @@ export {
 } from "./config";
 export type { LoadedConfig, ProjectConfig, StyleProfile } from "./config";
 export { analyzableSource, erbToRuby } from "./template";
+export { DEFAULT_MIN_DUPLICATE_LINES, DUPLICATE_CODE_RULE_ID, findDuplicateFunctions } from "./duplicates";
+export type { SourceFile } from "./duplicates";
+export { analyzeProject } from "./project";
+export type { FileReport, ProjectReport } from "./project";
+export { buildStyleProfile, countNameHabits, emptyHabits } from "./profile";
+export type { NameHabits } from "./profile";
+export { fileScore, PERFECT_SCORE, projectScore } from "./score";
 export { isTestFile, LANGUAGES, languageFromFileName } from "./languages";
 export { createDeepNestingRule, DEEP_NESTING_RULE_ID, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 export {

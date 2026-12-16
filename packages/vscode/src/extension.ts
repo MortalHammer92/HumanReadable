@@ -12,14 +12,18 @@ import {
   DEFAULT_ALLOWED_NUMBERS,
   DEFAULT_MAX_FUNCTION_LINES,
   DEFAULT_MAX_NESTING_DEPTH,
+  fileScore,
   languageFromFileName,
   type AnalyzeOptions,
   type Issue,
 } from "@humanreadable/core";
+import { showProjectReport } from "./report";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
 // Waiting a little after each keystroke avoids re-analyzing the file on every letter typed.
 const REFRESH_DELAY_MS = 500;
+// Position of the score in the status bar: a high value keeps it near the other language items.
+const STATUS_BAR_PRIORITY = 100;
 
 function toDiagnostic(issue: Issue): vscode.Diagnostic {
   const range = new vscode.Range(issue.start.row, issue.start.column, issue.end.row, issue.end.column);
@@ -85,6 +89,8 @@ class ProjectConfigs {
 class DiagnosticsController implements vscode.Disposable {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("humanreadable");
   private readonly pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly scores = new Map<string, number>();
+  private readonly statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, STATUS_BAR_PRIORITY);
 
   constructor(private readonly configs: ProjectConfigs) {}
 
@@ -112,6 +118,8 @@ class DiagnosticsController implements vscode.Disposable {
         return;
       }
       this.diagnostics.set(document.uri, issues.map(toDiagnostic));
+      this.scores.set(document.uri.toString(), fileScore(issues, document.lineCount));
+      this.showScore(vscode.window.activeTextEditor?.document);
     } catch (error) {
       console.error(`${DIAGNOSTIC_SOURCE} could not analyze ${document.fileName}`, error);
     }
@@ -133,6 +141,20 @@ class DiagnosticsController implements vscode.Disposable {
 
   forget(document: vscode.TextDocument): void {
     this.diagnostics.delete(document.uri);
+    this.scores.delete(document.uri.toString());
+  }
+
+  /** Shows the readability score of the active file in the status bar, or hides it. */
+  showScore(document: vscode.TextDocument | undefined): void {
+    const score = document ? this.scores.get(document.uri.toString()) : undefined;
+    if (score === undefined) {
+      this.statusBar.hide();
+      return;
+    }
+    this.statusBar.text = `$(eye) ${score}/100`;
+    this.statusBar.tooltip = "HumanReadable score of this file. Click for the project report.";
+    this.statusBar.command = "humanreadable.showReport";
+    this.statusBar.show();
   }
 
   issueCount(document: vscode.TextDocument): number {
@@ -142,6 +164,7 @@ class DiagnosticsController implements vscode.Disposable {
   dispose(): void {
     this.pendingRefreshes.forEach((timer) => clearTimeout(timer));
     this.diagnostics.dispose();
+    this.statusBar.dispose();
   }
 }
 
@@ -184,6 +207,8 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
+    vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
+    vscode.window.onDidChangeActiveTextEditor((editor) => controller.showScore(editor?.document)),
   );
   // Files already open when the extension starts are analyzed right away.
   controller.refreshAllOpenDocuments();

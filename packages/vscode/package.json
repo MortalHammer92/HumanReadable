@@ -2,7 +2,7 @@
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
   "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -38,6 +38,11 @@
       {
         "command": "humanreadable.analyzeFile",
         "title": "Analyze File",
+        "category": "HumanReadable"
+      },
+      {
+        "command": "humanreadable.showReport",
+        "title": "Show Project Report",
         "category": "HumanReadable"
       }
     ],
@@ -89,7 +94,7 @@
     ]
   },
   "dependencies": {
-    "@humanreadable/core": "0.1.0"
+    "@humanreadable/core": "0.2.0"
   },
   "devDependencies": {
     "@types/vscode": "1.90.0"
