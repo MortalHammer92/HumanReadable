@@ -1,20 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { languageFromFileName } from "@humanreadable/core";
-
-// Folders that hold installed or generated code, not code written for the project.
-export const IGNORED_DIRECTORIES = new Set([
-  ".git",
-  "node_modules",
-  "dist",
-  "build",
-  "out",
-  "coverage",
-  "vendor",
-  ".venv",
-  "venv",
-  "__pycache__",
-]);
+import { IGNORED_DIRECTORIES, languageFromFileName } from "@humanreadable/core";
 
 /** Lists the supported source files in a file or folder, skipping installed and generated code. */
 export async function* findSourceFiles(target: string): AsyncGenerator<string> {
@@ -36,3 +22,4 @@ export async function* findSourceFiles(target: string): AsyncGenerator<string> {
     }
   }
 }
+

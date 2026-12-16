@@ -1,0 +1,76 @@
+import * as path from "node:path";
+import * as vscode from "vscode";
+import {
+  applySafeCleanup,
+  configToAnalyzeOptions,
+  findConfig,
+  isIgnored,
+  planCleanup,
+  readOtherFiles,
+  type CleanupItem,
+  type SourceFile,
+} from "@humanreadable/core";
+import { loadWorkspaceFiles } from "./report";
+
+const CONFIDENCE_TITLES = {
+  safe: "SAFE TO REMOVE",
+  probable: "PROBABLY UNUSED (check, then remove by hand)",
+  check: "TO CHECK (HumanReadable cannot be sure)",
+} as const;
+
+function writePlan(channel: vscode.OutputChannel, root: string, plan: readonly CleanupItem[]): void {
+  channel.clear();
+  for (const confidence of ["safe", "probable", "check"] as const) {
+    const inSection = plan.filter((item) => item.confidence === confidence);
+    if (inSection.length > 0) {
+      channel.appendLine(`${CONFIDENCE_TITLES[confidence]}: ${inSection.length}`);
+      for (const item of inSection) {
+        const where = `${path.relative(root, item.fileName)}${item.line ? `:${item.line}` : ""}`;
+        channel.appendLine(`  ${where}  ${item.name ? `${item.kind} "${item.name}"` : item.kind}`);
+        channel.appendLine(`      ${item.reason}`);
+      }
+      channel.appendLine("");
+    }
+  }
+  if (plan.length === 0) {
+    channel.appendLine("Nothing to clean: every file and function is used.");
+  }
+  channel.show(true);
+}
+
+/** Shows the cleanup plan of the workspace and, after confirmation, removes the safe part in one git commit. */
+export async function cleanProject(channel: vscode.OutputChannel): Promise<void> {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (!folder) {
+    void vscode.window.showInformationMessage("HumanReadable: open a folder to clean it.");
+    return;
+  }
+  const root = folder.uri.fsPath;
+  const { plan, sourceFiles } = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: "HumanReadable: looking for unused code…" },
+    async (): Promise<{ plan: CleanupItem[]; sourceFiles: SourceFile[] }> => {
+      const config = await findConfig(root);
+      const { files } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config.config) : {});
+      const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
+      const otherFiles = await readOtherFiles(root, isSkipped);
+      return { plan: await planCleanup({ root, sourceFiles: files, otherFiles }), sourceFiles: files };
+    },
+  );
+  writePlan(channel, root, plan);
+  const safeCount = plan.filter((item) => item.confidence === "safe").length;
+  if (safeCount === 0) {
+    return;
+  }
+  const apply = "Remove them in one git commit";
+  const choice = await vscode.window.showWarningMessage(
+    `HumanReadable found ${safeCount} safe item(s) to remove (see the Output panel). Remove them now? The commit can be undone with git revert.`,
+    { modal: true },
+    apply,
+  );
+  if (choice !== apply) {
+    return;
+  }
+  const applied = await applySafeCleanup(root, plan, sourceFiles);
+  const message = applied.refused ? `nothing was changed: ${applied.refused}.` : `removed in commit ${applied.commit} (undo: git revert ${applied.commit}).`;
+  void vscode.window.showInformationMessage(`HumanReadable: ${message}`);
+}

@@ -10,7 +10,7 @@ rules (no AI inside): every warning explains itself and gives the same result ev
 It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
 can read, understand and maintain.
 
-**Status:** v0.4 — readability and consistency rules, safe automatic fixes (also on save), language server and MCP server for AI agents, for Python, JavaScript, TypeScript and Ruby.
+**Status:** v0.5 — readability and consistency rules, safe automatic fixes (also on save), project cleanup, language server and MCP server for AI agents, for Python, JavaScript, TypeScript and Ruby.
 
 ## What it checks today
 
@@ -49,6 +49,21 @@ that every file still parses afterwards:
 A fix that would remove a comment or change the meaning (an `if` with an `else`) is never applied.
 In VS Code, the light bulb offers each fix, and **HumanReadable: Fix All Safe Issues in File** applies
 them all. To fix on save, turn on the `humanreadable.fixOnSave` setting.
+
+### Cleaning a whole project
+
+`humanreadable clean` lists what the project no longer uses, each item marked with how sure it is:
+
+- **safe** — a file no other file imports, or a function whose name appears nowhere else
+  (removed by `clean --apply`);
+- **probable** — unused as far as the code shows, but its name appears in a setting or a script, or it
+  is public and may be called from outside (shown, never removed);
+- **check** — files a framework may load by convention (Rails, scripts), functions registered by a
+  decorator, copied code, and data files (CSV, JSON, Excel…) that no file mentions. Data is never deleted.
+
+`clean --apply` removes the safe items in **one git commit** (undo with `git revert`), and refuses to
+start when the repository has uncommitted changes or when a file would no longer parse.
+In VS Code: **HumanReadable: Clean Project**.
 
 ### In other editors and in AI agents
 

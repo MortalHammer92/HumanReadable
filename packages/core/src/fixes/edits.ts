@@ -1,8 +1,9 @@
 import type { Fix, Point, TextEdit } from "../types";
 
-/** Converts a row/column position into an index in the text. */
-function toOffset(lineStarts: readonly number[], point: Point): number {
-  return (lineStarts[point.row] ?? 0) + point.column;
+/** Converts a row/column position into an index in the text. A row past the last line means "the end". */
+function toOffset(text: string, lineStarts: readonly number[], point: Point): number {
+  const lineStart = lineStarts[point.row];
+  return lineStart === undefined ? text.length : Math.min(lineStart + point.column, text.length);
 }
 
 function lineStartsOf(text: string): number[] {
@@ -41,8 +42,8 @@ export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   const ordered = [...edits].sort((first, second) => comparePoints(second.start, first.start));
   let updated = text;
   for (const edit of ordered) {
-    const start = toOffset(lineStarts, edit.start);
-    const end = toOffset(lineStarts, edit.end);
+    const start = toOffset(text, lineStarts, edit.start);
+    const end = toOffset(text, lineStarts, edit.end);
     updated = updated.slice(0, start) + edit.newText + updated.slice(end);
   }
   return updated;

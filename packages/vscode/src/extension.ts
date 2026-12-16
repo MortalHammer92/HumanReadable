@@ -18,6 +18,7 @@ import {
   type AnalyzeOptions,
   type Issue,
 } from "@humanreadable/core";
+import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
 import { showProjectReport } from "./report";
 
@@ -236,20 +237,40 @@ async function analyzeActiveFile(controller: DiagnosticsController): Promise<voi
   void vscode.window.showInformationMessage(`HumanReadable: ${summary}`);
 }
 
-export function activate(context: vscode.ExtensionContext): void {
-  const configs = new ProjectConfigs();
-  const controller = new DiagnosticsController(configs);
-  const configWatcher = vscode.workspace.createFileSystemWatcher(`**/${CONFIG_FILE_NAME}`);
-  const reloadConfigs = (): void => {
+/** The commands of the command palette and the light bulb. */
+function registerCommands(controller: DiagnosticsController, cleanupChannel: vscode.OutputChannel): vscode.Disposable[] {
+  return [
+    vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
+    vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
+    vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
+    vscode.commands.registerCommand("humanreadable.cleanProject", () => cleanProject(cleanupChannel)),
+    vscode.languages.registerCodeActionsProvider(
+      { scheme: "file" },
+      new HumanReadableCodeActions((document) => controller.issuesOf(document)),
+      { providedCodeActionKinds: HumanReadableCodeActions.providedCodeActionKinds },
+    ),
+  ];
+}
+
+/** Re-reads every .humanreadable.json when one is created, changed or deleted. */
+function watchProjectConfigs(configs: ProjectConfigs, controller: DiagnosticsController): vscode.Disposable[] {
+  const watcher = vscode.workspace.createFileSystemWatcher(`**/${CONFIG_FILE_NAME}`);
+  const reload = (): void => {
     configs.clear();
     controller.refreshAllOpenDocuments();
   };
+  return [watcher, watcher.onDidCreate(reload), watcher.onDidChange(reload), watcher.onDidDelete(reload)];
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const configs = new ProjectConfigs();
+  const controller = new DiagnosticsController(configs);
+  const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");
   context.subscriptions.push(
     controller,
-    configWatcher,
-    configWatcher.onDidCreate(reloadConfigs),
-    configWatcher.onDidChange(reloadConfigs),
-    configWatcher.onDidDelete(reloadConfigs),
+    cleanupChannel,
+    ...watchProjectConfigs(configs, controller),
+    ...registerCommands(controller, cleanupChannel),
     vscode.workspace.onDidOpenTextDocument((document) => void controller.refresh(document)),
     vscode.workspace.onDidChangeTextDocument((event) => controller.scheduleRefresh(event.document)),
     vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),
@@ -258,14 +279,6 @@ export function activate(context: vscode.ExtensionContext): void {
         controller.refreshAllOpenDocuments();
       }
     }),
-    vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
-    vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
-    vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
-    vscode.languages.registerCodeActionsProvider(
-      { scheme: "file" },
-      new HumanReadableCodeActions((document) => controller.issuesOf(document)),
-      { providedCodeActionKinds: HumanReadableCodeActions.providedCodeActionKinds },
-    ),
     vscode.window.onDidChangeActiveTextEditor((editor) => controller.showScore(editor?.document)),
     vscode.workspace.onWillSaveTextDocument((event) => {
       if (vscode.workspace.getConfiguration("humanreadable").get<boolean>("fixOnSave", false)) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { ConfigError } from "@humanreadable/core";
+import { runClean } from "./clean";
 import { runFix, runInit, runReport, runScan, VERSION } from "./commands";
 import { startLanguageServer } from "./lsp";
 import { startMcpServer } from "./mcp";
@@ -11,6 +12,8 @@ Usage:
   humanreadable scan [path] [options]    list every issue (exit code 1 if there are any)
   humanreadable report [path] [options]  readability score and the files to look at first
   humanreadable fix [path] [--dry-run]   apply every safe fix (comments, renames, nesting) to the files
+  humanreadable clean [path] [--apply]   find unused files, functions, copies and data; --apply removes
+                                         the safe part in one git commit (undo with git revert)
   humanreadable init [path]              learn the project's naming habits into .humanreadable.json
   humanreadable lsp                      language server (LSP) for any editor, over stdin/stdout
   humanreadable mcp                      MCP server for AI coding agents (Claude Code, Codex, Gemini…)
@@ -41,6 +44,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<number>> = {
   scan: runScan,
   report: runReport,
   init: runInit,
+  clean: runClean,
   fix: runFix,
 };
 

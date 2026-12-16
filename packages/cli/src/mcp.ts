@@ -1,5 +1,7 @@
 import type { Readable, Writable } from "node:stream";
-import { agentReport, analyzeProject, toAgentTasks } from "@humanreadable/core";
+import * as path from "node:path";
+import { agentReport, analyzeProject, applySafeCleanup, toAgentTasks } from "@humanreadable/core";
+import { cleanupPlanFor } from "./clean";
 import { applySafeFixes, displayPath } from "./commands";
 import { loadProject } from "./project";
 import { MethodNotFound, RpcConnection } from "./rpc";
@@ -29,13 +31,23 @@ const TOOLS = [
     },
   },
   {
+    name: "humanreadable_clean",
+    description:
+      "List unused files, unused functions, copied code and unreferenced data files, each marked safe, probable or check. " +
+      "With apply: true, removes only the safe planItems, in one git commit (refused if the repository has uncommitted changes).",
+    inputSchema: {
+      type: "object",
+      properties: { path: PATH_ARGUMENT, apply: { type: "boolean", description: "Remove the safe planItems. Ask the user first." } },
+    },
+  },
+  {
     name: "humanreadable_report",
     description: "Readability score out of 100 for a project, and the files that need attention first.",
     inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
   },
 ];
 
-type ToolArguments = { path?: string; dryRun?: boolean };
+type ToolArguments = { path?: string; dryRun?: boolean; apply?: boolean };
 
 async function callTool(name: string, args: ToolArguments): Promise<unknown> {
   const target = args.path ?? ".";
@@ -47,6 +59,12 @@ async function callTool(name: string, args: ToolArguments): Promise<unknown> {
   if (name === "humanreadable_fix") {
     const changes = await applySafeFixes(target, {}, args.dryRun ?? false);
     return changes.map((change) => ({ file: displayPath(change.fileName), applied: change.applied }));
+  }
+  if (name === "humanreadable_clean") {
+    const root = path.resolve(target);
+    const { plan, project } = await cleanupPlanFor(root);
+    const planItems = plan.map(({ removal: _removal, fileName, ...item }) => ({ file: displayPath(fileName), ...item }));
+    return args.apply ? { plan: planItems, applied: await applySafeCleanup(root, plan, project.files) } : { plan: planItems };
   }
   if (name === "humanreadable_report") {
     const project = await loadProject(target, {});

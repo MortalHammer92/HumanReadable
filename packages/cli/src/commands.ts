@@ -20,7 +20,7 @@ import { parseArguments, UsageError } from "./options";
 import { loadProject } from "./project";
 import { toSarif } from "./sarif";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;
@@ -29,7 +29,7 @@ const COUNT_COLUMN_WIDTH = 5;
 const SCORE_COLUMN_WIDTH = 3;
 const ISSUES_COLUMN_WIDTH = 10;
 
-function plural(count: number, word: string): string {
+export function plural(count: number, word: string): string {
   const pluralWord = word.endsWith("x") ? `${word}es` : `${word}s`;
   return `${count} ${count === 1 ? word : pluralWord}`;
 }

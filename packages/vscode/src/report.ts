@@ -25,7 +25,7 @@ function supportedFilesPattern(): string {
 }
 
 /** Reads every supported file of one workspace folder, and the folder's .humanreadable.json. */
-async function loadWorkspaceFolder(
+export async function loadWorkspaceFiles(
   folder: vscode.WorkspaceFolder,
   userSettings: AnalyzeOptions,
 ): Promise<{ files: SourceFile[]; options: AnalyzeOptions }> {
@@ -100,7 +100,7 @@ export async function showProjectReport(userSettings: AnalyzeOptions): Promise<v
   const report = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "HumanReadable: analyzing the project…" },
     async () => {
-      const { files, options } = await loadWorkspaceFolder(folder, userSettings);
+      const { files, options } = await loadWorkspaceFiles(folder, userSettings);
       return analyzeProject(files, options);
     },
   );

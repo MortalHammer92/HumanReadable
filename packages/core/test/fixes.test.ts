@@ -18,6 +18,11 @@ describe("applyEdits", () => {
     ];
     expect(applyEdits("a\nb\n", edits)).toBe("first\nsecond\n");
   });
+
+  it("deletes up to the end of the file when the edit ends after the last line", () => {
+    const toTheEnd = [{ start: { row: 1, column: 0 }, end: { row: 5, column: 0 }, newText: "" }];
+    expect(applyEdits("keep\nremove\nremove too\n", toTheEnd)).toBe("keep\n");
+  });
 });
 
 describe("safe fixes", () => {
