@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import {
   analyzeProject,
+  fixSource,
   buildStyleProfile,
   CONFIG_FILE_NAME,
   countNameHabits,
@@ -14,6 +15,9 @@ import {
 } from "@humanreadable/core";
 import { parseArguments, UsageError } from "./options";
 import { loadProject } from "./project";
+import { toSarif } from "./sarif";
+
+export const VERSION = "0.3.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;
@@ -23,7 +27,8 @@ const SCORE_COLUMN_WIDTH = 3;
 const ISSUES_COLUMN_WIDTH = 10;
 
 function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+  const pluralWord = word.endsWith("x") ? `${word}es` : `${word}s`;
+  return `${count} ${count === 1 ? word : pluralWord}`;
 }
 
 function displayPath(fileName: string): string {
@@ -50,6 +55,8 @@ export async function runScan(args: string[]): Promise<number> {
   const report = await analyzeProject(project.files, project.options);
   if (format === "json") {
     console.log(JSON.stringify(report, null, 2));
+  } else if (format === "sarif") {
+    console.log(JSON.stringify(toSarif(report, process.cwd(), VERSION), null, 2));
   } else {
     report.files.forEach((file) => file.issues.forEach((issue) => console.log(formatIssue(file.fileName, issue))));
     const summary = `Checked ${plural(report.files.length, "file")}, found ${plural(report.issueTotal, "issue")}.`;
@@ -119,5 +126,33 @@ export async function runInit(args: string[]): Promise<number> {
   await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
   console.log(`Wrote ${displayPath(configPath)} from ${plural(project.files.length, "file")}:`);
   describeProfile(habitsByLanguage, config).forEach((line) => console.log(line));
+  return 0;
+}
+
+/** `fix`: applies every safe fix and writes the files back. `--dry-run` only lists what would change. */
+export async function runFix(args: string[]): Promise<number> {
+  const { paths, analyzeOptions, switches } = parseArguments(args, ["--safe", "--dry-run"]);
+  const dryRun = switches.has("--dry-run");
+  const project = await loadProject(singlePath(paths, "fix"), analyzeOptions);
+  let fixTotal = 0;
+  let changedFiles = 0;
+  for (const file of project.files) {
+    const fixed = await fixSource(file.source, file.language, { ...project.options, fileName: file.fileName });
+    if (fixed.applied.length === 0) {
+      continue;
+    }
+    if (!dryRun) {
+      await fs.writeFile(file.fileName, fixed.source, "utf8");
+    }
+    changedFiles += 1;
+    fixTotal += fixed.applied.length;
+    console.log(displayPath(file.fileName));
+    fixed.applied.forEach((applied) => console.log(`  ${applied}`));
+  }
+  const verb = dryRun ? "Would apply" : "Applied";
+  console.log(`\n${verb} ${plural(fixTotal, "safe fix")} in ${plural(changedFiles, "file")}.`);
+  if (fixTotal > 0 && !dryRun) {
+    console.log("Review the changes with `git diff` before committing them.");
+  }
   return 0;
 }

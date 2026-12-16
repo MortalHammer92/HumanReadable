@@ -1,20 +1,10 @@
-import { walk } from "../syntax";
+import { sameNode, walk } from "../syntax";
 import type { CodeNode, Issue, LanguageSpec, Rule } from "../types";
 
 export const MAGIC_NUMBER_RULE_ID = "HR004";
 
 /** Numbers that read the same to everyone: counting from zero or one, halves, doubles, percentages. */
 export const DEFAULT_ALLOWED_NUMBERS: readonly number[] = [-1, 0, 1, 2, 10, 100];
-
-/** Same node? web-tree-sitter creates a new object each time a node is read, so compare positions. */
-function sameNode(candidate: CodeNode | null, target: CodeNode): boolean {
-  return (
-    candidate !== null &&
-    candidate.type === target.type &&
-    candidate.startPosition.row === target.startPosition.row &&
-    candidate.startPosition.column === target.startPosition.column
-  );
-}
 
 /** Reads the value of a number literal, with its minus sign if it has one. */
 function readSignedNumber(literal: CodeNode, outermost: CodeNode): number {

@@ -10,7 +10,7 @@ rules (no AI inside): every warning explains itself and gives the same result ev
 It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
 can read, understand and maintain.
 
-**Status:** v0.2 — readability and consistency rules, project score and report, for Python, JavaScript, TypeScript and Ruby.
+**Status:** v0.3 — readability and consistency rules, safe automatic fixes, project score and report, for Python, JavaScript, TypeScript and Ruby.
 
 ## What it checks today
 
@@ -32,8 +32,29 @@ Languages: Python, JavaScript, TypeScript, Ruby and ERB views (Java, C#, PHP and
 ```bash
 humanreadable scan [path]     # every issue, one per line (exit code 1 if there are any)
 humanreadable report [path]   # readability score out of 100 and the files to look at first
+humanreadable fix [path]      # apply every safe fix, then review with `git diff` (--dry-run to preview)
 humanreadable init [path]     # learn the project's naming style and language into .humanreadable.json
 ```
+
+### Safe fixes
+
+Like RuboCop's `-a`, `fix` only applies changes that keep the program's behavior exactly, and checks
+that every file still parses afterwards:
+
+- remove a comment that repeats the code (HR005);
+- rename a local variable to the expected style everywhere in its function (HR101);
+- flatten deep code (HR002): merge two nested `if` with nothing between them
+  (`if a:` + `if b:` → `if a and b:`), or skip early in a loop (`if not ready: continue`).
+
+A fix that would remove a comment or change the meaning (an `if` with an `else`) is never applied.
+In VS Code, the light bulb offers each fix, and **HumanReadable: Fix All Safe Issues in File** applies
+them all. To fix on save, add `"editor.codeActionsOnSave": { "source.fixAll.humanreadable": "explicit" }`
+to your settings.
+
+### In GitHub pull requests
+
+`humanreadable scan . --format sarif` writes a report that GitHub code scanning displays on the
+changed lines of pull requests. A ready-to-use workflow is in [docs/github-workflow.yml](docs/github-workflow.yml).
 
 Add `--format json` to get the results as JSON. In VS Code, the status bar shows the score of the
 open file, and **HumanReadable: Show Project Report** opens the report of the whole workspace.

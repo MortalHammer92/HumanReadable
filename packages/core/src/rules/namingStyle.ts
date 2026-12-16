@@ -1,4 +1,5 @@
-import type { Issue, LanguageSpec, NameKind, NameStyle, Rule } from "../types";
+import { sameNode, walk } from "../syntax";
+import type { CodeNode, Fix, Issue, LanguageSpec, NameKind, NameStyle, Rule } from "../types";
 import { collectDeclaredNames, splitWords } from "./vagueName";
 import type { StyleProfile } from "../config";
 
@@ -61,6 +62,52 @@ function expectedStyles(kind: NameKind, language: LanguageSpec, profile: StylePr
   return [usual, ...constants, ...(language.extraNamingStyles?.[kind] ?? [])];
 }
 
+// Places where a name is not the local variable even though it is spelled the same:
+// `order.userName`, `send(userName=...)`, Ruby's `order.user_name` method call.
+const NOT_THE_VARIABLE: [string, string][] = [
+  ["attribute", "attribute"],
+  ["keyword_argument", "name"],
+  ["call", "method"],
+];
+
+function isOtherMeaning(node: CodeNode): boolean {
+  const parent = node.parent;
+  return NOT_THE_VARIABLE.some(([parentType, field]) => parent?.type === parentType && sameNode(parent.childForFieldName(field), node));
+}
+
+/**
+ * Renames a local variable everywhere in its function. Only for variables declared inside a
+ * function: a top-level name may be imported by other files. Gives up when the new name is
+ * already used or when a shorthand like `{ userName }` would change meaning.
+ */
+function localRenameFix(declared: CodeNode, kind: NameKind, newName: string, language: LanguageSpec): Fix | undefined {
+  if (language.template || (kind !== "variable" && kind !== "loop")) {
+    return undefined;
+  }
+  let scope = declared.parent;
+  while (scope && !language.functionTypes.includes(scope.type)) {
+    scope = scope.parent;
+  }
+  if (!scope) {
+    return undefined;
+  }
+  const occurrences: CodeNode[] = [];
+  for (const node of walk(scope)) {
+    const sameSpelling = node.text === declared.text;
+    if (node.text === newName || (sameSpelling && node.type.startsWith("shorthand_property_identifier"))) {
+      return undefined;
+    }
+    if (sameSpelling && node.type === "identifier" && !isOtherMeaning(node)) {
+      occurrences.push(node);
+    }
+  }
+  return {
+    title: `Rename "${declared.text}" to "${newName}" in this function`,
+    safety: "safe",
+    edits: occurrences.map((node) => ({ start: node.startPosition, end: node.endPosition, newText: newName })),
+  };
+}
+
 /**
  * HR101 naming-style: flags names written in a style the language or the project does not use,
  * like `userName` in Python or a name mixing styles like `get_userName`. AI tools often switch
@@ -96,6 +143,7 @@ export function createNamingStyleRule(profile?: StyleProfile): Rule {
             `write it "${convertName(name, main)}". One style everywhere lets readers guess names.`,
           start: node.startPosition,
           end: node.endPosition,
+          fix: style === "mixed" || main === "UPPER_CASE" ? undefined : localRenameFix(node, kind, convertName(name, main), language),
         });
       }
       return issues;

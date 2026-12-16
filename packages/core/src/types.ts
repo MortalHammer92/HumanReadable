@@ -20,6 +20,24 @@ export interface CodeNode {
 
 export type Severity = "info" | "warning";
 
+/** Replace the text between two positions with new text (empty text deletes). */
+export interface TextEdit {
+  start: Point;
+  end: Point;
+  newText: string;
+}
+
+/**
+ * A ready-made correction. "safe" fixes keep the program's behavior exactly (removing a comment,
+ * renaming a local variable everywhere it is used, merging two nested `if`); "structural" fixes
+ * reorganize code and are only applied after the user has seen them.
+ */
+export interface Fix {
+  title: string;
+  safety: "safe" | "structural";
+  edits: TextEdit[];
+}
+
 /** One readability problem found in a file. */
 export interface Issue {
   ruleId: string;
@@ -28,6 +46,7 @@ export interface Issue {
   message: string;
   start: Point;
   end: Point;
+  fix?: Fix;
 }
 
 export type LanguageId = "python" | "javascript" | "typescript" | "tsx" | "ruby" | "erb";

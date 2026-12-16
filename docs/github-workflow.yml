@@ -1,0 +1,29 @@
+# Copy this file to .github/workflows/humanreadable.yml in your repository.
+# On every pull request, HumanReadable checks the code and GitHub shows each issue on the line it
+# concerns ("Files changed" tab), thanks to the SARIF upload.
+name: HumanReadable
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  readability:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # needed to upload the SARIF report
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # `|| true` keeps the job going so the report is uploaded even when issues are found.
+      - run: npx --yes humanreadable scan . --format sarif > humanreadable.sarif || true
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: humanreadable.sarif
+          category: humanreadable
+      # Remove this last step if issues should be shown without failing the build.
+      - run: npx --yes humanreadable scan .

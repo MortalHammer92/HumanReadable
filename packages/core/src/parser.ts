@@ -41,3 +41,17 @@ export async function withSyntaxTree<T>(
     parser.delete();
   }
 }
+
+/** True when the code cannot be parsed cleanly: used to make sure a fix never breaks a file. */
+export async function hasSyntaxError(source: string, spec: LanguageSpec): Promise<boolean> {
+  const language = await loadLanguage(spec);
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const tree = parser.parse(source);
+  try {
+    return tree.rootNode.hasError;
+  } finally {
+    tree.delete();
+    parser.delete();
+  }
+}

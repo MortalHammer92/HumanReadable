@@ -1,22 +1,21 @@
 #!/usr/bin/env node
 import { ConfigError } from "@humanreadable/core";
-import { runInit, runReport, runScan } from "./commands";
+import { runFix, runInit, runReport, runScan, VERSION } from "./commands";
 import { optionsHelp, UsageError } from "./options";
-
-const VERSION = "0.2.0";
 
 const USAGE = `HumanReadable ${VERSION}
 
 Usage:
   humanreadable scan [path] [options]    list every issue (exit code 1 if there are any)
   humanreadable report [path] [options]  readability score and the files to look at first
+  humanreadable fix [path] [--dry-run]   apply every safe fix (comments, renames, nesting) to the files
   humanreadable init [path]              learn the project's naming habits into .humanreadable.json
   humanreadable --help
   humanreadable --version
 
 Options:
 ${optionsHelp()}
-  --format text|json             output format (default: text)
+  --format text|json|sarif       output format (default: text; sarif is read by GitHub code scanning)
 
 Settings can also be stored in a .humanreadable.json file at the root of the project.
 
@@ -29,6 +28,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<number>> = {
   scan: runScan,
   report: runReport,
   init: runInit,
+  fix: runFix,
 };
 
 async function main(args: string[]): Promise<number> {

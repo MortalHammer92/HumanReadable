@@ -70,3 +70,14 @@ export function isTestBlockCallback(node: CodeNode): boolean {
   }
   return false;
 }
+
+/** Same node? web-tree-sitter creates a new object each time a node is read, so compare positions. */
+export function sameNode(candidate: CodeNode | null | undefined, target: CodeNode): boolean {
+  return (
+    candidate !== null &&
+    candidate !== undefined &&
+    candidate.type === target.type &&
+    candidate.startPosition.row === target.startPosition.row &&
+    candidate.startPosition.column === target.startPosition.column
+  );
+}

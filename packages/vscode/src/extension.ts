@@ -13,10 +13,12 @@ import {
   DEFAULT_MAX_FUNCTION_LINES,
   DEFAULT_MAX_NESTING_DEPTH,
   fileScore,
+  fixSource,
   languageFromFileName,
   type AnalyzeOptions,
   type Issue,
 } from "@humanreadable/core";
+import { HumanReadableCodeActions } from "./fixes";
 import { showProjectReport } from "./report";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
@@ -47,7 +49,8 @@ function readUserSettings(): AnalyzeOptions {
 }
 
 function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+  const pluralWord = word.endsWith("x") ? `${word}es` : `${word}s`;
+  return `${count} ${count === 1 ? word : pluralWord}`;
 }
 
 /** Finds the .humanreadable.json that applies to each folder, reading each file only once. */
@@ -90,6 +93,7 @@ class DiagnosticsController implements vscode.Disposable {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("humanreadable");
   private readonly pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly scores = new Map<string, number>();
+  private readonly issuesByDocument = new Map<string, Issue[]>();
   private readonly statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, STATUS_BAR_PRIORITY);
 
   constructor(private readonly configs: ProjectConfigs) {}
@@ -101,28 +105,39 @@ class DiagnosticsController implements vscode.Disposable {
     }
     const analyzedVersion = document.version;
     try {
-      const loaded = await this.configs.forFile(document.fileName);
-      if (loaded && isIgnored(document.fileName, loaded.directory, loaded.config.ignore ?? [])) {
+      const options = await this.optionsFor(document);
+      if (!options) {
         this.diagnostics.delete(document.uri);
         return;
       }
-      // The project's .humanreadable.json is shared with the team, so it wins over personal settings.
-      const options = mergeAnalyzeOptions(
-        readUserSettings(),
-        loaded ? configToAnalyzeOptions(loaded.config) : {},
-        { fileName: document.fileName },
-      );
       const issues = await analyzeSource(document.getText(), language, options);
       // The user may have typed or closed the file during the analysis: never show outdated results.
       if (document.isClosed || document.version !== analyzedVersion) {
         return;
       }
       this.diagnostics.set(document.uri, issues.map(toDiagnostic));
+      this.issuesByDocument.set(document.uri.toString(), issues);
       this.scores.set(document.uri.toString(), fileScore(issues, document.lineCount));
       this.showScore(vscode.window.activeTextEditor?.document);
     } catch (error) {
       console.error(`${DIAGNOSTIC_SOURCE} could not analyze ${document.fileName}`, error);
     }
+  }
+
+  /** Analysis options for a file, or undefined when the project's config ignores it. */
+  async optionsFor(document: vscode.TextDocument): Promise<AnalyzeOptions | undefined> {
+    const loaded = await this.configs.forFile(document.fileName);
+    if (loaded && isIgnored(document.fileName, loaded.directory, loaded.config.ignore ?? [])) {
+      return undefined;
+    }
+    // The project's .humanreadable.json is shared with the team, so it wins over personal settings.
+    return mergeAnalyzeOptions(readUserSettings(), loaded ? configToAnalyzeOptions(loaded.config) : {}, {
+      fileName: document.fileName,
+    });
+  }
+
+  issuesOf(document: vscode.TextDocument): readonly Issue[] {
+    return this.issuesByDocument.get(document.uri.toString()) ?? [];
   }
 
   scheduleRefresh(document: vscode.TextDocument): void {
@@ -142,6 +157,7 @@ class DiagnosticsController implements vscode.Disposable {
   forget(document: vscode.TextDocument): void {
     this.diagnostics.delete(document.uri);
     this.scores.delete(document.uri.toString());
+    this.issuesByDocument.delete(document.uri.toString());
   }
 
   /** Shows the readability score of the active file in the status bar, or hides it. */
@@ -166,6 +182,27 @@ class DiagnosticsController implements vscode.Disposable {
     this.diagnostics.dispose();
     this.statusBar.dispose();
   }
+}
+
+/** Applies every safe fix to a file, pass after pass, as one undoable edit. */
+async function fixFile(controller: DiagnosticsController, uri?: vscode.Uri): Promise<void> {
+  const document = uri ? await vscode.workspace.openTextDocument(uri) : vscode.window.activeTextEditor?.document;
+  const language = document ? languageFromFileName(document.fileName) : undefined;
+  const options = document ? await controller.optionsFor(document) : undefined;
+  if (!document || !language || !options) {
+    void vscode.window.showInformationMessage("HumanReadable: nothing to fix in this file.");
+    return;
+  }
+  const fixed = await fixSource(document.getText(), language, options);
+  if (fixed.applied.length === 0) {
+    void vscode.window.showInformationMessage("HumanReadable: no safe fix to apply in this file.");
+    return;
+  }
+  const whole = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(document.uri, whole, fixed.source);
+  await vscode.workspace.applyEdit(edit);
+  void vscode.window.showInformationMessage(`HumanReadable: ${plural(fixed.applied.length, "safe fix")} applied.`);
 }
 
 async function analyzeActiveFile(controller: DiagnosticsController): Promise<void> {
@@ -208,6 +245,12 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
     vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
+    vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
+    vscode.languages.registerCodeActionsProvider(
+      { scheme: "file" },
+      new HumanReadableCodeActions((document) => controller.issuesOf(document)),
+      { providedCodeActionKinds: HumanReadableCodeActions.providedCodeActionKinds },
+    ),
     vscode.window.onDidChangeActiveTextEditor((editor) => controller.showScore(editor?.document)),
   );
   // Files already open when the extension starts are analyzed right away.

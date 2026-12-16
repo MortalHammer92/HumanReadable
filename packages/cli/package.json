@@ -1,6 +1,6 @@
 {
   "name": "humanreadable",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Command-line tool that finds code that is hard for humans to read.",
   "license": "MIT",
   "bin": {
@@ -11,6 +11,6 @@
     "dist"
   ],
   "dependencies": {
-    "@humanreadable/core": "0.2.0"
+    "@humanreadable/core": "0.3.0"
   }
 }

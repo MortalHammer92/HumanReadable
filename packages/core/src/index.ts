@@ -19,6 +19,10 @@ export type { FileReport, ProjectReport } from "./project";
 export { buildStyleProfile, countNameHabits, emptyHabits } from "./profile";
 export type { NameHabits } from "./profile";
 export { fileScore, PERFECT_SCORE, projectScore } from "./score";
+export { applyEdits, compatibleFixes } from "./fixes/edits";
+export { fixSource } from "./fixes/fixSource";
+export type { FixResult } from "./fixes/fixSource";
+export { guardClauseInLoop, mergeNestedIf } from "./fixes/nesting";
 export { isTestFile, LANGUAGES, languageFromFileName } from "./languages";
 export { createDeepNestingRule, DEEP_NESTING_RULE_ID, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 export {
@@ -34,6 +38,7 @@ export { collectDeclaredNames, createVagueNameRule, explainVagueName, splitWords
 export type {
   CodeNode,
   DeclarationSite,
+  Fix,
   Issue,
   LanguageId,
   LanguageSpec,
@@ -43,4 +48,5 @@ export type {
   Rule,
   RuleContext,
   Severity,
+  TextEdit,
 } from "./types";

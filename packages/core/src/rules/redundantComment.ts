@@ -1,5 +1,5 @@
 import { walk } from "../syntax";
-import type { CodeNode, Issue, LanguageSpec, Rule } from "../types";
+import type { CodeNode, Fix, Issue, LanguageSpec, Rule } from "../types";
 import { splitWords } from "./vagueName";
 
 export const REDUNDANT_COMMENT_RULE_ID = "HR005";
@@ -91,6 +91,26 @@ function isCommentOnlyLine(line: string | undefined, language: LanguageSpec): bo
   return (line ?? "").trim().startsWith(language.lineCommentPrefix);
 }
 
+/** The last row of the comment block that starts at `comment` (comment-only lines in a row). */
+function lastRowOfBlock(comment: CodeNode, lines: string[], language: LanguageSpec): number {
+  let row = comment.startPosition.row;
+  while (isCommentOnlyLine(lines[row + 1], language)) {
+    row += 1;
+  }
+  return row;
+}
+
+/** Deletes the comment: whole lines for a comment on its own lines, else the end of the code line. */
+function deletionFix(comment: CodeNode, lines: string[], language: LanguageSpec): Fix {
+  const row = comment.startPosition.row;
+  const before = (lines[row] ?? "").slice(0, comment.startPosition.column);
+  const onItsOwnLines = before.trim() === "";
+  const edit = onItsOwnLines
+    ? { start: { row, column: 0 }, end: { row: lastRowOfBlock(comment, lines, language) + 1, column: 0 }, newText: "" }
+    : { start: { row, column: before.trimEnd().length }, end: comment.endPosition, newText: "" };
+  return { title: "Remove the comment that repeats the code", safety: "safe", edits: [edit] };
+}
+
 /**
  * The full text of a comment block that starts with this comment: several comment lines in a row
  * are one explanation. Returns undefined for the later lines of a block, which are judged with the first.
@@ -163,6 +183,7 @@ export function createRedundantCommentRule(): Rule {
             "or replace it with the reason behind the code (why, not what).",
           start: node.startPosition,
           end: node.endPosition,
+          fix: language.template ? undefined : deletionFix(node, lines, language),
         });
       }
       return issues;
