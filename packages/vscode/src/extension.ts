@@ -184,6 +184,21 @@ class DiagnosticsController implements vscode.Disposable {
   }
 }
 
+/** The edits that apply every safe fix to a document, used by the "fix on save" setting. */
+async function safeFixEdits(controller: DiagnosticsController, document: vscode.TextDocument): Promise<vscode.TextEdit[]> {
+  const language = languageFromFileName(document.fileName);
+  const options = language ? await controller.optionsFor(document) : undefined;
+  if (!language || !options) {
+    return [];
+  }
+  const fixed = await fixSource(document.getText(), language, options);
+  if (fixed.applied.length === 0) {
+    return [];
+  }
+  const whole = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
+  return [vscode.TextEdit.replace(whole, fixed.source)];
+}
+
 /** Applies every safe fix to a file, pass after pass, as one undoable edit. */
 async function fixFile(controller: DiagnosticsController, uri?: vscode.Uri): Promise<void> {
   const document = uri ? await vscode.workspace.openTextDocument(uri) : vscode.window.activeTextEditor?.document;
@@ -252,6 +267,11 @@ export function activate(context: vscode.ExtensionContext): void {
       { providedCodeActionKinds: HumanReadableCodeActions.providedCodeActionKinds },
     ),
     vscode.window.onDidChangeActiveTextEditor((editor) => controller.showScore(editor?.document)),
+    vscode.workspace.onWillSaveTextDocument((event) => {
+      if (vscode.workspace.getConfiguration("humanreadable").get<boolean>("fixOnSave", false)) {
+        event.waitUntil(safeFixEdits(controller, event.document));
+      }
+    }),
   );
   // Files already open when the extension starts are analyzed right away.
   controller.refreshAllOpenDocuments();

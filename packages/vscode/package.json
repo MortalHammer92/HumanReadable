@@ -2,7 +2,7 @@
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
   "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -88,6 +88,11 @@
             100
           ],
           "description": "Numbers that HumanReadable accepts without a name (rule HR004)."
+        },
+        "humanreadable.fixOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Apply HumanReadable's safe fixes every time a file is saved, like Ruby LSP or RuboCop's autocorrect (comments that repeat the code, local renames, flattening nested ifs)."
         }
       }
     },
@@ -99,7 +104,7 @@
     ]
   },
   "dependencies": {
-    "@humanreadable/core": "0.3.0"
+    "@humanreadable/core": "0.4.0"
   },
   "devDependencies": {
     "@types/vscode": "1.90.0"

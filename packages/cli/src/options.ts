@@ -67,7 +67,7 @@ export const ANALYSIS_OPTIONS: OptionSpec[] = [
   },
 ];
 
-export type OutputFormat = "text" | "json" | "sarif";
+export type OutputFormat = "text" | "json" | "sarif" | "agent";
 
 export interface ParsedArguments {
   paths: string[];
@@ -78,8 +78,8 @@ export interface ParsedArguments {
 }
 
 function parseFormat(text: string): OutputFormat {
-  if (text !== "text" && text !== "json" && text !== "sarif") {
-    throw new UsageError("--format accepts text, json or sarif.");
+  if (text !== "text" && text !== "json" && text !== "sarif" && text !== "agent") {
+    throw new UsageError("--format accepts text, json, sarif or agent.");
   }
   return text;
 }

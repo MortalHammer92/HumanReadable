@@ -1,0 +1,98 @@
+import type { Readable, Writable } from "node:stream";
+import { agentReport, analyzeProject, toAgentTasks } from "@humanreadable/core";
+import { applySafeFixes, displayPath } from "./commands";
+import { loadProject } from "./project";
+import { MethodNotFound, RpcConnection } from "./rpc";
+
+// The newest Model Context Protocol version this server was written for.
+const PROTOCOL_VERSION = "2025-06-18";
+
+const SERVER_INSTRUCTIONS =
+  "HumanReadable checks that code is readable and consistent for humans. After writing or changing " +
+  "code, call `humanreadable_fix` to apply the safe fixes, then `humanreadable_scan` and handle each " +
+  "task it returns, then scan again until no task is left.";
+
+const PATH_ARGUMENT = { type: "string", description: "File or folder to check, relative to the working directory. Default: ." };
+
+const TOOLS = [
+  {
+    name: "humanreadable_scan",
+    description: "List the readability issues of a file or folder, each with an instruction on how to fix it.",
+    inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
+  },
+  {
+    name: "humanreadable_fix",
+    description: "Apply every safe automatic fix (redundant comments, local renames, flattening nested ifs). Behavior is kept identical.",
+    inputSchema: {
+      type: "object",
+      properties: { path: PATH_ARGUMENT, dryRun: { type: "boolean", description: "Only list the fixes, do not write files." } },
+    },
+  },
+  {
+    name: "humanreadable_report",
+    description: "Readability score out of 100 for a project, and the files that need attention first.",
+    inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
+  },
+];
+
+type ToolArguments = { path?: string; dryRun?: boolean };
+
+async function callTool(name: string, args: ToolArguments): Promise<unknown> {
+  const target = args.path ?? ".";
+  if (name === "humanreadable_scan") {
+    const project = await loadProject(target, {});
+    const report = await analyzeProject(project.files, project.options);
+    return agentReport(report.files.flatMap((file) => toAgentTasks(displayPath(file.fileName), file.issues)));
+  }
+  if (name === "humanreadable_fix") {
+    const changes = await applySafeFixes(target, {}, args.dryRun ?? false);
+    return changes.map((change) => ({ file: displayPath(change.fileName), applied: change.applied }));
+  }
+  if (name === "humanreadable_report") {
+    const project = await loadProject(target, {});
+    const report = await analyzeProject(project.files, project.options);
+    const files = report.files
+      .filter((file) => file.issues.length > 0)
+      .sort((first, second) => first.score - second.score)
+      .map((file) => ({ file: displayPath(file.fileName), score: file.score, issues: file.issues.length }));
+    return { score: report.score, issues: report.issueTotal, files };
+  }
+  throw new MethodNotFound(`Unknown tool: ${name}`);
+}
+
+/**
+ * A Model Context Protocol server: Claude Code, Codex, Gemini CLI or Copilot can call HumanReadable
+ * while they write code (`humanreadable mcp`), to check their own work and fix it.
+ */
+export function startMcpServer(incoming: Readable, outgoing: Writable, version: string): RpcConnection {
+  return new RpcConnection(incoming, outgoing, "lines", async (method, params) => {
+    const request = (params ?? {}) as { protocolVersion?: string; name?: string; arguments?: ToolArguments };
+    switch (method) {
+      case "initialize":
+        return {
+          protocolVersion: request.protocolVersion ?? PROTOCOL_VERSION,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "humanreadable", version },
+          instructions: SERVER_INSTRUCTIONS,
+        };
+      case "notifications/initialized":
+        return undefined;
+      case "ping":
+        return {};
+      case "tools/list":
+        return { tools: TOOLS };
+      case "tools/call":
+        try {
+          const content = await callTool(request.name ?? "", request.arguments ?? {});
+          return { content: [{ type: "text", text: JSON.stringify(content, null, 2) }] };
+        } catch (error) {
+          if (error instanceof MethodNotFound) {
+            throw error;
+          }
+          return { content: [{ type: "text", text: (error as Error).message }], isError: true };
+        }
+      default:
+        throw new MethodNotFound(`Unknown method: ${method}`);
+    }
+  });
+}

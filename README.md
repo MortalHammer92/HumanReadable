@@ -10,7 +10,7 @@ rules (no AI inside): every warning explains itself and gives the same result ev
 It is **not** a tool to hide that code was written by an AI. Its goal is code that a person
 can read, understand and maintain.
 
-**Status:** v0.3 — readability and consistency rules, safe automatic fixes, project score and report, for Python, JavaScript, TypeScript and Ruby.
+**Status:** v0.4 — readability and consistency rules, safe automatic fixes (also on save), language server and MCP server for AI agents, for Python, JavaScript, TypeScript and Ruby.
 
 ## What it checks today
 
@@ -48,8 +48,16 @@ that every file still parses afterwards:
 
 A fix that would remove a comment or change the meaning (an `if` with an `else`) is never applied.
 In VS Code, the light bulb offers each fix, and **HumanReadable: Fix All Safe Issues in File** applies
-them all. To fix on save, add `"editor.codeActionsOnSave": { "source.fixAll.humanreadable": "explicit" }`
-to your settings.
+them all. To fix on save, turn on the `humanreadable.fixOnSave` setting.
+
+### In other editors and in AI agents
+
+- `humanreadable lsp` is a Language Server Protocol server: Neovim, Helix, Zed, Sublime Text… get the
+  same underlines and fixes as VS Code.
+- `humanreadable mcp` is an MCP server for Claude Code, Codex, Gemini CLI and Copilot: the agent checks
+  and fixes its own code. Setup for each agent: [docs/ai-agents.md](docs/ai-agents.md).
+- `humanreadable scan . --format agent` gives each issue as a task an agent can follow.
+- In VS Code, the setting `humanreadable.fixOnSave` applies the safe fixes on every save.
 
 ### In GitHub pull requests
 

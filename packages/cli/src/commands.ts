@@ -1,13 +1,16 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import {
+  agentReport,
   analyzeProject,
   fixSource,
+  toAgentTasks,
   buildStyleProfile,
   CONFIG_FILE_NAME,
   countNameHabits,
   emptyHabits,
   readConfig,
+  type AnalyzeOptions,
   type Issue,
   type LanguageId,
   type NameHabits,
@@ -17,7 +20,7 @@ import { parseArguments, UsageError } from "./options";
 import { loadProject } from "./project";
 import { toSarif } from "./sarif";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;
@@ -31,7 +34,7 @@ function plural(count: number, word: string): string {
   return `${count} ${count === 1 ? word : pluralWord}`;
 }
 
-function displayPath(fileName: string): string {
+export function displayPath(fileName: string): string {
   return path.relative(process.cwd(), fileName) || fileName;
 }
 
@@ -57,6 +60,9 @@ export async function runScan(args: string[]): Promise<number> {
     console.log(JSON.stringify(report, null, 2));
   } else if (format === "sarif") {
     console.log(JSON.stringify(toSarif(report, process.cwd(), VERSION), null, 2));
+  } else if (format === "agent") {
+    const tasks = report.files.flatMap((file) => toAgentTasks(displayPath(file.fileName), file.issues));
+    console.log(JSON.stringify(agentReport(tasks), null, 2));
   } else {
     report.files.forEach((file) => file.issues.forEach((issue) => console.log(formatIssue(file.fileName, issue))));
     const summary = `Checked ${plural(report.files.length, "file")}, found ${plural(report.issueTotal, "issue")}.`;
@@ -129,13 +135,15 @@ export async function runInit(args: string[]): Promise<number> {
   return 0;
 }
 
-/** `fix`: applies every safe fix and writes the files back. `--dry-run` only lists what would change. */
-export async function runFix(args: string[]): Promise<number> {
-  const { paths, analyzeOptions, switches } = parseArguments(args, ["--safe", "--dry-run"]);
-  const dryRun = switches.has("--dry-run");
-  const project = await loadProject(singlePath(paths, "fix"), analyzeOptions);
-  let fixTotal = 0;
-  let changedFiles = 0;
+export interface FileChange {
+  fileName: string;
+  applied: string[];
+}
+
+/** Applies every safe fix of a project. With `dryRun`, nothing is written: the changes are only listed. */
+export async function applySafeFixes(target: string, options: AnalyzeOptions, dryRun: boolean): Promise<FileChange[]> {
+  const project = await loadProject(target, options);
+  const changes: FileChange[] = [];
   for (const file of project.files) {
     const fixed = await fixSource(file.source, file.language, { ...project.options, fileName: file.fileName });
     if (fixed.applied.length === 0) {
@@ -144,13 +152,23 @@ export async function runFix(args: string[]): Promise<number> {
     if (!dryRun) {
       await fs.writeFile(file.fileName, fixed.source, "utf8");
     }
-    changedFiles += 1;
-    fixTotal += fixed.applied.length;
-    console.log(displayPath(file.fileName));
-    fixed.applied.forEach((applied) => console.log(`  ${applied}`));
+    changes.push({ fileName: file.fileName, applied: fixed.applied });
   }
+  return changes;
+}
+
+/** `fix`: applies every safe fix and writes the files back. `--dry-run` only lists what would change. */
+export async function runFix(args: string[]): Promise<number> {
+  const { paths, analyzeOptions, switches } = parseArguments(args, ["--safe", "--dry-run"]);
+  const dryRun = switches.has("--dry-run");
+  const changes = await applySafeFixes(singlePath(paths, "fix"), analyzeOptions, dryRun);
+  for (const change of changes) {
+    console.log(displayPath(change.fileName));
+    change.applied.forEach((applied) => console.log(`  ${applied}`));
+  }
+  const fixTotal = changes.reduce((sum, change) => sum + change.applied.length, 0);
   const verb = dryRun ? "Would apply" : "Applied";
-  console.log(`\n${verb} ${plural(fixTotal, "safe fix")} in ${plural(changedFiles, "file")}.`);
+  console.log(`\n${verb} ${plural(fixTotal, "safe fix")} in ${plural(changes.length, "file")}.`);
   if (fixTotal > 0 && !dryRun) {
     console.log("Review the changes with `git diff` before committing them.");
   }

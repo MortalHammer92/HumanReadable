@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { ConfigError } from "@humanreadable/core";
 import { runFix, runInit, runReport, runScan, VERSION } from "./commands";
+import { startLanguageServer } from "./lsp";
+import { startMcpServer } from "./mcp";
 import { optionsHelp, UsageError } from "./options";
 
 const USAGE = `HumanReadable ${VERSION}
@@ -10,12 +12,15 @@ Usage:
   humanreadable report [path] [options]  readability score and the files to look at first
   humanreadable fix [path] [--dry-run]   apply every safe fix (comments, renames, nesting) to the files
   humanreadable init [path]              learn the project's naming habits into .humanreadable.json
+  humanreadable lsp                      language server (LSP) for any editor, over stdin/stdout
+  humanreadable mcp                      MCP server for AI coding agents (Claude Code, Codex, Gemini…)
   humanreadable --help
   humanreadable --version
 
 Options:
 ${optionsHelp()}
-  --format text|json|sarif       output format (default: text; sarif is read by GitHub code scanning)
+  --format text|json|sarif|agent output format (default: text). sarif is read by GitHub code scanning;
+                                 agent gives each issue as a task an AI coding agent can follow
 
 Settings can also be stored in a .humanreadable.json file at the root of the project.
 
@@ -24,7 +29,15 @@ Exit codes:
   1  issues found
   2  wrong usage or unexpected error`;
 
+/** Servers run until their client closes the connection: the returned promise never settles. */
+function serve(start: () => void): Promise<number> {
+  start();
+  return new Promise<number>(() => undefined);
+}
+
 const COMMANDS: Record<string, (args: string[]) => Promise<number>> = {
+  lsp: () => serve(() => startLanguageServer(process.stdin, process.stdout, VERSION, () => process.exit(0))),
+  mcp: () => serve(() => startMcpServer(process.stdin, process.stdout, VERSION)),
   scan: runScan,
   report: runReport,
   init: runInit,
