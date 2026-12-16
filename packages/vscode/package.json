@@ -80,7 +80,13 @@
           "description": "Numbers that HumanReadable accepts without a name (rule HR004)."
         }
       }
-    }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": ".humanreadable.json",
+        "url": "./schemas/humanreadable.schema.json"
+      }
+    ]
   },
   "dependencies": {
     "@humanreadable/core": "0.1.0"

@@ -6,6 +6,7 @@ import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/long
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
 import { createRedundantCommentRule } from "./rules/redundantComment";
 import { createVagueNameRule } from "./rules/vagueName";
+import type { StyleProfile } from "./config";
 import type { Issue, LanguageSpec, Rule } from "./types";
 
 export interface AnalyzeOptions {
@@ -19,9 +20,18 @@ export interface AnalyzeOptions {
   allowedNames?: string[];
   /** Numbers that HR004 accepts without a name. Defaults to -1, 0, 1, 2, 10 and 100. */
   allowedNumbers?: number[];
+  /** Rules to skip, by id ("HR004") or by name ("magic-number"). */
+  disabledRules?: string[];
+  /** The project's habits, used by the consistency rules. */
+  style?: StyleProfile;
 }
 
 export function createRules(options: AnalyzeOptions = {}): Rule[] {
+  const disabled = new Set(options.disabledRules ?? []);
+  return createAllRules(options).filter((rule) => !disabled.has(rule.id) && !disabled.has(rule.name));
+}
+
+function createAllRules(options: AnalyzeOptions): Rule[] {
   return [
     createLongFunctionRule(options.maxFunctionLines ?? DEFAULT_MAX_FUNCTION_LINES),
     createDeepNestingRule(options.maxNestingDepth ?? DEFAULT_MAX_NESTING_DEPTH),

@@ -24,6 +24,22 @@ can read, understand and maintain.
 
 Languages: Python, JavaScript, TypeScript, Ruby and ERB views (Java, C#, PHP and Go are planned).
 
+## Project settings
+
+Put a `.humanreadable.json` file at the root of a project to share settings with everyone working on it.
+VS Code suggests the available settings while you type.
+
+```json
+{
+  "maxFunctionLines": 50,
+  "rules": { "HR004": "off" },
+  "allowedNames": ["df"],
+  "ignore": ["legacy/", "*.min.js"]
+}
+```
+
+Options typed on the command line win over this file; this file wins over personal VS Code settings.
+
 ## Project layout
 
 ```

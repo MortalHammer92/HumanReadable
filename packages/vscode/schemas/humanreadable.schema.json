@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "HumanReadable project settings",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "rules": {
+      "description": "Turn rules off by id (\"HR004\") or by name (\"magic-number\").",
+      "type": "object",
+      "additionalProperties": { "enum": ["on", "off"] }
+    },
+    "maxFunctionLines": { "description": "Longest allowed function, in lines (HR001). Default: 40.", "type": "integer", "minimum": 1 },
+    "maxNestingDepth": { "description": "Deepest allowed nesting inside a function (HR002). Default: 3.", "type": "integer", "minimum": 1 },
+    "allowedNames": { "description": "Names HR003 must accept, e.g. \"df\".", "type": "array", "items": { "type": "string" } },
+    "allowedNumbers": { "description": "Numbers HR004 accepts without a name. Default: -1, 0, 1, 2, 10, 100.", "type": "array", "items": { "type": "number" } },
+    "ignore": { "description": "Files and folders to skip, written like .gitignore lines: \"legacy/\", \"*.min.js\".", "type": "array", "items": { "type": "string" } },
+    "style": {
+      "description": "The project's habits, written by `humanreadable init` and used by the consistency rules.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "naming": {
+          "type": "object",
+          "additionalProperties": { "enum": ["snake_case", "camelCase"] }
+        },
+        "naturalLanguage": { "enum": ["english", "french"] }
+      }
+    }
+  }
+}

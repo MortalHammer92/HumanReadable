@@ -1,0 +1,175 @@
+import { promises as fs } from "node:fs";
+import * as path from "node:path";
+import type { AnalyzeOptions } from "./analyze";
+import type { LanguageId } from "./types";
+
+export const CONFIG_FILE_NAME = ".humanreadable.json";
+
+/** The habits of a project, written by `humanreadable init` and used by the consistency rules. */
+export interface StyleProfile {
+  /** Naming style used for functions and variables, per language: some JavaScript projects use snake_case. */
+  naming?: Partial<Record<LanguageId, "snake_case" | "camelCase">>;
+  /** Language the names are written in. Mixing languages in one project makes names harder to guess. */
+  naturalLanguage?: "english" | "french";
+}
+
+/** Content of a `.humanreadable.json` file. Every field is optional. */
+export interface ProjectConfig {
+  /** Turns rules off, by id or by name: `{ "HR004": "off", "vague-name": "off" }`. */
+  rules?: Record<string, "on" | "off">;
+  maxFunctionLines?: number;
+  maxNestingDepth?: number;
+  allowedNames?: string[];
+  allowedNumbers?: number[];
+  /** Files and folders to skip, written like .gitignore lines: `legacy/`, `*.min.js`, `scripts/**`. */
+  ignore?: string[];
+  style?: StyleProfile;
+}
+
+export interface LoadedConfig {
+  /** Folder that holds the config file: `ignore` patterns are relative to it. */
+  directory: string;
+  filePath: string;
+  config: ProjectConfig;
+}
+
+/** A config file that cannot be read: the message says which file and what is wrong. */
+export class ConfigError extends Error {}
+
+const KNOWN_KEYS = new Set([
+  "rules",
+  "maxFunctionLines",
+  "maxNestingDepth",
+  "allowedNames",
+  "allowedNumbers",
+  "ignore",
+  "style",
+  "$schema",
+]);
+
+/** Checks the shape of a parsed config, so that a typo gives a clear message instead of being ignored. */
+export function validateConfig(parsed: unknown, filePath: string): ProjectConfig {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new ConfigError(`${filePath} must contain a JSON object, like { "maxFunctionLines": 50 }.`);
+  }
+  const unknownKey = Object.keys(parsed).find((key) => !KNOWN_KEYS.has(key));
+  if (unknownKey) {
+    throw new ConfigError(`${filePath}: unknown setting "${unknownKey}". Known settings: ${[...KNOWN_KEYS].join(", ")}.`);
+  }
+  const config = parsed as ProjectConfig;
+  for (const key of ["maxFunctionLines", "maxNestingDepth"] as const) {
+    const limit = config[key];
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
+      throw new ConfigError(`${filePath}: "${key}" must be a whole number greater than 0.`);
+    }
+  }
+  return config;
+}
+
+/** Reads and checks one config file. */
+export async function readConfig(filePath: string): Promise<ProjectConfig> {
+  const text = await fs.readFile(filePath, "utf8");
+  try {
+    return validateConfig(JSON.parse(text), filePath);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      throw error;
+    }
+    throw new ConfigError(`${filePath} is not valid JSON: ${(error as Error).message}`);
+  }
+}
+
+/** Looks for `.humanreadable.json` in the folder of `startPath`, then in each parent folder. */
+export async function findConfig(startPath: string): Promise<LoadedConfig | undefined> {
+  const start = path.resolve(startPath);
+  const stats = await fs.stat(start).catch(() => undefined);
+  let directory = stats?.isDirectory() ? start : path.dirname(start);
+  for (;;) {
+    const filePath = path.join(directory, CONFIG_FILE_NAME);
+    const exists = await fs.stat(filePath).then((found) => found.isFile()).catch(() => false);
+    if (exists) {
+      return { directory, filePath, config: await readConfig(filePath) };
+    }
+    const parent = path.dirname(directory);
+    if (parent === directory) {
+      return undefined;
+    }
+    directory = parent;
+  }
+}
+
+/** Turns the config into analysis options. Fields left out keep the defaults. */
+export function configToAnalyzeOptions(config: ProjectConfig): AnalyzeOptions {
+  const disabledRules = Object.entries(config.rules ?? {})
+    .filter(([, state]) => state === "off")
+    .map(([rule]) => rule);
+  return {
+    maxFunctionLines: config.maxFunctionLines,
+    maxNestingDepth: config.maxNestingDepth,
+    allowedNames: config.allowedNames,
+    allowedNumbers: config.allowedNumbers,
+    disabledRules,
+    style: config.style,
+  };
+}
+
+/** Combines option sets: later sets win, but only for the fields they actually set. */
+export function mergeAnalyzeOptions(...optionSets: AnalyzeOptions[]): AnalyzeOptions {
+  const merged: AnalyzeOptions = {};
+  for (const options of optionSets) {
+    for (const [key, setting] of Object.entries(options)) {
+      if (setting !== undefined) {
+        (merged as Record<string, unknown>)[key] = setting;
+      }
+    }
+  }
+  return merged;
+}
+
+/** Translates one .gitignore-like pattern into a regular expression on "/"-separated paths. */
+function patternToRegExp(pattern: string): RegExp {
+  let glob = pattern.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+  if (glob.endsWith("/")) {
+    glob += "**";
+  }
+  if (!glob.includes("/")) {
+    // A bare name like `*.min.js` or `legacy` matches at any depth, as in .gitignore.
+    glob = `**/${glob}`;
+  }
+  const source = glob
+    .split(/(\*\*\/|\*\*|\*|\?)/)
+    .map((part) => {
+      switch (part) {
+        case "**/":
+          return "(?:.*/)?";
+        case "**":
+          return ".*";
+        case "*":
+          return "[^/]*";
+        case "?":
+          return "[^/]";
+        default:
+          return part.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+      }
+    })
+    .join("");
+  return new RegExp(`^${source.replace(/^\//, "")}$`);
+}
+
+/** True when the file, or one of its folders, matches an `ignore` pattern of the config. */
+export function isIgnored(filePath: string, configDirectory: string, patterns: readonly string[]): boolean {
+  if (patterns.length === 0) {
+    return false;
+  }
+  const relative = path.relative(configDirectory, path.resolve(filePath)).split(path.sep).join("/");
+  if (relative.startsWith("..")) {
+    return false;
+  }
+  const expressions = patterns.map(patternToRegExp);
+  const parts = relative.split("/");
+  // Check the file and each of its parent folders: `legacy` ignores everything inside legacy/.
+  return parts.some((_, index) => {
+    const candidate = parts.slice(0, index + 1).join("/");
+    return expressions.some((expression) => expression.test(candidate));
+  });
+}

@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { analyzeSource, languageFromFileName, type Issue } from "@humanreadable/core";
+import {
+  analyzeSource,
+  ConfigError,
+  configToAnalyzeOptions,
+  findConfig,
+  isIgnored,
+  languageFromFileName,
+  mergeAnalyzeOptions,
+  type Issue,
+} from "@humanreadable/core";
 import { findSourceFiles } from "./files";
 import { optionsHelp, parseArguments, UsageError } from "./options";
 
@@ -16,6 +25,8 @@ Usage:
 
 Options for scan:
 ${optionsHelp()}
+
+Settings can also be stored in a .humanreadable.json file at the root of the project.
 
 Exit codes:
   0  no issues found
@@ -37,15 +48,19 @@ async function runScan(args: string[]): Promise<number> {
   if (paths.length !== 1 || paths[0] === undefined) {
     throw new UsageError("scan needs exactly one file or folder to check, e.g. `humanreadable scan .`");
   }
+  // Settings from .humanreadable.json apply first; options typed on the command line win over them.
+  const loaded = await findConfig(paths[0]);
+  const options = mergeAnalyzeOptions(loaded ? configToAnalyzeOptions(loaded.config) : {}, analyzeOptions);
+  const ignorePatterns = loaded?.config.ignore ?? [];
   let fileCount = 0;
   let issueCount = 0;
   for await (const filePath of findSourceFiles(paths[0])) {
     const language = languageFromFileName(filePath);
-    if (!language) {
+    if (!language || (loaded && isIgnored(filePath, loaded.directory, ignorePatterns))) {
       continue;
     }
     const source = await fs.readFile(filePath, "utf8");
-    const issues = await analyzeSource(source, language, { ...analyzeOptions, fileName: filePath });
+    const issues = await analyzeSource(source, language, { ...options, fileName: filePath });
     const displayPath = path.relative(process.cwd(), filePath) || filePath;
     issues.forEach((issue) => console.log(formatIssue(displayPath, issue)));
     fileCount += 1;
@@ -78,6 +93,8 @@ main(process.argv.slice(2))
   .catch((error: unknown) => {
     if (error instanceof UsageError) {
       console.error(`${error.message}\n\n${USAGE}`);
+    } else if (error instanceof ConfigError) {
+      console.error(`Configuration error: ${error.message}`);
     } else {
       console.error(error instanceof Error ? error.message : error);
     }

@@ -1,5 +1,16 @@
 export { analyzeSource, createRules } from "./analyze";
 export type { AnalyzeOptions } from "./analyze";
+export {
+  CONFIG_FILE_NAME,
+  ConfigError,
+  configToAnalyzeOptions,
+  findConfig,
+  isIgnored,
+  mergeAnalyzeOptions,
+  readConfig,
+  validateConfig,
+} from "./config";
+export type { LoadedConfig, ProjectConfig, StyleProfile } from "./config";
 export { analyzableSource, erbToRuby } from "./template";
 export { isTestFile, LANGUAGES, languageFromFileName } from "./languages";
 export { createDeepNestingRule, DEEP_NESTING_RULE_ID, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";

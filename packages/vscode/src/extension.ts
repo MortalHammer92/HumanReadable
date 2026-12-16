@@ -1,6 +1,14 @@
+import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   analyzeSource,
+  CONFIG_FILE_NAME,
+  ConfigError,
+  configToAnalyzeOptions,
+  findConfig,
+  isIgnored,
+  mergeAnalyzeOptions,
+  type LoadedConfig,
   DEFAULT_ALLOWED_NUMBERS,
   DEFAULT_MAX_FUNCTION_LINES,
   DEFAULT_MAX_NESTING_DEPTH,
@@ -24,10 +32,9 @@ function toDiagnostic(issue: Issue): vscode.Diagnostic {
 }
 
 /** Reads the user's HumanReadable settings (File > Preferences > Settings). */
-function readAnalyzeOptions(fileName: string): AnalyzeOptions {
+function readUserSettings(): AnalyzeOptions {
   const settings = vscode.workspace.getConfiguration("humanreadable");
   return {
-    fileName,
     maxFunctionLines: settings.get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES),
     maxNestingDepth: settings.get<number>("maxNestingDepth", DEFAULT_MAX_NESTING_DEPTH),
     allowedNames: settings.get<string[]>("allowedNames", []),
@@ -39,10 +46,47 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
+/** Finds the .humanreadable.json that applies to each folder, reading each file only once. */
+class ProjectConfigs {
+  private readonly byFolder = new Map<string, Promise<LoadedConfig | undefined>>();
+  private readonly reportedErrors = new Set<string>();
+
+  async forFile(fileName: string): Promise<LoadedConfig | undefined> {
+    const folder = path.dirname(fileName);
+    let loading = this.byFolder.get(folder);
+    if (!loading) {
+      loading = findConfig(folder);
+      this.byFolder.set(folder, loading);
+    }
+    try {
+      return await loading;
+    } catch (error) {
+      this.reportOnce(error);
+      return undefined;
+    }
+  }
+
+  /** Forgets every file read, after a config file was created, changed or deleted. */
+  clear(): void {
+    this.byFolder.clear();
+    this.reportedErrors.clear();
+  }
+
+  private reportOnce(error: unknown): void {
+    const message = error instanceof ConfigError ? error.message : String(error);
+    if (!this.reportedErrors.has(message)) {
+      this.reportedErrors.add(message);
+      void vscode.window.showWarningMessage(`HumanReadable: ${message}`);
+    }
+  }
+}
+
 /** Keeps the underlines of every open file in step with its content. */
 class DiagnosticsController implements vscode.Disposable {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("humanreadable");
   private readonly pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
+
+  constructor(private readonly configs: ProjectConfigs) {}
 
   async refresh(document: vscode.TextDocument): Promise<void> {
     const language = languageFromFileName(document.fileName);
@@ -51,7 +95,18 @@ class DiagnosticsController implements vscode.Disposable {
     }
     const analyzedVersion = document.version;
     try {
-      const issues = await analyzeSource(document.getText(), language, readAnalyzeOptions(document.fileName));
+      const loaded = await this.configs.forFile(document.fileName);
+      if (loaded && isIgnored(document.fileName, loaded.directory, loaded.config.ignore ?? [])) {
+        this.diagnostics.delete(document.uri);
+        return;
+      }
+      // The project's .humanreadable.json is shared with the team, so it wins over personal settings.
+      const options = mergeAnalyzeOptions(
+        readUserSettings(),
+        loaded ? configToAnalyzeOptions(loaded.config) : {},
+        { fileName: document.fileName },
+      );
+      const issues = await analyzeSource(document.getText(), language, options);
       // The user may have typed or closed the file during the analysis: never show outdated results.
       if (document.isClosed || document.version !== analyzedVersion) {
         return;
@@ -107,9 +162,19 @@ async function analyzeActiveFile(controller: DiagnosticsController): Promise<voi
 }
 
 export function activate(context: vscode.ExtensionContext): void {
-  const controller = new DiagnosticsController();
+  const configs = new ProjectConfigs();
+  const controller = new DiagnosticsController(configs);
+  const configWatcher = vscode.workspace.createFileSystemWatcher(`**/${CONFIG_FILE_NAME}`);
+  const reloadConfigs = (): void => {
+    configs.clear();
+    controller.refreshAllOpenDocuments();
+  };
   context.subscriptions.push(
     controller,
+    configWatcher,
+    configWatcher.onDidCreate(reloadConfigs),
+    configWatcher.onDidChange(reloadConfigs),
+    configWatcher.onDidDelete(reloadConfigs),
     vscode.workspace.onDidOpenTextDocument((document) => void controller.refresh(document)),
     vscode.workspace.onDidChangeTextDocument((event) => controller.scheduleRefresh(event.document)),
     vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),
