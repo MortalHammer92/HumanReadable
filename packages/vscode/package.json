@@ -11,7 +11,7 @@
     "theme": "dark"
   },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.106.0"
   },
   "categories": [
     "Linters"
@@ -79,37 +79,13 @@
       },
       {
         "command": "humanreadable.refreshPanel",
-        "title": "Refresh Side Panel",
+        "title": "Refresh Panel",
         "category": "HumanReadable",
         "icon": "$(refresh)"
       },
       {
-        "command": "humanreadable.fixIssue",
-        "title": "Fix This Issue",
-        "category": "HumanReadable",
-        "icon": "$(wrench)"
-      },
-      {
-        "command": "humanreadable.fixProject",
-        "title": "Fix All Safe Issues in Project (one git commit)",
-        "category": "HumanReadable",
-        "icon": "$(checklist)"
-      },
-      {
-        "command": "humanreadable.showChangedFiles",
-        "title": "Show Only Files Changed Since the Last Commit",
-        "category": "HumanReadable",
-        "icon": "$(git-compare)"
-      },
-      {
-        "command": "humanreadable.showAllFiles",
-        "title": "Show All Project Files",
-        "category": "HumanReadable",
-        "icon": "$(list-tree)"
-      },
-      {
         "command": "humanreadable.openPanel",
-        "title": "Open Side Panel",
+        "title": "Open Panel",
         "category": "HumanReadable",
         "icon": "images/icon-small.png"
       }
@@ -170,54 +146,18 @@
         {
           "command": "humanreadable.extractConstant",
           "when": "false"
-        },
-        {
-          "command": "humanreadable.fixIssue",
-          "when": "false"
         }
       ],
       "view/title": [
         {
-          "command": "humanreadable.fixFile",
-          "when": "view == humanreadable.file",
-          "group": "navigation"
-        },
-        {
-          "command": "humanreadable.refreshPanel",
-          "when": "view == humanreadable.project",
-          "group": "navigation@2"
-        },
-        {
           "command": "humanreadable.showReport",
-          "when": "view == humanreadable.project",
+          "when": "view == humanreadable.panel",
           "group": "navigation@1"
         },
         {
           "command": "humanreadable.refreshPanel",
-          "when": "view == humanreadable.cleanup",
+          "when": "view == humanreadable.panel",
           "group": "navigation@2"
-        },
-        {
-          "command": "humanreadable.cleanProject",
-          "when": "view == humanreadable.cleanup",
-          "group": "navigation@1"
-        },
-        {
-          "command": "humanreadable.showChangedFiles",
-          "when": "view == humanreadable.project && !humanreadable.changedOnly",
-          "group": "navigation@0"
-        },
-        {
-          "command": "humanreadable.showAllFiles",
-          "when": "view == humanreadable.project && humanreadable.changedOnly",
-          "group": "navigation@0"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "humanreadable.fixIssue",
-          "when": "view == humanreadable.file && viewItem == fixableIssue",
-          "group": "inline"
         }
       ],
       "editor/title": [
@@ -228,37 +168,21 @@
       ]
     },
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
-          "id": "humanreadable",
+          "id": "humanreadable-panel",
           "title": "HumanReadable",
           "icon": "images/panel-icon.svg"
         }
       ]
     },
     "views": {
-      "humanreadable": [
+      "humanreadable-panel": [
         {
           "type": "webview",
-          "id": "humanreadable.overview",
-          "name": "Overview",
-          "initialSize": 5
-        },
-        {
-          "id": "humanreadable.file",
-          "name": "Open file",
-          "initialSize": 2
-        },
-        {
-          "id": "humanreadable.project",
-          "name": "Project",
-          "initialSize": 3
-        },
-        {
-          "id": "humanreadable.cleanup",
-          "name": "Cleanup",
-          "visibility": "collapsed",
-          "initialSize": 1
+          "id": "humanreadable.panel",
+          "name": "HumanReadable",
+          "icon": "images/panel-icon.svg"
         }
       ]
     }

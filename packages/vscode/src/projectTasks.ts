@@ -12,6 +12,7 @@ import {
   planCleanup,
   readOtherFiles,
   type CleanupItem,
+  type Issue,
   type ProjectReport,
   type SourceFile,
 } from "@humanreadable/core";
@@ -62,9 +63,9 @@ async function ownFiles(root: string, fileNames: readonly string[]): Promise<str
 }
 
 /** The report without the text of the fixes, which the project view does not use: much lighter to send. */
-function withoutFixes(report: ProjectReport): ProjectReport {
-  const files = report.files.map((file) => ({ ...file, issues: file.issues.map((issue) => ({ ...issue, fix: undefined })) }));
-  return { ...report, files };
+function withoutFixText(report: ProjectReport): ProjectReport {
+  const lighter = (issue: Issue): Issue => ({ ...issue, fix: issue.fix && { ...issue.fix, edits: [] } });
+  return { ...report, files: report.files.map((file) => ({ ...file, issues: file.issues.map(lighter) })) };
 }
 
 /** Does the work of each request: normally inside the worker thread, or in place while debugging. */
@@ -82,7 +83,7 @@ export class ProjectTasks {
       const report = await analyzeProject(files, request.options, cache);
       // The cache only saves time: failing to write it must not hide the report.
       await saveCache(cache, this.cacheFile).catch((error: unknown) => console.error("HumanReadable could not save its cache", error));
-      return { id: request.id, report: withoutFixes(report) };
+      return { id: request.id, report: withoutFixText(report) };
     }
     if (request.task === "fix") {
       const files = readSourceFiles(await ownFiles(request.root, request.fileNames));

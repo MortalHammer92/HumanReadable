@@ -24,7 +24,8 @@ import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
 import { ProjectAnalyzer } from "./projectAnalyzer";
 import { showProjectReport } from "./report";
-import { fixIssueFromPanel, fixProject, SidePanel, type IssueSource } from "./sidePanel";
+import { replaceText } from "./projectFixes";
+import { SidePanel, type IssueSource } from "./sidePanel";
 import { extractConstantCommand, extractPartialCommand, harmonizeNamesCommand } from "./structural";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
@@ -183,8 +184,8 @@ class DiagnosticsController implements vscode.Disposable, IssueSource {
       return;
     }
     this.statusBar.text = `$(eye) ${score}/100`;
-    this.statusBar.tooltip = "HumanReadable score of this file. Click for the project report.";
-    this.statusBar.command = "humanreadable.showReport";
+    this.statusBar.tooltip = "HumanReadable score of this file. Click to open the panel.";
+    this.statusBar.command = "humanreadable.openPanel";
     this.statusBar.show();
   }
 
@@ -215,25 +216,31 @@ async function safeFixEdits(controller: DiagnosticsController, document: vscode.
   return [vscode.TextEdit.replace(whole, fixed.source)];
 }
 
-/** Applies every safe fix to a file, pass after pass, as one undoable edit. */
-async function fixFile(controller: DiagnosticsController, uri?: vscode.Uri): Promise<void> {
+/** Applies every safe fix to a file, pass after pass, as one undoable edit. Gives back how many fixes were applied. */
+async function fixFile(controller: DiagnosticsController, uri?: vscode.Uri, quiet = false): Promise<number> {
+  const tell = (message: string): void => {
+    if (!quiet) {
+      void vscode.window.showInformationMessage(`HumanReadable: ${message}`);
+    }
+  };
   const document = uri ? await vscode.workspace.openTextDocument(uri) : vscode.window.activeTextEditor?.document;
   const language = document ? languageFromFileName(document.fileName) : undefined;
   const options = document ? await controller.optionsFor(document) : undefined;
   if (!document || !language || !options) {
-    void vscode.window.showInformationMessage("HumanReadable: nothing to fix in this file.");
-    return;
+    tell("nothing to fix in this file.");
+    return 0;
   }
   const fixed = await fixSource(document.getText(), language, options);
   if (fixed.applied.length === 0) {
-    void vscode.window.showInformationMessage("HumanReadable: no safe fix to apply in this file.");
-    return;
+    const left = controller.issuesOf(document).length;
+    tell(left > 0 ? `no automatic fix here. ${plural(left, "issue")} need a choice only you or your AI can make.` : "no issue in this file.");
+    return 0;
   }
-  const whole = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
   const edit = new vscode.WorkspaceEdit();
-  edit.replace(document.uri, whole, fixed.source);
+  replaceText(edit, document, fixed.source);
   await vscode.workspace.applyEdit(edit);
-  void vscode.window.showInformationMessage(`HumanReadable: ${plural(fixed.applied.length, "safe fix")} applied.`);
+  tell(`${plural(fixed.applied.length, "safe fix")} applied.`);
+  return fixed.applied.length;
 }
 
 async function analyzeActiveFile(controller: DiagnosticsController): Promise<void> {
@@ -262,22 +269,14 @@ function registerCommands(
   return [
     vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
     vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(analyzer, readUserSettings())),
-    vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
+    vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri, quiet?: boolean) => fixFile(controller, uri, quiet)),
     vscode.commands.registerCommand("humanreadable.cleanProject", async () => {
       await cleanProject(cleanupChannel);
       panel.refresh();
     }),
     vscode.commands.registerCommand("humanreadable.refreshPanel", () => panel.refresh()),
-    // VS Code creates this command itself, from the id of the panel's container in package.json.
-    vscode.commands.registerCommand("humanreadable.openPanel", () => vscode.commands.executeCommand("workbench.view.extension.humanreadable")),
-    vscode.commands.registerCommand("humanreadable.fixIssue", fixIssueFromPanel),
-    vscode.commands.registerCommand("humanreadable.fixProject", async () => {
-      if (await fixProject(analyzer, readUserSettings())) {
-        panel.refresh();
-      }
-    }),
-    vscode.commands.registerCommand("humanreadable.showChangedFiles", () => panel.showChangedOnly(true)),
-    vscode.commands.registerCommand("humanreadable.showAllFiles", () => panel.showChangedOnly(false)),
+    // VS Code creates the focus command itself, from the id of the view in package.json.
+    vscode.commands.registerCommand("humanreadable.openPanel", () => vscode.commands.executeCommand("humanreadable.panel.focus")),
     vscode.commands.registerCommand("humanreadable.extractConstant", (uri: vscode.Uri, row: number) =>
       extractConstantCommand(uri, row, readUserSettings()),
     ),
@@ -317,7 +316,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
   const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");
-  const panel = new SidePanel(controller, analyzer, readUserSettings);
+  const panel = new SidePanel(context.extensionUri, controller, analyzer, readUserSettings);
   context.subscriptions.push(
     controller,
     cleanupChannel,

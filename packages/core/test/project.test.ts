@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  agentPrompt,
   analyzeProject,
   buildStyleProfile,
   countNameHabits,
   fileScore,
   languageFromFileName,
   projectScore,
+  toAgentTasks,
   type Issue,
   type NameHabits,
   type SourceFile,
@@ -77,5 +79,14 @@ describe("style profile", () => {
     const many: NameHabits = { snakeCase: 2, camelCase: 8, french: 0, english: 1 };
     const profile = buildStyleProfile(new Map([["python", python], ["javascript", many]]));
     expect(profile).toEqual({ naming: { javascript: "camelCase" }, naturalLanguage: "french" });
+  });
+});
+
+describe("agentPrompt", () => {
+  it("writes one section per file, with what to do at each line", async () => {
+    const report = await analyzeProject([sourceFile("price.py", ["def price(amount):", "    return amount * 1.35"])]);
+    const prompt = agentPrompt(toAgentTasks("price.py", report.files[0]!.issues));
+    expect(prompt).toContain("## price.py\n- Line 2: The number 1.35 has no name");
+    expect(prompt).toContain("What to do: Move this number into a constant");
   });
 });

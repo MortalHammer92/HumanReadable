@@ -1,15 +1,15 @@
 # Changelog
 
 ## Unreleased
-- Side panel in the activity bar: graphical overview (score rings, issues by rule, main buttons), open file,
-  project tree by folder, cleanup plan.
-- "Only files changed since the last commit", to check what an AI agent just wrote.
-- Fix the whole project in one git commit, from VS Code.
+- A panel on the right side of the window (VS Code 1.106 or later), next to the AI agents: score before and after
+  the fixes, code before and after for each issue, a map of the project by folder, and the cleanup plan.
+- "Copy for my AI": instructions for the issues that rules cannot fix, ready to paste in any agent.
+- Fix the files changed since the last commit, left open for review, or the whole project in one git commit.
 - Large projects: analysis in a worker thread, results cached between sessions, only changed files analyzed
   again; generated, minified and very large files are left out (also on the command line).
 - Projects of thousands of files: files are read one at a time, messages name three copies at most, files left
   out by `.gitignore` are skipped, and the panel shows how far the first analysis is.
-- HumanReadable icon at the top right of the editor: opens the side panel.
+- HumanReadable icon at the top right of the editor: opens the panel.
 - Ruby loops and blocks can be flattened with `next unless`, and PHP loops with `continue`.
 - Fixes keep Windows line endings (CRLF). Every language is tested from detection to correction.
 

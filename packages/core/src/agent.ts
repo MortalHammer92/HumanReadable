@@ -10,6 +10,7 @@ const INSTRUCTIONS: Record<string, string> = {
   HR101: "Rename this to the style the message gives, and update every use of the name.",
   HR102: "Rename this so that every name in the file uses the same human language as the rest of the code.",
   HR103: "Keep a single version of this function in a shared place and call it from every place that had a copy.",
+  HR104: "Move this repeated markup into a partial and render it from every place, passing the values it needs.",
 };
 
 const GENERAL_INSTRUCTIONS =
@@ -43,4 +44,18 @@ export function toAgentTasks(file: string, issues: readonly Issue[]): AgentTask[
 /** The whole job for an agent: general instructions, then one task per issue. */
 export function agentReport(tasksByFile: readonly AgentTask[]): { instructions: string; tasks: readonly AgentTask[] } {
   return { instructions: GENERAL_INSTRUCTIONS, tasks: tasksByFile };
+}
+
+const PROMPT_INTRODUCTION =
+  "Make this code easy to read for a person, without changing what it does. " +
+  "Read each place first, then fix the issues below. Run the project's tests at the end, if there are any.";
+
+/** The same tasks as plain text, ready to paste in the chat of any AI coding agent. */
+export function agentPrompt(tasks: readonly AgentTask[]): string {
+  const files = [...new Set(tasks.map((task) => task.file))];
+  const sections = files.map((file) => {
+    const lines = tasks.filter((task) => task.file === file).map((task) => `- Line ${task.line}: ${task.problem} What to do: ${task.instruction}`);
+    return [`## ${file}`, ...lines].join("\n");
+  });
+  return [PROMPT_INTRODUCTION, ...sections].join("\n\n");
 }

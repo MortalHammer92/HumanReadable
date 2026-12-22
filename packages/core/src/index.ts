@@ -24,7 +24,7 @@ export type { NameHabits } from "./profile";
 export { fileScore, PERFECT_SCORE, projectScore } from "./score";
 export { applyEdits, compatibleFixes } from "./fixes/edits";
 export { fixSource } from "./fixes/fixSource";
-export { agentReport, toAgentTasks } from "./agent";
+export { agentPrompt, agentReport, toAgentTasks } from "./agent";
 export { cleanupChanges, planCleanup } from "./cleanup";
 export { applySafeCleanup, CLEANUP_COMMIT_MESSAGE, readOtherFiles } from "./cleanupApply";
 export type { AppliedCleanup } from "./cleanupApply";

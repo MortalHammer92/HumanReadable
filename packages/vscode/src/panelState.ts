@@ -1,0 +1,203 @@
+// What the side panel shows, computed from the analysis results. No VS Code here, so it can be tested on its own.
+import * as path from "node:path";
+import {
+  analyzeSource,
+  applyEdits,
+  fileScore,
+  fixSource,
+  projectScore,
+  type AnalyzeOptions,
+  type CleanupItem,
+  type Confidence,
+  type FileReport,
+  type Fix,
+  type Issue,
+  type LanguageSpec,
+  type ProjectReport,
+} from "@humanreadable/core";
+
+// Longer lists would be slow to draw and nobody would read them to the end.
+const MAX_SHOWN_ISSUES = 150;
+const MAX_SHOWN_CLEANUP = 100;
+// A preview shows the start of a change; the editor shows the rest.
+const MAX_PREVIEW_LINES = 6;
+
+/** Name of each rule for a person, and what to do when no automatic fix exists. */
+const RULES: Record<string, { title: string; advice: string }> = {
+  HR001: { title: "Long functions", advice: "Split it into smaller functions." },
+  HR002: { title: "Deep nesting", advice: "Return early, or move the inner part into a function." },
+  HR003: { title: "Vague names", advice: "Name it after what it holds or does." },
+  HR004: { title: "Magic numbers", advice: "Put it in a constant with a clear name." },
+  HR005: { title: "Comments that repeat the code", advice: "Delete it, or say why instead of what." },
+  HR101: { title: "Naming style", advice: "Rename it like the rest of the code." },
+  HR102: { title: "Names in two languages", advice: "Keep a single human language in the names." },
+  HR103: { title: "Duplicate code", advice: "Keep one version and call it everywhere." },
+  HR104: { title: "Repeated HTML", advice: "Move it into a partial." },
+};
+
+const CLEANUP_GROUPS: Record<Confidence, { label: string; explanation: string }> = {
+  safe: { label: "Safe to remove", explanation: "Nothing uses them. One click removes them all, in one git commit you can undo." },
+  probable: { label: "Probably unused", explanation: "Look at them first, then remove them by hand." },
+  check: { label: "To check", explanation: "HumanReadable cannot be sure. Nothing here is ever removed for you." },
+};
+
+export interface PanelIssue {
+  /** Place of the issue in the list the extension keeps. */
+  position: number;
+  title: string;
+  line: number;
+  summary: string;
+  message: string;
+  code: string;
+  advice: string;
+  fixTitle?: string;
+  before?: string[];
+  after?: string[];
+}
+
+export interface FileView {
+  name: string;
+  version: number;
+  score: number;
+  scoreAfterFix: number;
+  safeFixCount: number;
+  leftAfterFix: number;
+  issueTotal: number;
+  issues: PanelIssue[];
+}
+
+export interface ProjectView {
+  name: string;
+  score: number;
+  issueTotal: number;
+  quickFixes: number;
+  skippedCount: number;
+  titles: Record<string, string>;
+  files: { path: string; score: number; lines: number; issues: number; rules: Record<string, number> }[];
+}
+
+export interface CleanupView {
+  total: number;
+  safeCount: number;
+  groups: { label: string; explanation: string; total: number; entries: { name: string; kind: string; path: string; line?: number; reason: string }[] }[];
+}
+
+/** The first statement of a message: `Code in "f" is nested 4 levels deep here (limit: 3)`. */
+function firstStatement(message: string): string {
+  return message.split(/\. |: (?![^(]*\))/)[0] ?? message;
+}
+
+function withoutCommonIndent(lines: readonly string[]): string[] {
+  const indents = lines.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length);
+  const shared = indents.length > 0 ? Math.min(...indents) : 0;
+  return lines.map((line) => line.slice(shared));
+}
+
+function shortened(lines: readonly string[]): string[] {
+  const shown = withoutCommonIndent(lines.slice(0, MAX_PREVIEW_LINES));
+  return lines.length > MAX_PREVIEW_LINES ? [...shown, "…"] : shown;
+}
+
+/** The lines a fix replaces and the lines it writes, without the unchanged lines around them. */
+export function fixPreview(source: string, fix: Fix): { before: string[]; after: string[] } {
+  const before = source.split(/\r?\n/);
+  const after = applyEdits(source, fix.edits).split(/\r?\n/);
+  let start = 0;
+  while (start < before.length && before[start] === after[start]) {
+    start += 1;
+  }
+  let same = 0;
+  while (same < Math.min(before.length, after.length) - start && before[before.length - 1 - same] === after[after.length - 1 - same]) {
+    same += 1;
+  }
+  return { before: shortened(before.slice(start, before.length - same)), after: shortened(after.slice(start, after.length - same)) };
+}
+
+function panelIssue(source: string, lines: readonly string[], issue: Issue, position: number): PanelIssue {
+  const rule = RULES[issue.ruleId];
+  return {
+    position,
+    title: rule?.title ?? issue.ruleName,
+    line: issue.start.row + 1,
+    summary: firstStatement(issue.message),
+    message: issue.message,
+    code: (lines[issue.start.row] ?? "").trim(),
+    advice: rule?.advice ?? "Rewrite it so that a person can read it easily.",
+    ...(issue.fix ? { fixTitle: issue.fix.title, ...fixPreview(source, issue.fix) } : {}),
+  };
+}
+
+/** The open file: its issues, and the score it would get after the safe fixes. */
+export async function fileView(
+  file: { name: string; version: number; source: string; language: LanguageSpec },
+  issues: readonly Issue[],
+  options: AnalyzeOptions,
+): Promise<FileView> {
+  const fixed = await fixSource(file.source, file.language, options);
+  const left = fixed.applied.length > 0 ? await analyzeSource(fixed.source, file.language, options) : issues;
+  const lines = file.source.split(/\r?\n/);
+  return {
+    name: file.name,
+    version: file.version,
+    score: fileScore(issues, lines.length),
+    scoreAfterFix: fileScore(left, fixed.source.split("\n").length),
+    safeFixCount: fixed.applied.length,
+    leftAfterFix: left.length,
+    issueTotal: issues.length,
+    issues: issues.slice(0, MAX_SHOWN_ISSUES).map((issue, position) => panelIssue(file.source, lines, issue, position)),
+  };
+}
+
+function relativePath(root: string, fileName: string): string {
+  return path.relative(root, fileName).split(path.sep).join("/");
+}
+
+function countByRule(issues: readonly Issue[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const issue of issues) {
+    counts[issue.ruleId] = (counts[issue.ruleId] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export function hasSafeFix(issue: Issue): boolean {
+  return issue.fix?.safety === "safe";
+}
+
+/** The project, or only some of its files: the scores of each file and the counts by rule. */
+export function projectView(root: string, report: ProjectReport, files: readonly FileReport[]): ProjectView {
+  const issues = files.flatMap((file) => file.issues);
+  return {
+    name: path.basename(root),
+    score: projectScore(files),
+    issueTotal: issues.length,
+    quickFixes: issues.filter(hasSafeFix).length,
+    skippedCount: report.skipped.length,
+    titles: Object.fromEntries(Object.entries(RULES).map(([ruleId, rule]) => [ruleId, rule.title])),
+    files: files.map((file) => ({
+      path: relativePath(root, file.fileName),
+      score: file.score,
+      lines: file.lineTotal,
+      issues: file.issues.length,
+      rules: countByRule(file.issues),
+    })),
+  };
+}
+
+export function cleanupView(root: string, plan: readonly CleanupItem[]): CleanupView {
+  const groups = (["safe", "probable", "check"] as const).map((confidence) => {
+    const found = plan.filter((unused) => unused.confidence === confidence);
+    return {
+      ...CLEANUP_GROUPS[confidence],
+      total: found.length,
+      entries: found.slice(0, MAX_SHOWN_CLEANUP).map((unused) => ({
+        name: unused.name ?? path.basename(unused.fileName),
+        kind: unused.kind,
+        path: relativePath(root, unused.fileName),
+        line: unused.line,
+        reason: unused.reason,
+      })),
+    };
+  });
+  return { total: plan.length, safeCount: groups[0]?.total ?? 0, groups: groups.filter((group) => group.total > 0) };
+}

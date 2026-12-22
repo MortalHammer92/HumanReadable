@@ -1,5 +1,10 @@
-# Only dist/ (bundled code and WebAssembly), images/, schemas/ and the docs go into the .vsix.
+# Only dist/ (bundled code and WebAssembly), images/, media/, schemas/ and the docs go into the .vsix.
 src/**
+test/**
+dist/*.d.ts
+dist/*.js
+!dist/extension.js
+!dist/projectWorker.js
 scripts/**
 node_modules/**
 tsconfig.json

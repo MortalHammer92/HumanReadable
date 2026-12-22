@@ -37,17 +37,17 @@ d'une IA : son but est un code qu'une personne peut lire, comprendre et mainteni
 - Refactorisations avec aperçu : mettre un nombre dans une constante nommée, extraire un bloc HTML répété
   dans un partiel, harmoniser les noms.
 
-### Panneau latéral
+### Le panneau
 
-Cliquez sur l'icône HumanReadable dans la barre d'activité (le bord gauche de VS Code) :
+Il s'ouvre à droite, à côté de votre agent IA. Cliquez sur l'icône HumanReadable en haut à droite de l'éditeur.
 
-- **Overview** : le score du fichier ouvert et celui du projet dans deux anneaux, une barre par règle, et des
-  boutons pour corriger le fichier, corriger tout le projet (en un commit git), nettoyer et ouvrir le rapport.
-- **Only files changed since the last commit** : une case à cocher qui limite tout aux fichiers qu'un agent IA
-  (ou vous) vient d'écrire.
-- **Open file** : ses problèmes rangés par règle ; un clic amène au problème, la clé à molette le corrige.
-- **Project** : les fichiers qui ont des problèmes, rangés par dossier avec un score par dossier, les pires d'abord.
-- **Cleanup** : le plan de nettoyage, du plus sûr au plus incertain.
+- **File** : le score du fichier ouvert et celui qu'il aura après un clic sur **Fix**. Chaque problème montre le code
+  avant et après. **Undo** annule en un clic.
+- **Copy for my AI** : ce que des règles ne savent pas corriger (un bon nom, une fonction à découper) devient des
+  consignes claires à coller dans Claude Code, Codex, Gemini ou Copilot.
+- **Project** : une carte des dossiers, où la taille est la quantité de code et le rouge signale un code difficile à
+  lire. **Changed files** limite tout à ce qui vient d'être écrit, pour le voir et le corriger.
+- **Cleanup** : les fichiers et fonctions inutilisés, du plus sûr au plus incertain.
 
 Les gros projets restent fluides : l'analyse du projet tourne en arrière-plan, garde le résultat de chaque
 fichier d'une session à l'autre et ne réanalyse que les fichiers modifiés. Les fichiers générés, minifiés ou
