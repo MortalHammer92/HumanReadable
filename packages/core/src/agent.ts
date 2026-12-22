@@ -13,6 +13,11 @@ const INSTRUCTIONS: Record<string, string> = {
   HR104: "Move this repeated markup into a partial and render it from every place, passing the values it needs.",
 };
 
+/** What to do about the issues of a rule. */
+export function instructionFor(ruleId: string): string {
+  return INSTRUCTIONS[ruleId] ?? "Rewrite this part so that a person can read it easily.";
+}
+
 const GENERAL_INSTRUCTIONS =
   "Fix each issue below without changing what the program does. Apply the automatic fixes first " +
   "(`humanreadable fix`), then handle the rest by hand, then run `humanreadable scan` again to check.";
@@ -36,7 +41,7 @@ export function toAgentTasks(file: string, issues: readonly Issue[]): AgentTask[
     column: issue.start.column + 1,
     rule: `${issue.ruleId} ${issue.ruleName}`,
     problem: issue.message,
-    instruction: INSTRUCTIONS[issue.ruleId] ?? "Rewrite this part so that a person can read it easily.",
+    instruction: instructionFor(issue.ruleId),
     ...(issue.fix?.safety === "safe" ? { automaticFix: issue.fix.title } : {}),
   }));
 }

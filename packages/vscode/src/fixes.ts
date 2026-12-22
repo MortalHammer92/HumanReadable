@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { Fix, Issue } from "@humanreadable/core";
+import { isProvenFix, languageFromFileName, type Fix, type Issue } from "@humanreadable/core";
 
 export const FIX_ALL_KIND = vscode.CodeActionKind.SourceFixAll.append("humanreadable");
 
@@ -16,6 +16,12 @@ function issueRange(issue: Issue): vscode.Range {
   return new vscode.Range(issue.start.row, issue.start.column, issue.end.row, issue.end.column);
 }
 
+/** Offers a safe fix only after checking that it keeps what the program does. The others are previewed by the user. */
+async function isOffered(document: vscode.TextDocument, issue: Issue): Promise<boolean> {
+  const language = languageFromFileName(document.fileName);
+  return issue.fix?.safety !== "safe" || (language !== undefined && isProvenFix(document.getText(), issue, language));
+}
+
 /**
  * The light bulb: offers the fix of each HumanReadable issue under the cursor, plus a
  * "fix all safe issues" action that also runs on save when the user turns it on.
@@ -25,15 +31,15 @@ export class HumanReadableCodeActions implements vscode.CodeActionProvider {
 
   constructor(private readonly issuesOf: (document: vscode.TextDocument) => readonly Issue[]) {}
 
-  provideCodeActions(
+  async provideCodeActions(
     document: vscode.TextDocument,
     range: vscode.Range | vscode.Selection,
     context: vscode.CodeActionContext,
-  ): vscode.CodeAction[] {
+  ): Promise<vscode.CodeAction[]> {
     const issues = this.issuesOf(document);
     const actions: vscode.CodeAction[] = [];
     for (const issue of issues) {
-      if (!issue.fix || !issueRange(issue).intersection(range)) {
+      if (!issue.fix || !issueRange(issue).intersection(range) || !(await isOffered(document, issue))) {
         continue;
       }
       const action = new vscode.CodeAction(`HumanReadable: ${issue.fix.title}`, vscode.CodeActionKind.QuickFix);

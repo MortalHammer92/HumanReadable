@@ -98,6 +98,16 @@ export async function findConfig(startPath: string): Promise<LoadedConfig | unde
   }
 }
 
+/** Leaves a folder of the project out of every analysis, by adding it to `ignore` in the project's settings file. */
+export async function ignoreFolder(root: string, folder: string): Promise<void> {
+  const loaded = await findConfig(root);
+  const config = loaded?.config ?? {};
+  const directory = loaded?.directory ?? root;
+  const pattern = `${path.relative(directory, path.join(root, folder)).split(path.sep).join("/")}/`;
+  const ignore = [...new Set([...(config.ignore ?? []), pattern])];
+  await fs.writeFile(path.join(directory, CONFIG_FILE_NAME), `${JSON.stringify({ ...config, ignore }, null, 2)}\n`);
+}
+
 /** Turns the config into analysis options. Fields left out keep the defaults. */
 export function configToAnalyzeOptions(config: ProjectConfig): AnalyzeOptions {
   const disabledRules = Object.entries(config.rules ?? {})

@@ -13,6 +13,7 @@ export const IGNORED_DIRECTORIES = new Set([
   ".venv",
   "venv",
   "__pycache__",
+  ".humanreadable",
 ]);
 
 /** Lists every file under `target`, code or not, skipping installed and generated folders. */

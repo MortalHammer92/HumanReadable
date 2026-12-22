@@ -24,6 +24,7 @@
     "code quality"
   ],
   "activationEvents": [
+    "workspaceContains:.humanreadable/diagnosis.md",
     "onLanguage:csharp",
     "onLanguage:erb",
     "onLanguage:go",

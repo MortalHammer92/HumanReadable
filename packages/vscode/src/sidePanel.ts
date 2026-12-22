@@ -2,6 +2,11 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   agentPrompt,
+  areAgentsConnected,
+  connectAgents,
+  disconnectAgents,
+  ignoreFolder,
+  isProvenFix,
   changedFiles,
   languageFromFileName,
   toAgentTasks,
@@ -19,6 +24,8 @@ import { listWorkspaceFiles, supportedFilesPattern } from "./report";
 
 // Waiting a little after a save lets several quick saves start only one project analysis.
 const SAVE_REFRESH_DELAY_MS = 1500;
+// In the background, the analysis of a large project must not keep the computer busy: it rests longer than it works.
+const REST_PER_WORK = 5;
 // An agent works better on a few files at a time than on a list of hundreds.
 const MAX_PROMPT_FILES = 10;
 
@@ -88,6 +95,9 @@ export class SidePanel implements vscode.Disposable {
   private projectOutdated = true;
   private cleanupOutdated = true;
   private changedOnly = false;
+  /** Whether the AI agents of this project read the diagnosis: it is then kept up to date even when the panel is hidden. */
+  private agentsConnected = false;
+  private lastAnalysisMs = 0;
   /** The terminal where Claude Code works on what it was given last. */
   private claudeTerminal?: vscode.Terminal;
   private saveTimer?: ReturnType<typeof setTimeout>;
@@ -113,6 +123,17 @@ export class SidePanel implements vscode.Disposable {
       vscode.window.onDidCloseTerminal((terminal) => this.forgetClaude(terminal)),
     ];
     this.followDocument(vscode.window.activeTextEditor?.document);
+    void this.followAgents();
+  }
+
+  /** Brings the diagnosis up to date when a project whose agents read it is opened. */
+  private async followAgents(): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    this.agentsConnected = folder !== undefined && (await areAgentsConnected(folder.uri.fsPath));
+    this.page.update({ agentsConnected: this.agentsConnected });
+    if (this.agentsConnected) {
+      await this.project.run();
+    }
   }
 
   /** Reads everything again, e.g. after a setting changed or HumanReadable made a commit. */
@@ -174,8 +195,10 @@ export class SidePanel implements vscode.Disposable {
     const folder = workspaceFolder();
     const root = folder.uri.fsPath;
     this.projectOutdated = false;
+    const startedAt = Date.now();
     const { fileNames, options } = await listWorkspaceFiles(folder, this.userSettings());
     const report = await this.analyzer.analyze(root, fileNames, options, (done, total) => this.page.update({ projectStatus: { done, total } }));
+    this.lastAnalysisMs = Date.now() - startedAt;
     await this.showProject(root, report);
   }
 
@@ -226,6 +249,12 @@ export class SidePanel implements vscode.Disposable {
         return this.changeScope(request.changedOnly);
       case "fixProject":
         return this.fixManyFiles();
+      case "connectAgents":
+        return this.connect(request.connected);
+      case "leaveOut":
+        await ignoreFolder(workspaceFolder().uri.fsPath, request.folder);
+        this.page.update({ project: undefined, done: { text: `${request.folder} is left out from now on (setting "ignore" in .humanreadable.json)`, canUndo: false } });
+        return this.refresh();
       case "copyForAI":
         return this.copyForAI(request.scope);
       case "giveToClaude":
@@ -257,6 +286,12 @@ export class SidePanel implements vscode.Disposable {
     const fix = document && this.source.issuesOf(document)[position]?.fix;
     // The positions of an older version of the text would change the wrong lines.
     if (!document || !fix || document.version !== version) {
+      return;
+    }
+    const language = languageFromFileName(document.fileName);
+    const issue = this.source.issuesOf(document)[position];
+    if (fix.safety === "safe" && issue && language && !(await isProvenFix(document.getText(), issue, language))) {
+      this.page.update({ done: { text: "Not applied: this change could not be proven safe. Change it by hand or with your AI.", canUndo: false } });
       return;
     }
     await this.reportFix(document, async () => {
@@ -319,6 +354,17 @@ export class SidePanel implements vscode.Disposable {
     return agentPrompt(tasks, MAX_PROMPT_CHARACTERS);
   }
 
+  /** Tells the AI agents of this project where the diagnosis is, or stops telling them. */
+  private async connect(connected: boolean): Promise<void> {
+    const root = workspaceFolder().uri.fsPath;
+    await (connected ? connectAgents(root) : disconnectAgents(root));
+    this.agentsConnected = connected;
+    this.page.update({ agentsConnected: connected });
+    if (connected) {
+      await this.project.run();
+    }
+  }
+
   private async copyForAI(scope: "file" | "project"): Promise<void> {
     await vscode.env.clipboard.writeText(this.promptFor(scope));
     this.page.update({ done: { text: "Copied. Paste it in Codex, Gemini, Copilot or any other AI.", canUndo: false } });
@@ -354,7 +400,11 @@ export class SidePanel implements vscode.Disposable {
     this.cleanupOutdated = true;
     clearTimeout(this.saveTimer);
     // The cleanup is slower and changes little between two saves: it waits for the user to come back to its tab.
-    this.saveTimer = setTimeout(() => this.tab === "project" && this.showCurrentTab(), SAVE_REFRESH_DELAY_MS);
+    const isWatched = this.tab === "project" && this.page.isVisible;
+    if (isWatched || this.agentsConnected) {
+      const delay = isWatched ? SAVE_REFRESH_DELAY_MS : Math.max(SAVE_REFRESH_DELAY_MS, this.lastAnalysisMs * REST_PER_WORK);
+      this.saveTimer = setTimeout(() => void this.project.run(), delay);
+    }
   }
 
   dispose(): void {

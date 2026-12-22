@@ -22,8 +22,10 @@ export async function readOtherFiles(target: string, isSkipped: (fileName: strin
       continue;
     }
     const size = (await fs.stat(fileName)).size;
-    const text = TEXT_FILE.test(fileName) && size <= MAX_TEXT_BYTES ? await fs.readFile(fileName, "utf8") : undefined;
-    others.push({ fileName, text });
+    const isSettings = TEXT_FILE.test(fileName) && size <= MAX_TEXT_BYTES;
+    // A file deleted meanwhile mentions nothing.
+    const readText = isSettings ? (): Promise<string> => fs.readFile(fileName, "utf8").catch(() => "") : undefined;
+    others.push({ fileName, readText });
   }
   return others;
 }

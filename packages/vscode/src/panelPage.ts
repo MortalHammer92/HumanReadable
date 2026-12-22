@@ -16,6 +16,8 @@ export interface PanelState {
   cleanup?: CleanupView;
   cleanupStatus?: { failure?: string };
   changedOnly: boolean;
+  /** Whether the AI agents of this project are told where the diagnosis is. */
+  agentsConnected?: boolean;
   /** Whether Claude Code is installed, and so can take the issues over. */
   hasClaude: boolean;
   /** Set while Claude Code works in its terminal: what it was given, and how many issues there were then. */
@@ -33,6 +35,8 @@ function messageFor(change: Partial<PanelState>): Record<string, unknown> {
 export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
   | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" }
+  | { type: "connectAgents"; connected: boolean }
+  | { type: "leaveOut"; folder: string }
   | { type: "fixIssue"; position: number; version: number }
   | { type: "openIssue"; line: number }
   | { type: "openFile"; path: string; line?: number }

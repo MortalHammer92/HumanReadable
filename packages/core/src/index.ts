@@ -5,6 +5,7 @@ export {
   ConfigError,
   configToAnalyzeOptions,
   findConfig,
+  ignoreFolder,
   isIgnored,
   mergeAnalyzeOptions,
   readConfig,
@@ -69,3 +70,7 @@ export type {
   Severity,
   TextEdit,
 } from "./types";
+export { areAgentsConnected, AGENT_FILES, connectAgents, disconnectAgents, saveDiagnosis } from "./agentFiles";
+export { buildDiagnosis, DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, firstStatement, ISSUE_LIST_FILE } from "./diagnosis";
+export type { Diagnosis } from "./diagnosis";
+export { isProvenFix } from "./fixes/fixSource";

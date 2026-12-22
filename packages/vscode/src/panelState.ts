@@ -4,6 +4,7 @@ import {
   analyzeSource,
   applyEdits,
   fileScore,
+  firstStatement,
   fixSource,
   projectScore,
   type AnalyzeOptions,
@@ -80,11 +81,6 @@ export interface CleanupView {
   total: number;
   safeCount: number;
   groups: { label: string; explanation: string; total: number; entries: { name: string; kind: string; path: string; line?: number; reason: string }[] }[];
-}
-
-/** The first statement of a message: `Code in "f" is nested 4 levels deep here (limit: 3)`. */
-function firstStatement(message: string): string {
-  return message.split(/\. |: (?![^(]*\))/)[0] ?? message;
 }
 
 function withoutCommonIndent(lines: readonly string[]): string[] {

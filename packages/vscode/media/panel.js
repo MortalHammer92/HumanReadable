@@ -135,6 +135,20 @@ function claudeCard() {
   );
 }
 
+/** Says whether the AI agents of the project can read this diagnosis by themselves, and lets the user decide. */
+function agentsCard() {
+  const connected = state.agentsConnected === true;
+  const title = connected ? "Your AIs read this diagnosis" : "Your AIs cannot see this yet";
+  const detail = connected
+    ? "Claude Code, Codex, Gemini and Copilot find it in .humanreadable/diagnosis.md, always up to date."
+    : "Connect them once: they will know which files, why and how, without any button.";
+  const toggle = () => send("connectAgents", { connected: !connected });
+  return createTag("section", { class: connected ? "agents connected" : "agents" },
+    createTag("div", {}, createTag("b", {}, title), createTag("span", { class: "quiet" }, detail)),
+    createTag("button", { class: "pill", onclick: toggle, title: "Adds or removes a short note in AGENTS.md, CLAUDE.md and GEMINI.md" }, connected ? "Disconnect" : "Connect"),
+  );
+}
+
 function doneBanner() {
   const done = state.done;
   return done && createTag("div", { class: "done", role: "status" },
@@ -265,7 +279,16 @@ function mapTile({ name, score, lines, isFolder, path, area }) {
 
 function trail() {
   const steps = state.folder.flatMap((part, depth) => [" / ", createTag("button", { onclick: () => openFolder(state.folder.slice(0, depth + 1)) }, part)]);
-  return createTag("div", { class: "trail" }, createTag("button", { onclick: () => openFolder([]) }, "Project"), ...steps);
+  const folder = state.folder.join("/");
+  const leaveOut = () => {
+    openFolder([]);
+    send("leaveOut", { folder });
+  };
+  return createTag("div", { class: "trail" },
+    createTag("button", { onclick: () => openFolder([]) }, "Project"),
+    ...steps,
+    folder !== "" && createTag("button", { class: "leave", onclick: leaveOut, title: "For copies, archives and installed code: HumanReadable will not read this folder any more" }, "Leave this folder out"),
+  );
 }
 
 function projectMap(files) {
@@ -347,6 +370,7 @@ function projectTab() {
     scopeChips(),
     hero({ score: project.score, subject, detail }, ...projectActions(project)),
     doneBanner(),
+    agentsCard(),
     ...projectMap(project.files),
     ...ruleMeters(inFolder, project.titles),
     ...fileList(inFolder, project.titles),

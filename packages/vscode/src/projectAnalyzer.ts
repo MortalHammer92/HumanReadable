@@ -1,7 +1,7 @@
 import * as inspector from "node:inspector";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import type { AnalyzeOptions, AppliedProjectFixes, CleanupItem, ProjectReport } from "@humanreadable/core";
+import { areAgentsConnected, type AnalyzeOptions, type AppliedProjectFixes, type CleanupItem, type ProjectReport } from "@humanreadable/core";
 import { ProjectTasks, type ReportProgress } from "./projectTasks";
 
 // Node gives a worker less memory than the main program: large projects need more. It is a limit, not a reservation.
@@ -14,7 +14,7 @@ export interface WorkerSetup {
 }
 
 export type WorkerRequest =
-  | { id: number; task: "project"; root: string; fileNames: string[]; options: AnalyzeOptions }
+  | { id: number; task: "project"; root: string; fileNames: string[]; options: AnalyzeOptions; saveDiagnosis: boolean }
   | { id: number; task: "cleanup"; root: string; fileNames: string[] }
   | { id: number; task: "fix"; root: string; fileNames: string[]; options: AnalyzeOptions };
 
@@ -46,8 +46,10 @@ export class ProjectAnalyzer {
 
   constructor(private readonly setup: WorkerSetup) {}
 
+  /** When the AI agents of the project are connected, each analysis also updates the diagnosis they read. */
   async analyze(root: string, fileNames: string[], options: AnalyzeOptions, reportProgress?: ReportProgress): Promise<ProjectReport> {
-    const reply = await this.send({ id: this.nextId++, task: "project", root, fileNames, options }, reportProgress);
+    const saveDiagnosis = await areAgentsConnected(root);
+    const reply = await this.send({ id: this.nextId++, task: "project", root, fileNames, options, saveDiagnosis }, reportProgress);
     if (!reply.report) {
       throw new Error("the worker sent no report");
     }

@@ -5,12 +5,14 @@ import {
   AnalysisCache,
   analyzeProject,
   applySafeFixesInCommit,
+  buildDiagnosis,
   findConfig,
   gitIgnoredFiles,
   isIgnored,
   languageFromFileName,
   planCleanup,
   readOtherFiles,
+  saveDiagnosis,
   type CleanupItem,
   type Issue,
   type ProjectReport,
@@ -83,6 +85,9 @@ export class ProjectTasks {
       const report = await analyzeProject(files, request.options, cache);
       // The cache only saves time: failing to write it must not hide the report.
       await saveCache(cache, this.cacheFile).catch((error: unknown) => console.error("HumanReadable could not save its cache", error));
+      if (request.saveDiagnosis) {
+        await saveDiagnosis(request.root, buildDiagnosis(request.root, report, new Date()));
+      }
       return { id: request.id, report: withoutFixText(report) };
     }
     if (request.task === "fix") {

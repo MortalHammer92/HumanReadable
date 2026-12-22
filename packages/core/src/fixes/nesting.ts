@@ -1,21 +1,20 @@
 import { walk } from "../syntax";
 import type { CodeNode, Fix, LanguageSpec, Point } from "../types";
+import { collectDeclaredNames } from "../rules/vagueName";
 import { dedentLines } from "./edits";
+import { holdsMultilineText } from "./safety";
 
-// Expressions that need parentheses when combined with `and`/`&&` or negated with `not`/`!`.
-const LOOSE_EXPRESSIONS = new Set([
-  "boolean_operator",
-  "conditional_expression",
-  "named_expression",
-  "lambda",
-  "ternary_expression",
-  "assignment_expression",
-  "sequence_expression",
-  "binary",
+// Expressions that can be combined with `and`/`&&` as they are. Anything else gets parentheses: a
+// needless pair is harmless, a missing one changes what the program does.
+const ATOMIC_EXPRESSIONS = new Set([
+  "identifier", "variable_name", "instance_variable", "constant", "true", "false", "nil", "null", "none", "integer", "boolean_literal",
+  "call", "call_expression", "function_call_expression", "member_call_expression", "invocation_expression", "method_invocation",
+  "attribute", "member_expression", "member_access_expression", "field_access", "selector_expression",
+  "subscript", "subscript_expression", "element_access_expression", "element_reference", "parenthesized_expression", "parenthesized_statements",
 ]);
-
-// Expressions that `!` can be put in front of without parentheses.
-const TIGHT_EXPRESSIONS = new Set(["identifier", "member_expression", "call_expression", "subscript_expression", "selector_expression", "field_access", "method_invocation", "variable_name", "member_access_expression", "member_call_expression", "function_call_expression"]);
+// Operators that bind tighter than `and`/`&&` in every language covered.
+const TIGHT_OPERATORS = new Set(["==", "!=", "===", "!==", "<", ">", "<=", ">=", "+", "-", "*", "/", "%", "&&"]);
+const COMPARISONS = new Set(["comparison_operator", "binary_expression", "binary"]);
 
 const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement"]);
 // Ruby loops and blocks (`each do … end`): `next` skips to the next item in all of them.
@@ -48,20 +47,45 @@ function conditionOf(ifNode: CodeNode): CodeNode | null {
   return condition;
 }
 
-function needsParentheses(condition: CodeNode): boolean {
+function needsParentheses(condition: CodeNode, family: Family): boolean {
+  if (ATOMIC_EXPRESSIONS.has(condition.type)) {
+    return false;
+  }
+  if (family === "python" && (condition.type === "comparison_operator" || condition.type === "not_operator")) {
+    return false;
+  }
   const operator = condition.childForFieldName("operator")?.text ?? "";
-  return LOOSE_EXPRESSIONS.has(condition.type) || (condition.type === "binary_expression" && /\|\||\?\?/.test(operator));
+  return !(COMPARISONS.has(condition.type) && TIGHT_OPERATORS.has(operator));
 }
 
-function grouped(condition: CodeNode): string {
-  return needsParentheses(condition) ? `(${condition.text})` : condition.text;
+function grouped(condition: CodeNode, family: Family): string {
+  return needsParentheses(condition, family) ? `(${condition.text})` : condition.text;
 }
 
 function negated(condition: CodeNode, family: Family): string {
   if (family === "python") {
-    return `not ${grouped(condition)}`;
+    return `not ${grouped(condition, family)}`;
   }
-  return TIGHT_EXPRESSIONS.has(condition.type) ? `!${condition.text}` : `!(${condition.text})`;
+  return ATOMIC_EXPRESSIONS.has(condition.type) ? `!${condition.text}` : `!(${condition.text})`;
+}
+
+/** Go's `if value, ok := find(); ok` declares names for its body: the condition cannot be moved alone. */
+function declaresNames(ifNode: CodeNode): boolean {
+  return ifNode.childForFieldName("initializer") !== null;
+}
+
+function namesIn(node: CodeNode): Set<string> {
+  return new Set([...walk(node)].filter((inside) => inside.type === "identifier").map((inside) => inside.text));
+}
+
+/**
+ * True when the body declares a name that its condition uses: next to each other in the same
+ * block, the condition would see the wrong one (`if (user) { const user = … }`).
+ */
+function hidesNamesOf(condition: CodeNode, statements: readonly CodeNode[], language: LanguageSpec): boolean {
+  const used = namesIn(condition);
+  const declarations = statements.filter((statement) => /declaration/.test(statement.type));
+  return declarations.some((declaration) => collectDeclaredNames(declaration, language).some(({ node }) => used.has(node.text)));
 }
 
 function isIf(node: CodeNode | null | undefined): node is CodeNode {
@@ -139,6 +163,9 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
   if (outer.type !== inner.type || !hasNoAlternative(outer) || !hasNoAlternative(inner)) {
     return undefined;
   }
+  if (declaresNames(outer) || declaresNames(inner) || holdsMultilineText(outer)) {
+    return undefined;
+  }
   // Ruby's `then` block starts right after the condition, so look at its first statement instead.
   const firstStatement = innerBody.namedChildren[0] ?? innerBody;
   const bodyOnSameLine = firstStatement.startPosition.row === inner.startPosition.row;
@@ -149,7 +176,7 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
     return undefined;
   }
   const shift = inner.startPosition.column - outer.startPosition.column;
-  const both = `${grouped(outerCondition)} ${family === "python" ? "and" : "&&"} ${grouped(innerCondition)}`;
+  const both = `${grouped(outerCondition, family)} ${family === "python" ? "and" : "&&"} ${grouped(innerCondition, family)}`;
   const bodyLines = dedentLines(fullLines(inner, firstStatement.startPosition.row, innerBody.endPosition.row), shift);
   const newTextByFamily: Record<Family, () => string> = {
     python: () => (bodyOnSameLine ? `if ${both}: ${innerBody.text}` : `if ${both}:\n${bodyLines}`),
@@ -188,6 +215,9 @@ export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix
   const [first] = statements;
   const last = statements[statements.length - 1];
   if (loopHasElse || !hasNoAlternative(ifNode) || bodyOf(loop)?.namedChildren.length !== 1 || !first || !last) {
+    return undefined;
+  }
+  if (declaresNames(ifNode) || holdsMultilineText(ifNode) || hidesNamesOf(condition, statements, language)) {
     return undefined;
   }
   if (first.startPosition.row === ifNode.startPosition.row || !keepsEveryComment(ifNode, first.startPosition, last.endPosition, language)) {

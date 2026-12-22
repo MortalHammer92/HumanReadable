@@ -5,6 +5,7 @@ import {
   configToAnalyzeOptions,
   findConfig,
   fixSource,
+  isProvenFix,
   isIgnored,
   languageFromFileName,
   mergeAnalyzeOptions,
@@ -126,8 +127,15 @@ class HumanReadableLanguageServer {
     if (!document) {
       return [];
     }
-    const quickFixes: object[] = document.issues
-      .filter((issue) => issue.fix && intersects(issue, range))
+    const language = languageFromFileName(fileURLToPath(uri));
+    const offered: Issue[] = [];
+    for (const issue of document.issues.filter((found) => found.fix && intersects(found, range))) {
+      // A safe fix is offered only once proven; the others need a person's choice anyway.
+      if (issue.fix?.safety !== "safe" || (language && (await isProvenFix(document.text, issue, language)))) {
+        offered.push(issue);
+      }
+    }
+    const quickFixes: object[] = offered
       .map((issue) => ({
         title: `HumanReadable: ${issue.fix?.title}`,
         kind: "quickfix",

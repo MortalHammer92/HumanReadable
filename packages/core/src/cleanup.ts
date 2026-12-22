@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { findDuplicateFunctions, type SourceFile } from "./duplicates";
+import { addToList, findDuplicateFunctions, type SourceFile } from "./duplicates";
 import { applyEdits } from "./fixes/edits";
 import { readImports, resolveImports } from "./imports";
 import { isTestFile } from "./languages";
@@ -31,6 +31,8 @@ export interface OtherFile {
   fileName: string;
   /** Text content for text files (settings, package.json, docs); undefined for binary data. */
   text?: string;
+  /** Reads the text when it is needed, one file at a time: a project can have thousands of settings files. */
+  readText?: () => Promise<string>;
 }
 
 export interface CleanupInput {
@@ -52,15 +54,48 @@ function relative(root: string, fileName: string): string {
   return path.relative(root, fileName).split(path.sep).join("/");
 }
 
-/** How many times each name appears as a word in all the given texts. */
-function countWords(texts: readonly string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const text of texts) {
-    for (const word of text.match(/[A-Za-z_$][\w$]*/g) ?? []) {
-      counts.set(word, (counts.get(word) ?? 0) + 1);
+/** What reading every text of the project once teaches: how often some names appear, and which data files are named. */
+interface Mentions {
+  nameCounts: Map<string, number>;
+  dataNames: Set<string>;
+}
+
+async function* allTexts(project: CleanupInput): AsyncGenerator<string> {
+  for (const file of project.sourceFiles) {
+    yield file.source;
+  }
+  for (const file of project.otherFiles) {
+    yield file.text ?? (await file.readText?.()) ?? "";
+  }
+}
+
+/** Reads the texts one after the other and keeps only what concerns the given names. */
+async function findMentions(project: CleanupInput, names: Iterable<string>, dataNames: readonly string[]): Promise<Mentions> {
+  const nameCounts = new Map([...names].map((name) => [name, 0]));
+  // Each data name waits under its longest word: a text without this word cannot name it.
+  const waiting = new Map<string, string[]>();
+  for (const name of new Set(dataNames)) {
+    const [longest = name] = wordsIn(name).sort((first, second) => second.length - first.length);
+    addToList(waiting, longest, name);
+  }
+  const mentioned = new Set<string>();
+  for await (const text of allTexts(project)) {
+    for (const [word] of text.matchAll(/[A-Za-z_$][\w$]*/g)) {
+      const count = nameCounts.get(word);
+      if (count !== undefined) {
+        nameCounts.set(word, count + 1);
+      }
+    }
+    const words = new Set(wordsIn(text));
+    for (const [longest, candidates] of waiting) {
+      if (words.has(longest)) {
+        const isNamed = (name: string): boolean => wordsIn(name).every((word) => words.has(word)) && mentions(text, name);
+        candidates.filter(isNamed).forEach((name) => mentioned.add(name));
+        waiting.set(longest, candidates.filter((name) => !mentioned.has(name)));
+      }
     }
   }
-  return counts;
+  return { nameCounts, dataNames: mentioned };
 }
 
 function isEntryPoint(root: string, file: SourceFile): boolean {
@@ -84,6 +119,11 @@ function importedFiles(project: CleanupInput): { used: Set<string>; anyDynamic: 
   return { used, anyDynamic };
 }
 
+/** `cart` for shop/cart.test.ts: the name other files would use for it. */
+function stemOf(fileName: string): string {
+  return path.basename(fileName).replace(/\..*$/, "");
+}
+
 /** Code files nothing imports. Ruby and templates are only flagged for checking: Rails loads them by name. */
 function unusedFiles(project: CleanupInput, words: Map<string, number>): CleanupItem[] {
   const { used, anyDynamic } = importedFiles(project);
@@ -93,7 +133,7 @@ function unusedFiles(project: CleanupInput, words: Map<string, number>): Cleanup
       continue;
     }
     const relativePath = relative(project.root, file.fileName);
-    const stem = path.basename(file.fileName).replace(/\..*$/, "");
+    const stem = stemOf(file.fileName);
     const named = (words.get(stem) ?? 0) > 0;
     const loadedByConvention = CONVENTION_FOLDERS.test(relativePath) || file.language.id === "ruby" || file.language.id === "erb";
     const confidence: Confidence = loadedByConvention ? "check" : anyDynamic || named ? "probable" : "safe";
@@ -163,9 +203,33 @@ function deletion(statement: CodeNode, lines: string[], language: LanguageSpec):
   return { start: { row: firstRow, column: 0 }, end: { row: lastRow + 1, column: 0 }, newText: "" };
 }
 
-/** Functions and classes whose name appears nowhere else in the project. */
-async function unusedFunctions(project: CleanupInput, words: Map<string, number>): Promise<CleanupItem[]> {
-  const unused: CleanupItem[] = [];
+interface FunctionToCheck {
+  name: string;
+  item: CleanupItem;
+}
+
+function functionItem(found: TopLevelFunction, file: SourceFile, lines: string[]): CleanupItem {
+  const isPrivate = found.name.startsWith("_");
+  const confidence: Confidence = found.decorated ? "check" : found.exported || (file.language.id === "python" && !isPrivate) ? "probable" : "safe";
+  const why = found.decorated
+    ? "its name is used nowhere else, but a decorator may register it with a framework"
+    : confidence === "probable"
+      ? "its name is used nowhere else in the project, but it is public: code outside the project may call it"
+      : "its name is used nowhere else in the project";
+  return {
+    confidence,
+    kind: "function",
+    fileName: file.fileName,
+    name: found.name,
+    line: found.statement.startPosition.row + 1,
+    reason: `${lineCount(found.statement)}-line definition: ${why}`,
+    removal: deletion(found.statement, lines, file.language),
+  };
+}
+
+/** The functions and classes that are unused if their name appears nowhere else. */
+async function functionsToCheck(project: CleanupInput): Promise<FunctionToCheck[]> {
+  const toCheck: FunctionToCheck[] = [];
   for (const file of project.sourceFiles) {
     const supported = (file.language.id === "python" || file.language.namingStyle === "camelCase") && !isTestFile(file.fileName);
     if (!supported) {
@@ -173,30 +237,12 @@ async function unusedFunctions(project: CleanupInput, words: Map<string, number>
     }
     const lines = file.source.split("\n");
     await withSyntaxTree(analyzableSource(file.source, file.language), file.language, (root) => {
-      for (const found of topLevelFunctions(root, file.language)) {
-        if ((words.get(found.name) ?? 0) > 1 || FRAMEWORK_NAMES.test(found.name)) {
-          continue;
-        }
-        const isPrivate = found.name.startsWith("_");
-        const confidence: Confidence = found.decorated ? "check" : found.exported || (file.language.id === "python" && !isPrivate) ? "probable" : "safe";
-        const why = found.decorated
-          ? "its name is used nowhere else, but a decorator may register it with a framework"
-          : confidence === "probable"
-            ? "its name is used nowhere else in the project, but it is public: code outside the project may call it"
-            : "its name is used nowhere else in the project";
-        unused.push({
-          confidence,
-          kind: "function",
-          fileName: file.fileName,
-          name: found.name,
-          line: found.statement.startPosition.row + 1,
-          reason: `${lineCount(found.statement)}-line definition: ${why}`,
-          removal: deletion(found.statement, lines, file.language),
-        });
+      for (const found of topLevelFunctions(root, file.language).filter(({ name }) => !FRAMEWORK_NAMES.test(name))) {
+        toCheck.push({ name: found.name, item: functionItem(found, file, lines) });
       }
     });
   }
-  return unused;
+  return toCheck;
 }
 
 /** True when `name` appears in the text as a whole word (`old` in "old.csv", not in "_old_total"). */
@@ -209,33 +255,18 @@ function wordsIn(name: string): string[] {
   return name.match(/\w+/g) ?? [];
 }
 
-/**
- * The names that at least one text mentions. An index of the words of each text avoids searching
- * every text for every name, which would take hours with thousands of data files.
- */
-function mentionedNames(names: readonly string[], texts: readonly string[]): Set<string> {
-  const textsByWord = new Map<string, Set<number>>(names.flatMap(wordsIn).map((word) => [word, new Set<number>()]));
-  texts.forEach((text, position) => {
-    for (const word of wordsIn(text)) {
-      textsByWord.get(word)?.add(position);
-    }
-  });
-  const isMentioned = (name: string): boolean => {
-    const places = wordsIn(name).map((word) => textsByWord.get(word) ?? new Set<number>());
-    const [rarest, ...others] = places.sort((first, second) => first.size - second.size);
-    return [...(rarest ?? [])].some((position) => others.every((other) => other.has(position)) && mentions(texts[position] ?? "", name));
-  };
-  return new Set(names.filter(isMentioned));
+function dataNameOf(fileName: string): string {
+  return path.basename(fileName, path.extname(fileName));
+}
+
+function isDataFile(file: OtherFile): boolean {
+  return DATA_EXTENSIONS.has(path.extname(file.fileName).toLowerCase()) && !NOT_DATA_FILES.test(path.basename(file.fileName));
 }
 
 /** Data files whose name appears in no code or settings file. They are never deleted, only shown. */
-function unreferencedData(project: CleanupInput, texts: readonly string[]): CleanupItem[] {
-  const stemOf = (fileName: string): string => path.basename(fileName, path.extname(fileName));
-  const dataFiles = project.otherFiles
-    .filter((file) => DATA_EXTENSIONS.has(path.extname(file.fileName).toLowerCase()) && !NOT_DATA_FILES.test(path.basename(file.fileName)));
-  const mentioned = mentionedNames([...new Set(dataFiles.map((file) => stemOf(file.fileName)))], texts);
+function unreferencedData(dataFiles: readonly OtherFile[], mentioned: ReadonlySet<string>): CleanupItem[] {
   return dataFiles
-    .filter((file) => !mentioned.has(stemOf(file.fileName)))
+    .filter((file) => !mentioned.has(dataNameOf(file.fileName)))
     .map((file) => ({
       confidence: "check" as const,
       kind: "data" as const,
@@ -249,17 +280,21 @@ function unreferencedData(project: CleanupInput, texts: readonly string[]): Clea
  * nothing mentions, each with how sure HumanReadable is.
  */
 export async function planCleanup(project: CleanupInput): Promise<CleanupItem[]> {
-  const texts = [...project.sourceFiles.map((file) => file.source), ...project.otherFiles.flatMap((file) => (file.text ? [file.text] : []))];
-  const words = countWords(texts);
+  const functions = await functionsToCheck(project);
+  const dataFiles = project.otherFiles.filter(isDataFile);
+  const names = [...project.sourceFiles.map((file) => stemOf(file.fileName)), ...functions.map(({ name }) => name)];
+  const mentioned = await findMentions(project, names, dataFiles.map((file) => dataNameOf(file.fileName)));
   const copies = await findDuplicateFunctions(project.sourceFiles.filter((file) => !isTestFile(file.fileName)));
   const duplicateItems: CleanupItem[] = [...copies].flatMap(([fileName, issues]) =>
     issues.map((issue) => ({ confidence: "check" as const, kind: "duplicate" as const, fileName, line: issue.start.row + 1, reason: issue.message })),
   );
-  const fileItems = unusedFiles(project, words);
+  const fileItems = unusedFiles(project, mentioned.nameCounts);
   // A file listed as a whole already covers its functions: listing them too would only add noise.
   const listedFiles = new Set(fileItems.map((item) => item.fileName));
-  const functionItems = (await unusedFunctions(project, words)).filter((item) => !listedFiles.has(item.fileName));
-  return [...fileItems, ...functionItems, ...duplicateItems, ...unreferencedData(project, texts)];
+  const functionItems = functions
+    .filter(({ name, item }) => (mentioned.nameCounts.get(name) ?? 0) <= 1 && !listedFiles.has(item.fileName))
+    .map(({ item }) => item);
+  return [...fileItems, ...functionItems, ...duplicateItems, ...unreferencedData(dataFiles, mentioned.dataNames)];
 }
 
 export interface CleanupResult {

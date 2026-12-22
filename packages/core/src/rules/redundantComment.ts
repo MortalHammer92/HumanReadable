@@ -18,9 +18,10 @@ const WHY_WORDS = new Set([
 ]);
 
 // Markers for tools (linters, type checkers…): such comments are instructions, not explanations.
-const TOOL_MARKERS = /(noqa|pylint|eslint|prettier|@ts-|type:|istanbul|nosec|pragma|http|https|coding[:=]|^!)/i;
+const TOOL_MARKERS = /(noqa|nolint|noinspection|rubocop|phpstan|psalm|phpcs|swiftlint|ktlint|clang-|mypy|isort|fmt:|go:|\+build|typed:|frozen_string|region\b|cspell|sourcemap|pylint|eslint|prettier|@ts-|type:|istanbul|nosec|pragma|http|https|coding[:=]|^!)/i;
 
-const NUMBER_WORDS: Record<string, string> = { "0": "zero", "1": "one", "2": "two", "10": "ten", "100": "hundred" };
+// A Map, not an object: looking up the word "constructor" in an object finds JavaScript's own function.
+const NUMBER_WORDS = new Map([["0", "zero"], ["1", "one"], ["2", "two"], ["10", "ten"], ["100", "hundred"]]);
 
 // What a line of code "says" with its operators and keywords, in the words a comment would use.
 const CODE_PATTERNS: [RegExp, string[]][] = [
@@ -54,7 +55,7 @@ function stem(word: string): string {
 function wordsOfCode(code: string): Set<string> {
   const words = new Set<string>();
   for (const token of code.match(/[A-Za-z_][A-Za-z0-9_]*|\d+/g) ?? []) {
-    const numberWord = NUMBER_WORDS[token];
+    const numberWord = NUMBER_WORDS.get(token);
     if (numberWord) {
       words.add(numberWord);
     }
@@ -134,7 +135,7 @@ export function repeatsCode(commentText: string, code: string): boolean {
     return false;
   }
   const commentWords = (commentText.toLowerCase().match(/[a-z]+|\d+/g) ?? [])
-    .map((word) => NUMBER_WORDS[word] ?? word)
+    .map((word) => NUMBER_WORDS.get(word) ?? word)
     .filter((word) => !FILLER_WORDS.has(word));
   if (commentWords.length === 0 || commentWords.length > MAX_REDUNDANT_COMMENT_WORDS) {
     return false;

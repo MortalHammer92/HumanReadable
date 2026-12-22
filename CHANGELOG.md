@@ -10,6 +10,12 @@
   again; generated, minified and very large files are left out (also on the command line).
 - Projects of thousands of files: files are read one at a time, messages name three copies at most, files left
   out by `.gitignore` are skipped, and the panel shows how far the first analysis is.
+- Safe fixes are proven before they are applied: the program is compared word for word before and after, and a fix
+  that cannot be proven is refused. Checked on the Python and Go standard libraries, and on programs written to break it.
+- Your AIs read the diagnosis by themselves: "Connect" adds a note to AGENTS.md, CLAUDE.md and GEMINI.md, and
+  `.humanreadable/diagnosis.md` says which files, why and how to fix them, always up to date.
+- A folder can be left out of the analysis from the map of the project.
+- The cleanup plan reads the settings and data files one at a time, so large projects no longer run out of memory.
 - HumanReadable icon at the top right of the editor: opens the panel.
 - Ruby loops and blocks can be flattened with `next unless`, and PHP loops with `continue`.
 - Fixes keep Windows line endings (CRLF). Every language is tested from detection to correction.
