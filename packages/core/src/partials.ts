@@ -97,7 +97,8 @@ export interface PartialExtraction {
 
 /** The path Rails' `render` expects: relative to app/views, without the underscore and the extensions. */
 function renderPath(partialFolder: string, name: string): string {
-  const parts = partialFolder.split(path.sep);
+  // Windows accepts both separators.
+  const parts = partialFolder.split(/[\\/]/);
   const viewsIndex = parts.lastIndexOf("views");
   const inViews = viewsIndex >= 0 ? parts.slice(viewsIndex + 1) : [];
   return [...inViews, name].join("/");
