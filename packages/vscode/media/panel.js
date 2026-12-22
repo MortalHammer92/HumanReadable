@@ -155,7 +155,7 @@ function fileTab() {
   }
   const left = file.leftAfterFix;
   const actions = [
-    file.safeFixCount > 0 && mainButton(`Fix ${counted(file.safeFixCount, "issue")}`, `${file.score} → ${file.scoreAfterFix}`, () => send("fixFile")),
+    file.safeFixCount > 0 && mainButton(file.safeFixCount === 1 ? "Apply 1 fix" : `Apply ${file.safeFixCount} fixes`, file.scoreAfterFix > file.score && `${file.score} → ${file.scoreAfterFix}`, () => send("fixFile")),
     left > 0 && secondButton(`Copy ${counted(left, "issue")} for my AI`, () => send("copyForAI", { scope: "file" }), "Copies clear instructions to paste in Claude Code, Codex, Gemini or Copilot"),
     file.safeFixCount === 0 && left > 0 && createTag("p", { class: "settled" }, "What is left needs a choice that rules cannot make, like a good name. Do it yourself, or hand it to your AI."),
   ];

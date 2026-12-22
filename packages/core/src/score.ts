@@ -22,5 +22,7 @@ export function projectScore(files: readonly { score: number; lineTotal: number 
     return PERFECT_SCORE;
   }
   const weighted = files.reduce((sum, file) => sum + file.score * file.lineTotal, 0);
-  return Math.round(weighted / totalLines);
+  // Rounding must not hide the last issues: only a project without any gets the perfect score.
+  const highest = files.every((file) => file.score === PERFECT_SCORE) ? PERFECT_SCORE : PERFECT_SCORE - 1;
+  return Math.min(highest, Math.round(weighted / totalLines));
 }

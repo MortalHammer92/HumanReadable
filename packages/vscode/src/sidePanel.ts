@@ -265,7 +265,9 @@ export class SidePanel implements vscode.Disposable {
     const count = await applyFix();
     await this.source.refresh(document);
     if (count > 0) {
-      const text = `${count} ${count === 1 ? "issue" : "issues"} fixed: ${before} → ${this.source.scoreOf(document)}`;
+      const after = this.source.scoreOf(document);
+      const gain = before === after ? "" : `: ${before} → ${after}`;
+      const text = `${count} ${count === 1 ? "fix" : "fixes"} applied${gain}`;
       this.page.update({ done: { text, canUndo: true } });
     }
   }
