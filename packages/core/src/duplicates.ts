@@ -13,7 +13,7 @@ export interface SourceFile {
   language: LanguageSpec;
 }
 
-interface FunctionCopy {
+export interface FunctionCopy {
   fileName: string;
   name: string;
   range: Pick<Issue, "start" | "end">;
@@ -44,10 +44,13 @@ function fingerprint(functionNode: CodeNode, language: LanguageSpec): string {
   return `${language.id}|${tokens.join(" ")}`;
 }
 
+/** A function's fingerprint, and where the function is. */
+export type FunctionFingerprint = [string, FunctionCopy];
+
 /** Lists the functions of a file that are long enough to be worth comparing, with their fingerprint. */
-async function functionFingerprints(file: SourceFile, minLines: number): Promise<[string, FunctionCopy][]> {
+export async function functionFingerprints(file: SourceFile, minLines: number = DEFAULT_MIN_DUPLICATE_LINES): Promise<FunctionFingerprint[]> {
   return withSyntaxTree(analyzableSource(file.source, file.language), file.language, (root) => {
-    const found: [string, FunctionCopy][] = [];
+    const found: FunctionFingerprint[] = [];
     for (const node of walk(root)) {
       if (file.language.functionTypes.includes(node.type) && lineCount(node) >= minLines) {
         const copy = { fileName: file.fileName, name: functionName(node), range: functionHeaderRange(node) };
@@ -72,11 +75,31 @@ export async function findDuplicateFunctions(
   files: readonly SourceFile[],
   minLines: number = DEFAULT_MIN_DUPLICATE_LINES,
 ): Promise<Map<string, Issue[]>> {
-  const copiesByFingerprint = new Map<string, FunctionCopy[]>();
+  const fingerprintsByFile: FunctionFingerprint[][] = [];
   for (const file of files) {
-    for (const [print, copy] of await functionFingerprints(file, minLines)) {
-      copiesByFingerprint.set(print, [...(copiesByFingerprint.get(print) ?? []), copy]);
-    }
+    fingerprintsByFile.push(await functionFingerprints(file, minLines));
+  }
+  return duplicateIssues(fingerprintsByFile);
+}
+
+function duplicateIssue(copy: FunctionCopy, copies: readonly FunctionCopy[]): Issue {
+  const others = copies.filter((other) => other !== copy).map((other) => describeCopy(other, copy.fileName));
+  return {
+    ruleId: DUPLICATE_CODE_RULE_ID,
+    ruleName: "duplicate-code",
+    severity: "warning",
+    message:
+      `"${copy.name}" has the same code as ${others.join(", ")}: only names and values differ. ` +
+      "Keep one version and call it from every place, so a fix only has to be made once.",
+    ...copy.range,
+  };
+}
+
+/** HR103 from fingerprints computed earlier (and possibly cached): the issues of each file. */
+export function duplicateIssues(fingerprintsByFile: readonly (readonly FunctionFingerprint[])[]): Map<string, Issue[]> {
+  const copiesByFingerprint = new Map<string, FunctionCopy[]>();
+  for (const [print, copy] of fingerprintsByFile.flat()) {
+    copiesByFingerprint.set(print, [...(copiesByFingerprint.get(print) ?? []), copy]);
   }
   const issuesByFile = new Map<string, Issue[]>();
   for (const copies of copiesByFingerprint.values()) {
@@ -84,17 +107,7 @@ export async function findDuplicateFunctions(
       continue;
     }
     for (const copy of copies) {
-      const others = copies.filter((other) => other !== copy).map((other) => describeCopy(other, copy.fileName));
-      const issue: Issue = {
-        ruleId: DUPLICATE_CODE_RULE_ID,
-        ruleName: "duplicate-code",
-        severity: "warning",
-        message:
-          `"${copy.name}" has the same code as ${others.join(", ")}: only names and values differ. ` +
-          "Keep one version and call it from every place, so a fix only has to be made once.",
-        ...copy.range,
-      };
-      issuesByFile.set(copy.fileName, [...(issuesByFile.get(copy.fileName) ?? []), issue]);
+      issuesByFile.set(copy.fileName, [...(issuesByFile.get(copy.fileName) ?? []), duplicateIssue(copy, copies)]);
     }
   }
   return issuesByFile;

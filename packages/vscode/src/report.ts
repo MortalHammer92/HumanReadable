@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  analyzeProject,
   configToAnalyzeOptions,
   findConfig,
   isIgnored,
@@ -13,6 +12,7 @@ import {
   type ProjectReport,
   type SourceFile,
 } from "@humanreadable/core";
+import type { ProjectAnalyzer } from "./projectAnalyzer";
 
 // Size of the random token that lets only our own script run in the report page.
 const NONCE_BYTES = 16;
@@ -24,28 +24,44 @@ function supportedFilesPattern(): string {
   return `**/*.{${[...new Set(extensions)].join(",")}}`;
 }
 
+/** Lists every supported file of one workspace folder that the folder's .humanreadable.json does not ignore. */
+export async function listWorkspaceFiles(
+  folder: vscode.WorkspaceFolder,
+  userSettings: AnalyzeOptions,
+): Promise<{ fileNames: string[]; options: AnalyzeOptions }> {
+  const config = await findConfig(folder.uri.fsPath);
+  const options = mergeAnalyzeOptions(userSettings, config ? configToAnalyzeOptions(config.config) : {});
+  const pattern = new vscode.RelativePattern(folder, supportedFilesPattern());
+  const fileNames = (await vscode.workspace.findFiles(pattern, EXCLUDED_FOLDERS))
+    .map((uri) => uri.fsPath)
+    .filter((fileName) => !(config && isIgnored(fileName, config.directory, config.config.ignore ?? [])))
+    .sort();
+  return { fileNames, options };
+}
+
 /** Reads every supported file of one workspace folder, and the folder's .humanreadable.json. */
 export async function loadWorkspaceFiles(
   folder: vscode.WorkspaceFolder,
   userSettings: AnalyzeOptions,
 ): Promise<{ files: SourceFile[]; options: AnalyzeOptions }> {
-  const config = await findConfig(folder.uri.fsPath);
-  const options = mergeAnalyzeOptions(userSettings, config ? configToAnalyzeOptions(config.config) : {});
-  const pattern = new vscode.RelativePattern(folder, supportedFilesPattern());
+  const { fileNames, options } = await listWorkspaceFiles(folder, userSettings);
   const files: SourceFile[] = [];
-  for (const uri of await vscode.workspace.findFiles(pattern, EXCLUDED_FOLDERS)) {
-    const language = languageFromFileName(uri.fsPath);
-    if (!language || (config && isIgnored(uri.fsPath, config.directory, config.config.ignore ?? []))) {
-      continue;
+  for (const fileName of fileNames) {
+    const language = languageFromFileName(fileName);
+    if (language) {
+      const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(fileName));
+      files.push({ fileName, source: Buffer.from(bytes).toString("utf8"), language });
     }
-    const bytes = await vscode.workspace.fs.readFile(uri);
-    files.push({ fileName: uri.fsPath, source: Buffer.from(bytes).toString("utf8"), language });
   }
   return { files, options };
 }
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+}
+
+function skippedNote(report: ProjectReport): string {
+  return report.skipped.length > 0 ? ` (${report.skipped.length} generated, minified or very large files left out)` : "";
 }
 
 /** The report page: the project score, then the files with issues, worst first. */
@@ -76,7 +92,7 @@ function reportHtml(report: ProjectReport, root: string, nonce: string): string 
   summary { cursor: pointer; } li { margin: 4px 0; } a { color: var(--vscode-textLink-foreground); }
 </style></head><body>
 <p class="score">${report.score}/100</p>
-<p>${report.files.length} files checked, ${report.issueTotal} issues. Files to look at first:</p>
+<p>${report.files.length} files checked, ${report.issueTotal} issues${skippedNote(report)}. Files to look at first:</p>
 ${rows || "<p>Every file is clean.</p>"}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -90,8 +106,8 @@ ${rows || "<p>Every file is clean.</p>"}
 </script></body></html>`;
 }
 
-/** Analyzes the whole workspace and shows the report in a panel next to the editor. */
-export async function showProjectReport(userSettings: AnalyzeOptions): Promise<void> {
+/** Analyzes the whole workspace (in the worker, with its cache) and shows the report in a panel next to the editor. */
+export async function showProjectReport(analyzer: ProjectAnalyzer, userSettings: AnalyzeOptions): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
     void vscode.window.showInformationMessage("HumanReadable: open a folder to get a project report.");
@@ -100,8 +116,8 @@ export async function showProjectReport(userSettings: AnalyzeOptions): Promise<v
   const report = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "HumanReadable: analyzing the project…" },
     async () => {
-      const { files, options } = await loadWorkspaceFiles(folder, userSettings);
-      return analyzeProject(files, options);
+      const { fileNames, options } = await listWorkspaceFiles(folder, userSettings);
+      return analyzer.analyze(fileNames, options);
     },
   );
   const panel = vscode.window.createWebviewPanel("humanreadableReport", "HumanReadable report", vscode.ViewColumn.Beside, {

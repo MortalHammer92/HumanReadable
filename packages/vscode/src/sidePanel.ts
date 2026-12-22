@@ -1,8 +1,8 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { analyzeProject, type AnalyzeOptions, type CleanupItem, type Confidence, type FileReport, type Issue } from "@humanreadable/core";
-import { computeCleanupPlan } from "./cleanup";
-import { loadWorkspaceFiles } from "./report";
+import type { AnalyzeOptions, CleanupItem, Confidence, FileReport, Issue, ProjectReport } from "@humanreadable/core";
+import type { ProjectAnalyzer } from "./projectAnalyzer";
+import { listWorkspaceFiles } from "./report";
 
 // Waiting a little after a save lets several quick saves start only one project analysis.
 const SAVE_REFRESH_DELAY_MS = 1500;
@@ -209,33 +209,43 @@ class ProjectWideSection implements vscode.Disposable {
   }
 }
 
-async function projectContent(view: vscode.TreeView<PanelNode>, userSettings: () => AnalyzeOptions): Promise<PanelNode[]> {
+function projectSummary(report: ProjectReport): string {
+  const skipped = report.skipped.length > 0 ? ` ${report.skipped.length} generated, minified or very large files left out.` : "";
+  return report.issueTotal === 0
+    ? `${report.files.length} files checked: every file is clean.${skipped}`
+    : `${report.files.length} files checked, ${report.issueTotal} issues.${skipped}`;
+}
+
+async function projectContent(
+  view: vscode.TreeView<PanelNode>,
+  analyzer: ProjectAnalyzer,
+  userSettings: () => AnalyzeOptions,
+): Promise<PanelNode[]> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
     view.description = undefined;
     view.message = "Open a folder to see the project score.";
     return [];
   }
-  const { files, options } = await loadWorkspaceFiles(folder, userSettings());
-  const report = await analyzeProject(files, options);
+  const { fileNames, options } = await listWorkspaceFiles(folder, userSettings());
+  const report = await analyzer.analyze(fileNames, options);
   view.description = `${report.score}/100`;
-  view.message =
-    report.issueTotal === 0
-      ? `${report.files.length} files checked: every file is clean.`
-      : `${report.files.length} files checked, ${report.issueTotal} issues. Files to look at first:`;
+  view.message = projectSummary(report);
   return report.files
     .filter((file) => file.issues.length > 0)
     .sort((first, second) => first.score - second.score)
     .map((file) => projectFileNode(folder.uri.fsPath, file));
 }
 
-async function cleanupContent(view: vscode.TreeView<PanelNode>): Promise<PanelNode[]> {
+async function cleanupContent(view: vscode.TreeView<PanelNode>, analyzer: ProjectAnalyzer): Promise<PanelNode[]> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
     view.message = "Open a folder to look for unused code.";
     return [];
   }
-  const { root, plan } = await computeCleanupPlan(folder);
+  const root = folder.uri.fsPath;
+  const { fileNames } = await listWorkspaceFiles(folder, {});
+  const plan = await analyzer.planCleanup(root, fileNames);
   view.message = plan.length === 0 ? "Nothing to clean: every file and function is used." : undefined;
   return (["safe", "probable", "check"] as const)
     .map((confidence) => ({ confidence, entries: plan.filter((entry) => entry.confidence === confidence) }))
@@ -257,10 +267,10 @@ export class SidePanel implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[];
   private saveTimer?: ReturnType<typeof setTimeout>;
 
-  constructor(source: IssueSource, userSettings: () => AnalyzeOptions) {
+  constructor(source: IssueSource, analyzer: ProjectAnalyzer, userSettings: () => AnalyzeOptions) {
     this.openFile = new OpenFileSection(source);
-    this.project = new ProjectWideSection("humanreadable.project", (view) => projectContent(view, userSettings));
-    this.cleanup = new ProjectWideSection("humanreadable.cleanup", cleanupContent);
+    this.project = new ProjectWideSection("humanreadable.project", (view) => projectContent(view, analyzer, userSettings));
+    this.cleanup = new ProjectWideSection("humanreadable.cleanup", (view) => cleanupContent(view, analyzer));
     const projectChanged = (): void => this.scheduleProjectRefresh();
     this.subscriptions = [
       source.onDidUpdate(() => this.openFile.update()),

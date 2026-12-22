@@ -22,6 +22,7 @@ import {
 } from "@humanreadable/core";
 import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
+import { ProjectAnalyzer } from "./projectAnalyzer";
 import { showProjectReport } from "./report";
 import { fixIssueFromPanel, SidePanel, type IssueSource } from "./sidePanel";
 import { extractConstantCommand, extractPartialCommand, harmonizeNamesCommand } from "./structural";
@@ -256,10 +257,11 @@ function registerCommands(
   controller: DiagnosticsController,
   cleanupChannel: vscode.OutputChannel,
   panel: SidePanel,
+  analyzer: ProjectAnalyzer,
 ): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
-    vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
+    vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(analyzer, readUserSettings())),
     vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
     vscode.commands.registerCommand("humanreadable.cleanProject", async () => {
       await cleanProject(cleanupChannel);
@@ -296,19 +298,24 @@ function watchProjectConfigs(configs: ProjectConfigs, controller: DiagnosticsCon
 export function activate(context: vscode.ExtensionContext): void {
   // The packaged extension carries its WebAssembly files in dist/; during development they come from node_modules.
   const bundledWasm = path.join(context.extensionPath, "dist", "wasm");
-  if (existsSync(bundledWasm)) {
-    useBundledWasm(bundledWasm);
+  const wasmFolder = existsSync(bundledWasm) ? bundledWasm : undefined;
+  if (wasmFolder) {
+    useBundledWasm(wasmFolder);
   }
+  // The project analysis runs in a worker thread and keeps its results between sessions.
+  const storage = context.storageUri ?? context.globalStorageUri;
+  const analyzer = new ProjectAnalyzer({ wasmFolder, cacheFile: path.join(storage.fsPath, "analysis-cache.json") });
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
   const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");
-  const panel = new SidePanel(controller, readUserSettings);
+  const panel = new SidePanel(controller, analyzer, readUserSettings);
   context.subscriptions.push(
     controller,
     cleanupChannel,
     panel,
+    analyzer,
     ...watchProjectConfigs(configs, controller),
-    ...registerCommands(controller, cleanupChannel, panel),
+    ...registerCommands(controller, cleanupChannel, panel, analyzer),
     vscode.workspace.onDidOpenTextDocument((document) => void controller.refresh(document)),
     vscode.workspace.onDidChangeTextDocument((event) => controller.scheduleRefresh(event.document)),
     vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),
