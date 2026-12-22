@@ -45,6 +45,7 @@ p { margin: 0; }
 .hero .main .gain { font-variant-numeric: tabular-nums; font-weight: 600; }
 .hero .second { display: block; width: 100%; margin-top: 8px; padding: 8px 14px; border-radius: 10px; border: 1px solid #3a4a6e; text-align: center; font-weight: 600; }
 .hero .second:hover { background: var(--navy-raised); }
+.hero .third { display: block; margin: 9px auto 0; color: var(--muted-on-navy); font-size: 12px; text-decoration: underline; }
 .hero .settled { margin-top: 12px; color: var(--muted-on-navy); }
 
 .done { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--mint) 18%, transparent); animation: arrive 0.35s ease-out; }

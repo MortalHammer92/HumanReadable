@@ -107,6 +107,18 @@ function secondButton(label, onclick, title) {
   return createTag("button", { class: "second", onclick, title }, label);
 }
 
+/** Hands what is left to Claude Code when it is installed, or copies it for another AI. */
+function aiButtons(label, scope) {
+  const copy = () => send("copyForAI", { scope });
+  if (!state.hasClaude) {
+    return [secondButton(`Copy ${label} for my AI`, copy, "Copies clear instructions to paste in any AI agent")];
+  }
+  return [
+    secondButton(`Let Claude fix ${label}`, () => send("giveToClaude", { scope }), "Starts Claude Code with clear instructions for what rules cannot fix"),
+    createTag("button", { class: "third", onclick: copy }, "Copy for another AI"),
+  ];
+}
+
 function doneBanner() {
   const done = state.done;
   return done && createTag("div", { class: "done", role: "status" },
@@ -156,8 +168,8 @@ function fileTab() {
   const left = file.leftAfterFix;
   const actions = [
     file.safeFixCount > 0 && mainButton(file.safeFixCount === 1 ? "Apply 1 fix" : `Apply ${file.safeFixCount} fixes`, file.scoreAfterFix > file.score && `${file.score} → ${file.scoreAfterFix}`, () => send("fixFile")),
-    left > 0 && secondButton(`Copy ${counted(left, "issue")} for my AI`, () => send("copyForAI", { scope: "file" }), "Copies clear instructions to paste in Claude Code, Codex, Gemini or Copilot"),
-    file.safeFixCount === 0 && left > 0 && createTag("p", { class: "settled" }, "What is left needs a choice that rules cannot make, like a good name. Do it yourself, or hand it to your AI."),
+    ...(left > 0 ? aiButtons(counted(left, "issue"), "file") : []),
+    file.safeFixCount === 0 && left > 0 && createTag("p", { class: "settled" }, "What is left needs a choice that rules cannot make, like a good name. Do it yourself, or let your AI do it."),
   ];
   const detail = file.issueTotal === 0 ? "Easy to read. Nothing to fix." : `${counted(file.issueTotal, "issue")} found`;
   const hiddenCount = file.issueTotal - file.issues.length;
@@ -299,7 +311,7 @@ function projectActions(project) {
   const label = state.changedOnly ? "Fix the changed files" : "Fix the project";
   return [
     project.quickFixes > 0 && mainButton(label, counted(project.quickFixes, "quick fix").replace(/fixs$/, "fixes"), () => send("fixProject")),
-    !isEmpty && secondButton("Copy the worst files for my AI", () => send("copyForAI", { scope: "project" }), "Copies clear instructions to paste in Claude Code, Codex, Gemini or Copilot"),
+    ...(isEmpty ? [] : aiButtons("the worst files", "project")),
   ];
 }
 

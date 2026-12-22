@@ -132,6 +132,19 @@
           "type": "boolean",
           "default": false,
           "description": "Apply HumanReadable's safe fixes every time a file is saved, like Ruby LSP or RuboCop's autocorrect (comments that repeat the code, local renames, flattening nested ifs)."
+        },
+        "humanreadable.claudeCode": {
+          "type": "string",
+          "enum": [
+            "terminal",
+            "panel"
+          ],
+          "enumDescriptions": [
+            "Start working right away, in a terminal (needs the claude command).",
+            "Write the message in Claude Code's chat panel. You press Enter to start."
+          ],
+          "default": "terminal",
+          "description": "Where \"Let Claude fix\" opens Claude Code."
         }
       }
     },

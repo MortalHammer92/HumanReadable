@@ -16,6 +16,8 @@ export interface PanelState {
   cleanup?: CleanupView;
   cleanupStatus?: { failure?: string };
   changedOnly: boolean;
+  /** Whether Claude Code is installed, and so can take the issues over. */
+  hasClaude: boolean;
   /** The result of the last fix, shown until the next change. */
   done?: { text: string; canUndo: boolean };
 }
@@ -33,11 +35,11 @@ export type PanelRequest =
   | { type: "openIssue"; line: number }
   | { type: "openFile"; path: string; line?: number }
   | { type: "scope"; changedOnly: boolean }
-  | { type: "copyForAI"; scope: "file" | "project" };
+  | { type: "copyForAI" | "giveToClaude"; scope: "file" | "project" };
 
 export class PanelPage implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
-  private state: PanelState = { changedOnly: false };
+  private state: PanelState = { changedOnly: false, hasClaude: false };
 
   constructor(
     private readonly extensionUri: vscode.Uri,

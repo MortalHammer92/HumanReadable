@@ -43,8 +43,9 @@ It opens on the right, next to your AI agent. Click the HumanReadable icon at th
 
 - **File**: the score of the open file and the score it gets after one click on **Fix**. Each issue shows the code
   before and after. **Undo** is one click away.
-- **Copy for my AI**: what rules cannot fix (a good name, a function to split) becomes clear instructions to paste
-  in Claude Code, Codex, Gemini or Copilot.
+- **Let Claude fix**: what rules cannot fix (a good name, a function to split) goes straight to Claude Code, which
+  starts working in a terminal. Without the `claude` command, the message is written in its chat panel and you press
+  Enter. **Copy for another AI** gives the same instructions to paste in Codex, Gemini or Copilot.
 - **Project**: a map of the folders, where size is the amount of code and red is hard to read. Switch to
   **Changed files** to see and fix only what was just written.
 - **Cleanup**: unused files and functions, from safe to remove to to check.

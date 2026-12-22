@@ -43,8 +43,10 @@ Il s'ouvre à droite, à côté de votre agent IA. Cliquez sur l'icône HumanRea
 
 - **File** : le score du fichier ouvert et celui qu'il aura après un clic sur **Fix**. Chaque problème montre le code
   avant et après. **Undo** annule en un clic.
-- **Copy for my AI** : ce que des règles ne savent pas corriger (un bon nom, une fonction à découper) devient des
-  consignes claires à coller dans Claude Code, Codex, Gemini ou Copilot.
+- **Let Claude fix** : ce que des règles ne savent pas corriger (un bon nom, une fonction à découper) part directement
+  dans Claude Code, qui se met au travail dans un terminal. Sans la commande `claude`, le message est écrit dans son
+  panneau et il reste à appuyer sur Entrée. **Copy for another AI** donne les mêmes consignes à coller dans Codex,
+  Gemini ou Copilot.
 - **Project** : une carte des dossiers, où la taille est la quantité de code et le rouge signale un code difficile à
   lire. **Changed files** limite tout à ce qui vient d'être écrit, pour le voir et le corriger.
 - **Cleanup** : les fichiers et fonctions inutilisés, du plus sûr au plus incertain.

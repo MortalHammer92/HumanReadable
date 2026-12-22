@@ -46,16 +46,29 @@ export function agentReport(tasksByFile: readonly AgentTask[]): { instructions: 
   return { instructions: GENERAL_INSTRUCTIONS, tasks: tasksByFile };
 }
 
+// What is written around each task: "- Line 12345: … What to do: …", and the title of its file.
+const TASK_WRAPPING_LENGTH = 50;
 const PROMPT_INTRODUCTION =
   "Make this code easy to read for a person, without changing what it does. " +
   "Read each place first, then fix the issues below. Run the project's tests at the end, if there are any.";
 
-/** The same tasks as plain text, ready to paste in the chat of any AI coding agent. */
-export function agentPrompt(tasks: readonly AgentTask[]): string {
-  const files = [...new Set(tasks.map((task) => task.file))];
-  const sections = files.map((file) => {
-    const lines = tasks.filter((task) => task.file === file).map((task) => `- Line ${task.line}: ${task.problem} What to do: ${task.instruction}`);
-    return [`## ${file}`, ...lines].join("\n");
+function promptSection(file: string, tasks: readonly AgentTask[]): string {
+  const lines = tasks.map((task) => `- Line ${task.line}: ${task.problem} What to do: ${task.instruction}`);
+  return [`## ${file}`, ...lines].join("\n");
+}
+
+/**
+ * The same tasks as plain text, ready for the chat of any AI coding agent. When the text would be
+ * longer than `maxCharacters`, the last tasks are left out and the prompt says how many.
+ */
+export function agentPrompt(tasks: readonly AgentTask[], maxCharacters = Infinity): string {
+  let length = PROMPT_INTRODUCTION.length;
+  const kept = tasks.filter((task) => {
+    length += task.file.length + task.problem.length + task.instruction.length + TASK_WRAPPING_LENGTH;
+    return length <= maxCharacters;
   });
-  return [PROMPT_INTRODUCTION, ...sections].join("\n\n");
+  const files = [...new Set(kept.map((task) => task.file))];
+  const sections = files.map((file) => promptSection(file, kept.filter((task) => task.file === file)));
+  const left = tasks.length - kept.length;
+  return [PROMPT_INTRODUCTION, ...sections, ...(left > 0 ? [`${left} more issues are left for another time.`] : [])].join("\n\n");
 }

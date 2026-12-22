@@ -10,6 +10,7 @@ import {
   type Issue,
   type ProjectReport,
 } from "@humanreadable/core";
+import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS, type Handover } from "./claudeCode";
 import { PanelPage, type PanelRequest, type PanelTab } from "./panelPage";
 import { cleanupView, fileView, hasSafeFix, projectView } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
@@ -20,6 +21,11 @@ import { listWorkspaceFiles } from "./report";
 const SAVE_REFRESH_DELAY_MS = 1500;
 // An agent works better on a few files at a time than on a list of hundreds.
 const MAX_PROMPT_FILES = 10;
+
+const HANDOVER_MESSAGES: Record<Handover, string> = {
+  started: "Claude Code is working on it in the terminal. The score follows its changes.",
+  prefilled: "Ready in Claude Code: press Enter there to start.",
+};
 
 /** What the panel needs from the diagnostics: the issues and settings of each analyzed file. */
 export interface IssueSource {
@@ -204,6 +210,7 @@ export class SidePanel implements vscode.Disposable {
       case "ready":
       case "tab":
         this.tab = request.tab;
+        this.page.update({ hasClaude: claudeHandover() !== undefined });
         return this.showCurrentTab();
       case "fixFile":
         return this.fixOpenFile();
@@ -221,6 +228,8 @@ export class SidePanel implements vscode.Disposable {
         return this.fixManyFiles();
       case "copyForAI":
         return this.copyForAI(request.scope);
+      case "giveToClaude":
+        return this.giveToClaude(request.scope);
       case "clean":
         await vscode.commands.executeCommand("humanreadable.cleanProject");
         return undefined;
@@ -297,16 +306,32 @@ export class SidePanel implements vscode.Disposable {
     }
   }
 
-  /** Copies instructions for the issues that rules cannot fix, ready to paste in any AI agent. */
-  private async copyForAI(scope: "file" | "project"): Promise<void> {
+  /** Instructions for the issues that rules cannot fix, in the open file or in the worst files of the project. */
+  private promptFor(scope: "file" | "project"): string {
     const document = this.document;
     const reports = scope === "project" ? [...this.projectFiles].sort(byScore).slice(0, MAX_PROMPT_FILES) : [];
     const chosen = document && scope === "file" ? [{ fileName: document.fileName, issues: this.source.issuesOf(document) }] : reports;
     const tasks = chosen.flatMap((file) =>
       toAgentTasks(vscode.workspace.asRelativePath(file.fileName), file.issues.filter((issue) => !hasSafeFix(issue))),
     );
-    await vscode.env.clipboard.writeText(agentPrompt(tasks));
-    this.page.update({ done: { text: "Copied. Paste it in Claude Code, Codex, Gemini or Copilot.", canUndo: false } });
+    return agentPrompt(tasks, MAX_PROMPT_CHARACTERS);
+  }
+
+  private async copyForAI(scope: "file" | "project"): Promise<void> {
+    await vscode.env.clipboard.writeText(this.promptFor(scope));
+    this.page.update({ done: { text: "Copied. Paste it in Codex, Gemini, Copilot or any other AI.", canUndo: false } });
+  }
+
+  private async giveToClaude(scope: "file" | "project"): Promise<void> {
+    const prompt = this.promptFor(scope);
+    if (scope === "file" && this.document?.isDirty) {
+      // Claude reads the files on the disk: it must see what is in the editor.
+      await this.document.save();
+    }
+    const handover = await giveToClaude(prompt, workspaceFolder().uri);
+    if (handover) {
+      this.page.update({ done: { text: HANDOVER_MESSAGES[handover], canUndo: false } });
+    }
   }
 
   private scheduleProjectRefresh(): void {

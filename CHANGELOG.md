@@ -3,7 +3,8 @@
 ## Unreleased
 - A panel on the right side of the window (VS Code 1.106 or later), next to the AI agents: score before and after
   the fixes, code before and after for each issue, a map of the project by folder, and the cleanup plan.
-- "Copy for my AI": instructions for the issues that rules cannot fix, ready to paste in any agent.
+- "Let Claude fix": the issues that rules cannot fix go to Claude Code, which starts on its own. The same
+  instructions can be copied for any other agent.
 - Fix the files changed since the last commit, left open for review, or the whole project in one git commit.
 - Large projects: analysis in a worker thread, results cached between sessions, only changed files analyzed
   again; generated, minified and very large files are left out (also on the command line).
