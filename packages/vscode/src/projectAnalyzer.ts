@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import type { AnalyzeOptions, CleanupItem, ProjectReport } from "@humanreadable/core";
+import type { AnalyzeOptions, AppliedProjectFixes, CleanupItem, ProjectReport } from "@humanreadable/core";
 
 /** What the worker needs to start: where the WebAssembly files and the saved cache are. */
 export interface WorkerSetup {
@@ -10,12 +10,14 @@ export interface WorkerSetup {
 
 export type WorkerRequest =
   | { id: number; task: "project"; fileNames: string[]; options: AnalyzeOptions }
-  | { id: number; task: "cleanup"; root: string; fileNames: string[] };
+  | { id: number; task: "cleanup"; root: string; fileNames: string[] }
+  | { id: number; task: "fix"; root: string; fileNames: string[]; options: AnalyzeOptions };
 
 export interface WorkerReply {
   id: number;
   report?: ProjectReport;
   plan?: CleanupItem[];
+  fixes?: AppliedProjectFixes;
   error?: string;
 }
 
@@ -46,6 +48,12 @@ export class ProjectAnalyzer {
   async planCleanup(root: string, fileNames: string[]): Promise<CleanupItem[]> {
     const reply = await this.send({ id: this.nextId++, task: "cleanup", root, fileNames });
     return reply.plan ?? [];
+  }
+
+  /** Applies every safe fix of the project in one git commit. */
+  async fixProject(root: string, fileNames: string[], options: AnalyzeOptions): Promise<AppliedProjectFixes> {
+    const reply = await this.send({ id: this.nextId++, task: "fix", root, fileNames, options });
+    return reply.fixes ?? { refused: "the worker sent no result", fixedFiles: [] };
   }
 
   private send(request: WorkerRequest): Promise<WorkerReply> {

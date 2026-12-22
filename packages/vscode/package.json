@@ -88,6 +88,24 @@
         "title": "Fix This Issue",
         "category": "HumanReadable",
         "icon": "$(wrench)"
+      },
+      {
+        "command": "humanreadable.fixProject",
+        "title": "Fix All Safe Issues in Project (one git commit)",
+        "category": "HumanReadable",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "humanreadable.showChangedFiles",
+        "title": "Show Only Files Changed Since the Last Commit",
+        "category": "HumanReadable",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "humanreadable.showAllFiles",
+        "title": "Show All Project Files",
+        "category": "HumanReadable",
+        "icon": "$(list-tree)"
       }
     ],
     "configuration": {
@@ -177,6 +195,16 @@
           "command": "humanreadable.cleanProject",
           "when": "view == humanreadable.cleanup",
           "group": "navigation@1"
+        },
+        {
+          "command": "humanreadable.showChangedFiles",
+          "when": "view == humanreadable.project && !humanreadable.changedOnly",
+          "group": "navigation@0"
+        },
+        {
+          "command": "humanreadable.showAllFiles",
+          "when": "view == humanreadable.project && humanreadable.changedOnly",
+          "group": "navigation@0"
         }
       ],
       "view/item/context": [
@@ -198,6 +226,11 @@
     },
     "views": {
       "humanreadable": [
+        {
+          "type": "webview",
+          "id": "humanreadable.overview",
+          "name": "Overview"
+        },
         {
           "id": "humanreadable.file",
           "name": "Open file"

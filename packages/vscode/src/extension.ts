@@ -24,7 +24,7 @@ import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
 import { ProjectAnalyzer } from "./projectAnalyzer";
 import { showProjectReport } from "./report";
-import { fixIssueFromPanel, SidePanel, type IssueSource } from "./sidePanel";
+import { fixIssueFromPanel, fixProject, SidePanel, type IssueSource } from "./sidePanel";
 import { extractConstantCommand, extractPartialCommand, harmonizeNamesCommand } from "./structural";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
@@ -269,6 +269,13 @@ function registerCommands(
     }),
     vscode.commands.registerCommand("humanreadable.refreshPanel", () => panel.refresh()),
     vscode.commands.registerCommand("humanreadable.fixIssue", fixIssueFromPanel),
+    vscode.commands.registerCommand("humanreadable.fixProject", async () => {
+      if (await fixProject(analyzer, readUserSettings())) {
+        panel.refresh();
+      }
+    }),
+    vscode.commands.registerCommand("humanreadable.showChangedFiles", () => panel.showChangedOnly(true)),
+    vscode.commands.registerCommand("humanreadable.showAllFiles", () => panel.showChangedOnly(false)),
     vscode.commands.registerCommand("humanreadable.extractConstant", (uri: vscode.Uri, row: number) =>
       extractConstantCommand(uri, row, readUserSettings()),
     ),

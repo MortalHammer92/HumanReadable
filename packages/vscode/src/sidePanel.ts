@@ -1,115 +1,23 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { AnalyzeOptions, CleanupItem, Confidence, FileReport, Issue, ProjectReport } from "@humanreadable/core";
+import { changedFiles, projectScore, type AnalyzeOptions, type FileReport, type Issue, type ProjectReport } from "@humanreadable/core";
+import { OverviewView } from "./overview";
+import { cleanupNodes, issuesByRule, projectNodes, ruleTitle, type PanelNode } from "./panelNodes";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { listWorkspaceFiles } from "./report";
 
+export type { PanelNode } from "./panelNodes";
+
 // Waiting a little after a save lets several quick saves start only one project analysis.
 const SAVE_REFRESH_DELAY_MS = 1500;
-
-const RULE_TITLES: Record<string, string> = {
-  HR001: "Long functions",
-  HR002: "Deep nesting",
-  HR003: "Vague names",
-  HR004: "Magic numbers",
-  HR005: "Comments that repeat the code",
-  HR101: "Naming style",
-  HR102: "Names in two languages",
-  HR103: "Duplicate code",
-  HR104: "Repeated HTML",
-};
-
-const CONFIDENCE_LABELS: Record<Confidence, string> = {
-  safe: "Safe to remove",
-  probable: "Probably unused",
-  check: "To check",
-};
-
-const CLEANUP_ICONS: Record<CleanupItem["kind"], string> = {
-  file: "file",
-  function: "symbol-method",
-  data: "database",
-  duplicate: "copy",
-};
-
-/** One row of the side panel, with the rows shown under it. */
-export interface PanelNode {
-  row: vscode.TreeItem;
-  children: PanelNode[];
-  /** Set on issues that the panel can fix with one click. */
-  fixTarget?: { uri: vscode.Uri; issue: Issue };
-}
+// Shown in the "when" clauses of package.json to switch between the two scope buttons.
+const CHANGED_ONLY_CONTEXT = "humanreadable.changedOnly";
 
 /** What the "Open file" section needs from the diagnostics: the issues and score of each analyzed file. */
 export interface IssueSource {
   issuesOf(document: vscode.TextDocument): readonly Issue[];
   scoreOf(document: vscode.TextDocument): number | undefined;
   onDidUpdate: vscode.Event<vscode.TextDocument>;
-}
-
-function openAt(uri: vscode.Uri, row: number): vscode.Command {
-  return { title: "Open", command: "vscode.open", arguments: [uri, { selection: new vscode.Range(row, 0, row, 0) }] };
-}
-
-function issueIcon(issue: Issue): vscode.ThemeIcon {
-  return issue.severity === "warning"
-    ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("problemsWarningIcon.foreground"))
-    : new vscode.ThemeIcon("info", new vscode.ThemeColor("problemsInfoIcon.foreground"));
-}
-
-function issueNode(uri: vscode.Uri, issue: Issue, fixable: boolean): PanelNode {
-  const row = new vscode.TreeItem(issue.message, vscode.TreeItemCollapsibleState.None);
-  row.description = `line ${issue.start.row + 1}`;
-  row.tooltip = `${issue.ruleId} ${issue.ruleName}: ${issue.message}${issue.fix ? `\nFix: ${issue.fix.title}` : ""}`;
-  row.iconPath = issueIcon(issue);
-  row.command = openAt(uri, issue.start.row);
-  // Only issues of the open file get a fix button: their positions match what is in the editor.
-  row.contextValue = fixable && issue.fix ? "fixableIssue" : "issue";
-  return { row, children: [], fixTarget: fixable ? { uri, issue } : undefined };
-}
-
-function groupNode(label: string, children: PanelNode[], state = vscode.TreeItemCollapsibleState.Expanded): PanelNode {
-  const row = new vscode.TreeItem(label, state);
-  row.description = String(children.length);
-  return { row, children };
-}
-
-/** The issues of one file, in one group per rule. */
-function issuesByRule(uri: vscode.Uri, issues: readonly Issue[], fixable: boolean): PanelNode[] {
-  const groups = new Map<string, Issue[]>();
-  for (const issue of issues) {
-    groups.set(issue.ruleId, [...(groups.get(issue.ruleId) ?? []), issue]);
-  }
-  return [...groups.entries()]
-    .sort(([firstRule], [secondRule]) => firstRule.localeCompare(secondRule))
-    .map(([ruleId, ruleIssues]) =>
-      groupNode(RULE_TITLES[ruleId] ?? ruleIssues[0].ruleName, ruleIssues.map((issue) => issueNode(uri, issue, fixable))),
-    );
-}
-
-function folderLabel(root: string, fileName: string): string {
-  return path.relative(root, path.dirname(fileName)) || ".";
-}
-
-function projectFileNode(root: string, file: FileReport): PanelNode {
-  const uri = vscode.Uri.file(file.fileName);
-  const row = new vscode.TreeItem(uri, vscode.TreeItemCollapsibleState.Collapsed);
-  row.description = `${file.score}/100 · ${folderLabel(root, file.fileName)}`;
-  row.iconPath = vscode.ThemeIcon.File;
-  return { row, children: issuesByRule(uri, file.issues, false) };
-}
-
-function cleanupNode(root: string, entry: CleanupItem): PanelNode {
-  const uri = vscode.Uri.file(entry.fileName);
-  const row = new vscode.TreeItem(entry.name ?? path.basename(entry.fileName));
-  row.description = entry.name
-    ? `${path.relative(root, entry.fileName)}${entry.line ? `:${entry.line}` : ""}`
-    : folderLabel(root, entry.fileName);
-  row.tooltip = entry.reason;
-  row.iconPath = new vscode.ThemeIcon(CLEANUP_ICONS[entry.kind]);
-  // Cleanup lines are counted from 1, editor rows from 0.
-  row.command = openAt(uri, entry.line ? entry.line - 1 : 0);
-  return { row, children: [] };
 }
 
 /** Gives a list of rows to a VS Code tree view. */
@@ -137,7 +45,7 @@ class OpenFileSection implements vscode.Disposable {
   private readonly tree = new PanelTree();
   private readonly view = vscode.window.createTreeView("humanreadable.file", { treeDataProvider: this.tree });
 
-  constructor(private readonly source: IssueSource) {}
+  constructor(private readonly source: IssueSource, private readonly overview: OverviewView) {}
 
   update(): void {
     const document = vscode.window.activeTextEditor?.document;
@@ -146,12 +54,15 @@ class OpenFileSection implements vscode.Disposable {
       this.view.description = undefined;
       this.view.message = "Open a supported file to see its issues.";
       this.tree.show([]);
+      this.overview.update({ openFile: undefined });
       return;
     }
     const issues = this.source.issuesOf(document);
-    this.view.description = `${path.basename(document.fileName)} · ${score}/100`;
+    const name = path.basename(document.fileName);
+    this.view.description = `${name} · ${score}/100`;
     this.view.message = issues.length === 0 ? "No issue in this file." : undefined;
     this.tree.show(issuesByRule(document.uri, issues, true));
+    this.overview.update({ openFile: { name, score, issueCount: issues.length } });
   }
 
   dispose(): void {
@@ -162,8 +73,8 @@ class OpenFileSection implements vscode.Disposable {
 type SectionContent = (view: vscode.TreeView<PanelNode>) => Promise<PanelNode[]>;
 
 /**
- * A section that reads the whole project, which takes time: it is filled only while visible,
- * and filled again after files are saved, created or deleted.
+ * A section that reads the whole project: it is filled only while visible, and filled again
+ * after files are saved, created or deleted. The work itself runs in the worker thread.
  */
 class ProjectWideSection implements vscode.Disposable {
   private readonly tree = new PanelTree();
@@ -172,7 +83,7 @@ class ProjectWideSection implements vscode.Disposable {
   private outdated = true;
   private running = false;
 
-  constructor(private readonly viewId: string, private readonly content: SectionContent) {
+  constructor(private readonly viewId: string, private readonly content: SectionContent, private readonly alwaysNeeded = false) {
     this.view = vscode.window.createTreeView(viewId, { treeDataProvider: this.tree });
     this.visibility = this.view.onDidChangeVisibility(() => this.refreshIfNeeded());
   }
@@ -182,8 +93,9 @@ class ProjectWideSection implements vscode.Disposable {
     this.refreshIfNeeded();
   }
 
+  /** The project section also feeds the overview, so it is kept up to date even when collapsed. */
   private refreshIfNeeded(): void {
-    if (this.outdated && this.view.visible && !this.running) {
+    if (this.outdated && (this.view.visible || this.alwaysNeeded) && !this.running) {
       void this.refresh();
     }
   }
@@ -195,7 +107,7 @@ class ProjectWideSection implements vscode.Disposable {
       try {
         this.tree.show(await this.content(this.view));
       } catch (error) {
-        this.view.message = `HumanReadable could not read the project: ${String(error)}`;
+        this.view.message = `HumanReadable could not read the project: ${error instanceof Error ? error.message : String(error)}`;
       }
     });
     this.running = false;
@@ -209,70 +121,37 @@ class ProjectWideSection implements vscode.Disposable {
   }
 }
 
-function projectSummary(report: ProjectReport): string {
-  const skipped = report.skipped.length > 0 ? ` ${report.skipped.length} generated, minified or very large files left out.` : "";
-  return report.issueTotal === 0
-    ? `${report.files.length} files checked: every file is clean.${skipped}`
-    : `${report.files.length} files checked, ${report.issueTotal} issues.${skipped}`;
+/** Paths compared the way the file system does: Windows ignores the case of letters. */
+function pathKey(fileName: string): string {
+  const normalized = path.normalize(fileName);
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
-async function projectContent(
-  view: vscode.TreeView<PanelNode>,
-  analyzer: ProjectAnalyzer,
-  userSettings: () => AnalyzeOptions,
-): Promise<PanelNode[]> {
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  if (!folder) {
-    view.description = undefined;
-    view.message = "Open a folder to see the project score.";
-    return [];
+function issueCountsByRule(files: readonly FileReport[]): { title: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const issue of files.flatMap((file) => file.issues)) {
+    counts.set(ruleTitle(issue), (counts.get(ruleTitle(issue)) ?? 0) + 1);
   }
-  const { fileNames, options } = await listWorkspaceFiles(folder, userSettings());
-  const report = await analyzer.analyze(fileNames, options);
-  view.description = `${report.score}/100`;
-  view.message = projectSummary(report);
-  return report.files
-    .filter((file) => file.issues.length > 0)
-    .sort((first, second) => first.score - second.score)
-    .map((file) => projectFileNode(folder.uri.fsPath, file));
+  return [...counts].map(([title, count]) => ({ title, count })).sort((first, second) => second.count - first.count);
 }
 
-async function cleanupContent(view: vscode.TreeView<PanelNode>, analyzer: ProjectAnalyzer): Promise<PanelNode[]> {
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  if (!folder) {
-    view.message = "Open a folder to look for unused code.";
-    return [];
-  }
-  const root = folder.uri.fsPath;
-  const { fileNames } = await listWorkspaceFiles(folder, {});
-  const plan = await analyzer.planCleanup(root, fileNames);
-  view.message = plan.length === 0 ? "Nothing to clean: every file and function is used." : undefined;
-  return (["safe", "probable", "check"] as const)
-    .map((confidence) => ({ confidence, entries: plan.filter((entry) => entry.confidence === confidence) }))
-    .filter((section) => section.entries.length > 0)
-    .map((section) =>
-      groupNode(
-        CONFIDENCE_LABELS[section.confidence],
-        section.entries.map((entry) => cleanupNode(root, entry)),
-        section.confidence === "safe" ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed,
-      ),
-    );
-}
-
-/** The HumanReadable side panel: open file, project and cleanup, in the activity bar. */
+/** The HumanReadable side panel: overview, open file, project and cleanup, in the activity bar. */
 export class SidePanel implements vscode.Disposable {
+  private readonly overview = new OverviewView();
   private readonly openFile: OpenFileSection;
   private readonly project: ProjectWideSection;
   private readonly cleanup: ProjectWideSection;
   private readonly subscriptions: vscode.Disposable[];
   private saveTimer?: ReturnType<typeof setTimeout>;
+  private changedOnly = false;
 
-  constructor(source: IssueSource, analyzer: ProjectAnalyzer, userSettings: () => AnalyzeOptions) {
-    this.openFile = new OpenFileSection(source);
-    this.project = new ProjectWideSection("humanreadable.project", (view) => projectContent(view, analyzer, userSettings));
-    this.cleanup = new ProjectWideSection("humanreadable.cleanup", (view) => cleanupContent(view, analyzer));
+  constructor(source: IssueSource, private readonly analyzer: ProjectAnalyzer, private readonly userSettings: () => AnalyzeOptions) {
+    this.openFile = new OpenFileSection(source, this.overview);
+    this.project = new ProjectWideSection("humanreadable.project", (view) => this.projectContent(view), true);
+    this.cleanup = new ProjectWideSection("humanreadable.cleanup", (view) => this.cleanupContent(view));
     const projectChanged = (): void => this.scheduleProjectRefresh();
     this.subscriptions = [
+      vscode.window.registerWebviewViewProvider("humanreadable.overview", this.overview),
       source.onDidUpdate(() => this.openFile.update()),
       vscode.window.onDidChangeActiveTextEditor(() => this.openFile.update()),
       vscode.workspace.onDidSaveTextDocument(projectChanged),
@@ -280,14 +159,68 @@ export class SidePanel implements vscode.Disposable {
       vscode.workspace.onDidDeleteFiles(projectChanged),
       vscode.workspace.onDidRenameFiles(projectChanged),
     ];
+    void vscode.commands.executeCommand("setContext", CHANGED_ONLY_CONTEXT, false);
     this.openFile.update();
   }
 
-  /** Reads everything again, e.g. after a setting changed or the cleanup made a commit. */
+  /** Reads everything again, e.g. after a setting changed or HumanReadable made a commit. */
   refresh(): void {
     this.openFile.update();
     this.project.markOutdated();
     this.cleanup.markOutdated();
+  }
+
+  /** Shows the whole project, or only the files changed since the last commit (what an AI agent just wrote). */
+  showChangedOnly(changedOnly: boolean): void {
+    this.changedOnly = changedOnly;
+    void vscode.commands.executeCommand("setContext", CHANGED_ONLY_CONTEXT, changedOnly);
+    this.overview.update({ changedOnly, project: undefined });
+    this.project.markOutdated();
+  }
+
+  private async projectContent(view: vscode.TreeView<PanelNode>): Promise<PanelNode[]> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      view.description = undefined;
+      view.message = "Open a folder to see the project score.";
+      return [];
+    }
+    const root = folder.uri.fsPath;
+    const { fileNames, options } = await listWorkspaceFiles(folder, this.userSettings());
+    const report = await this.analyzer.analyze(fileNames, options);
+    const files = this.changedOnly ? this.onlyChanged(root, report.files) : report.files;
+    const score = projectScore(files);
+    view.description = `${score}/100`;
+    view.message = this.summary(report, files);
+    this.overview.update({
+      project: { score, fileCount: files.length, issueTotal: report.issueTotal, skippedCount: report.skipped.length, ruleCounts: issueCountsByRule(files) },
+    });
+    return projectNodes(root, files);
+  }
+
+  private onlyChanged(root: string, files: readonly FileReport[]): FileReport[] {
+    const changed = new Set(changedFiles(root).map(pathKey));
+    return files.filter((file) => changed.has(pathKey(file.fileName)));
+  }
+
+  private summary(report: ProjectReport, files: readonly FileReport[]): string {
+    const issueCount = files.reduce((sum, file) => sum + file.issues.length, 0);
+    const scope = this.changedOnly ? `${files.length} files changed since the last commit` : `${files.length} files checked`;
+    const skipped = report.skipped.length > 0 ? ` ${report.skipped.length} generated, minified or very large files left out.` : "";
+    return `${scope}, ${issueCount} issues.${skipped}`;
+  }
+
+  private async cleanupContent(view: vscode.TreeView<PanelNode>): Promise<PanelNode[]> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      view.message = "Open a folder to look for unused code.";
+      return [];
+    }
+    const root = folder.uri.fsPath;
+    const { fileNames } = await listWorkspaceFiles(folder, {});
+    const plan = await this.analyzer.planCleanup(root, fileNames);
+    view.message = plan.length === 0 ? "Nothing to clean: every file and function is used." : undefined;
+    return cleanupNodes(root, plan);
   }
 
   private scheduleProjectRefresh(): void {
@@ -321,4 +254,39 @@ export async function fixIssueFromPanel(node?: PanelNode): Promise<void> {
     edit.replace(target.uri, range, change.newText, metadata);
   }
   await vscode.workspace.applyEdit(edit);
+}
+
+/** "Fix the project": every safe fix of every file, in one git commit that `git revert` undoes. */
+export async function fixProject(analyzer: ProjectAnalyzer, userSettings: AnalyzeOptions): Promise<boolean> {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (!folder) {
+    void vscode.window.showInformationMessage("HumanReadable: open a folder to fix it.");
+    return false;
+  }
+  if (vscode.workspace.textDocuments.some((document) => document.isDirty)) {
+    void vscode.window.showWarningMessage("HumanReadable: save your files first, so the fixes do not mix with unsaved work.");
+    return false;
+  }
+  const apply = "Fix in one git commit";
+  const choice = await vscode.window.showWarningMessage(
+    "Apply every safe fix of the project? Everything goes into one git commit, which `git revert` undoes.",
+    { modal: true },
+    apply,
+  );
+  if (choice !== apply) {
+    return false;
+  }
+  const applied = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: "HumanReadable: fixing the project…" },
+    async () => {
+      const { fileNames, options } = await listWorkspaceFiles(folder, userSettings);
+      return analyzer.fixProject(folder.uri.fsPath, fileNames, options);
+    },
+  );
+  const fixTotal = applied.fixedFiles.reduce((sum, file) => sum + file.applied.length, 0);
+  const message = applied.refused
+    ? `nothing was changed: ${applied.refused}.`
+    : `${fixTotal} safe fixes in ${applied.fixedFiles.length} files, in commit ${applied.commit} (undo: git revert ${applied.commit}).`;
+  void vscode.window.showInformationMessage(`HumanReadable: ${message}`);
+  return !applied.refused;
 }

@@ -6,6 +6,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import {
   AnalysisCache,
   analyzeProject,
+  applySafeFixesInCommit,
   findConfig,
   isIgnored,
   languageFromFileName,
@@ -63,6 +64,9 @@ async function answer(request: WorkerRequest): Promise<WorkerReply> {
     const report = await analyzeProject(files, request.options, cache);
     await saveCache(cache);
     return { id: request.id, report };
+  }
+  if (request.task === "fix") {
+    return { id: request.id, fixes: await applySafeFixesInCommit(request.root, files, request.options) };
   }
   const config = await findConfig(request.root);
   const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));

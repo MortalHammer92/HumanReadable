@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import { cleanupChanges, type CleanupItem, type OtherFile } from "./cleanup";
 import type { SourceFile } from "./duplicates";
 import { findAllFiles } from "./files";
+import { commitAll, gitNotReady } from "./git";
 import { languageFromFileName } from "./languages";
 import { hasSyntaxError } from "./parser";
 
@@ -25,25 +25,6 @@ export async function readOtherFiles(target: string, isSkipped: (fileName: strin
     others.push({ fileName, text });
   }
   return others;
-}
-
-function git(root: string, args: string[]): string {
-  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
-}
-
-/** Why changes cannot be made safely right now, or undefined when every change can be undone with git. */
-function gitNotReady(root: string): string | undefined {
-  try {
-    if (git(root, ["rev-parse", "--is-inside-work-tree"]) !== "true") {
-      return "this folder is not a git repository, so the cleanup could not be undone";
-    }
-    if (git(root, ["status", "--porcelain"]) !== "") {
-      return "there are uncommitted changes: commit or stash them first, so the cleanup can be undone on its own";
-    }
-    return undefined;
-  } catch {
-    return "git is not available or this folder is not a git repository";
-  }
 }
 
 export interface AppliedCleanup {
@@ -80,7 +61,5 @@ export async function applySafeCleanup(root: string, plan: readonly CleanupItem[
   for (const fileName of changes.deletedFiles) {
     await fs.unlink(fileName);
   }
-  git(root, ["add", "-A"]);
-  git(root, ["commit", "-q", "-m", CLEANUP_COMMIT_MESSAGE]);
-  return { commit: git(root, ["log", "-1", "--format=%h"]), deletedFiles: changes.deletedFiles, updatedFiles: [...changes.updatedFiles.keys()] };
+  return { commit: commitAll(root, CLEANUP_COMMIT_MESSAGE), deletedFiles: changes.deletedFiles, updatedFiles: [...changes.updatedFiles.keys()] };
 }
