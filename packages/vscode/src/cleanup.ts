@@ -38,6 +38,22 @@ function writePlan(channel: vscode.OutputChannel, root: string, plan: readonly C
   channel.show(true);
 }
 
+export interface WorkspaceCleanupPlan {
+  root: string;
+  plan: CleanupItem[];
+  sourceFiles: SourceFile[];
+}
+
+/** Finds the unused files and functions of a workspace folder, without changing anything. */
+export async function computeCleanupPlan(folder: vscode.WorkspaceFolder): Promise<WorkspaceCleanupPlan> {
+  const root = folder.uri.fsPath;
+  const config = await findConfig(root);
+  const { files } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config.config) : {});
+  const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
+  const otherFiles = await readOtherFiles(root, isSkipped);
+  return { root, plan: await planCleanup({ root, sourceFiles: files, otherFiles }), sourceFiles: files };
+}
+
 /** Shows the cleanup plan of the workspace and, after confirmation, removes the safe part in one git commit. */
 export async function cleanProject(channel: vscode.OutputChannel): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0];
@@ -45,16 +61,9 @@ export async function cleanProject(channel: vscode.OutputChannel): Promise<void>
     void vscode.window.showInformationMessage("HumanReadable: open a folder to clean it.");
     return;
   }
-  const root = folder.uri.fsPath;
-  const { plan, sourceFiles } = await vscode.window.withProgress(
+  const { root, plan, sourceFiles } = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "HumanReadable: looking for unused code…" },
-    async (): Promise<{ plan: CleanupItem[]; sourceFiles: SourceFile[] }> => {
-      const config = await findConfig(root);
-      const { files } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config.config) : {});
-      const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
-      const otherFiles = await readOtherFiles(root, isSkipped);
-      return { plan: await planCleanup({ root, sourceFiles: files, otherFiles }), sourceFiles: files };
-    },
+    () => computeCleanupPlan(folder),
   );
   writePlan(channel, root, plan);
   const safeCount = plan.filter((item) => item.confidence === "safe").length;

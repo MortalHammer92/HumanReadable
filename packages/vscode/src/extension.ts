@@ -23,6 +23,7 @@ import {
 import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
 import { showProjectReport } from "./report";
+import { fixIssueFromPanel, SidePanel, type IssueSource } from "./sidePanel";
 import { extractConstantCommand, extractPartialCommand, harmonizeNamesCommand } from "./structural";
 
 const DIAGNOSTIC_SOURCE = "HumanReadable";
@@ -93,12 +94,15 @@ class ProjectConfigs {
 }
 
 /** Keeps the underlines of every open file in step with its content. */
-class DiagnosticsController implements vscode.Disposable {
+class DiagnosticsController implements vscode.Disposable, IssueSource {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("humanreadable");
   private readonly pendingRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly scores = new Map<string, number>();
   private readonly issuesByDocument = new Map<string, Issue[]>();
   private readonly statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, STATUS_BAR_PRIORITY);
+  private readonly updates = new vscode.EventEmitter<vscode.TextDocument>();
+  /** Fires each time the issues of a document change, so the side panel can follow. */
+  readonly onDidUpdate = this.updates.event;
 
   constructor(private readonly configs: ProjectConfigs) {}
 
@@ -122,6 +126,7 @@ class DiagnosticsController implements vscode.Disposable {
       this.diagnostics.set(document.uri, issues.map(toDiagnostic));
       this.issuesByDocument.set(document.uri.toString(), issues);
       this.scores.set(document.uri.toString(), fileScore(issues, document.lineCount));
+      this.updates.fire(document);
       this.showScore(vscode.window.activeTextEditor?.document);
     } catch (error) {
       console.error(`${DIAGNOSTIC_SOURCE} could not analyze ${document.fileName}`, error);
@@ -144,6 +149,10 @@ class DiagnosticsController implements vscode.Disposable {
     return this.issuesByDocument.get(document.uri.toString()) ?? [];
   }
 
+  scoreOf(document: vscode.TextDocument): number | undefined {
+    return this.scores.get(document.uri.toString());
+  }
+
   scheduleRefresh(document: vscode.TextDocument): void {
     const key = document.uri.toString();
     clearTimeout(this.pendingRefreshes.get(key));
@@ -162,6 +171,7 @@ class DiagnosticsController implements vscode.Disposable {
     this.diagnostics.delete(document.uri);
     this.scores.delete(document.uri.toString());
     this.issuesByDocument.delete(document.uri.toString());
+    this.updates.fire(document);
   }
 
   /** Shows the readability score of the active file in the status bar, or hides it. */
@@ -185,6 +195,7 @@ class DiagnosticsController implements vscode.Disposable {
     this.pendingRefreshes.forEach((timer) => clearTimeout(timer));
     this.diagnostics.dispose();
     this.statusBar.dispose();
+    this.updates.dispose();
   }
 }
 
@@ -241,12 +252,21 @@ async function analyzeActiveFile(controller: DiagnosticsController): Promise<voi
 }
 
 /** The commands of the command palette and the light bulb. */
-function registerCommands(controller: DiagnosticsController, cleanupChannel: vscode.OutputChannel): vscode.Disposable[] {
+function registerCommands(
+  controller: DiagnosticsController,
+  cleanupChannel: vscode.OutputChannel,
+  panel: SidePanel,
+): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
     vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(readUserSettings())),
     vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri) => fixFile(controller, uri)),
-    vscode.commands.registerCommand("humanreadable.cleanProject", () => cleanProject(cleanupChannel)),
+    vscode.commands.registerCommand("humanreadable.cleanProject", async () => {
+      await cleanProject(cleanupChannel);
+      panel.refresh();
+    }),
+    vscode.commands.registerCommand("humanreadable.refreshPanel", () => panel.refresh()),
+    vscode.commands.registerCommand("humanreadable.fixIssue", fixIssueFromPanel),
     vscode.commands.registerCommand("humanreadable.extractConstant", (uri: vscode.Uri, row: number) =>
       extractConstantCommand(uri, row, readUserSettings()),
     ),
@@ -282,17 +302,20 @@ export function activate(context: vscode.ExtensionContext): void {
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
   const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");
+  const panel = new SidePanel(controller, readUserSettings);
   context.subscriptions.push(
     controller,
     cleanupChannel,
+    panel,
     ...watchProjectConfigs(configs, controller),
-    ...registerCommands(controller, cleanupChannel),
+    ...registerCommands(controller, cleanupChannel, panel),
     vscode.workspace.onDidOpenTextDocument((document) => void controller.refresh(document)),
     vscode.workspace.onDidChangeTextDocument((event) => controller.scheduleRefresh(event.document)),
     vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("humanreadable")) {
         controller.refreshAllOpenDocuments();
+        panel.refresh();
       }
     }),
     vscode.window.onDidChangeActiveTextEditor((editor) => controller.showScore(editor?.document)),

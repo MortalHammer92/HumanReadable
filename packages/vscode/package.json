@@ -47,17 +47,20 @@
       {
         "command": "humanreadable.showReport",
         "title": "Show Project Report",
-        "category": "HumanReadable"
+        "category": "HumanReadable",
+        "icon": "$(graph)"
       },
       {
         "command": "humanreadable.fixFile",
         "title": "Fix All Safe Issues in File",
-        "category": "HumanReadable"
+        "category": "HumanReadable",
+        "icon": "$(wand)"
       },
       {
         "command": "humanreadable.cleanProject",
         "title": "Clean Project (unused files and functions)",
-        "category": "HumanReadable"
+        "category": "HumanReadable",
+        "icon": "$(play)"
       },
       {
         "command": "humanreadable.extractPartial",
@@ -73,6 +76,18 @@
         "command": "humanreadable.extractConstant",
         "title": "Put Number in a Named Constant…",
         "category": "HumanReadable"
+      },
+      {
+        "command": "humanreadable.refreshPanel",
+        "title": "Refresh Side Panel",
+        "category": "HumanReadable",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "humanreadable.fixIssue",
+        "title": "Fix This Issue",
+        "category": "HumanReadable",
+        "icon": "$(wrench)"
       }
     ],
     "configuration": {
@@ -131,6 +146,70 @@
         {
           "command": "humanreadable.extractConstant",
           "when": "false"
+        },
+        {
+          "command": "humanreadable.fixIssue",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "humanreadable.fixFile",
+          "when": "view == humanreadable.file",
+          "group": "navigation"
+        },
+        {
+          "command": "humanreadable.refreshPanel",
+          "when": "view == humanreadable.project",
+          "group": "navigation@2"
+        },
+        {
+          "command": "humanreadable.showReport",
+          "when": "view == humanreadable.project",
+          "group": "navigation@1"
+        },
+        {
+          "command": "humanreadable.refreshPanel",
+          "when": "view == humanreadable.cleanup",
+          "group": "navigation@2"
+        },
+        {
+          "command": "humanreadable.cleanProject",
+          "when": "view == humanreadable.cleanup",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "humanreadable.fixIssue",
+          "when": "view == humanreadable.file && viewItem == fixableIssue",
+          "group": "inline"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "humanreadable",
+          "title": "HumanReadable",
+          "icon": "images/panel-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "humanreadable": [
+        {
+          "id": "humanreadable.file",
+          "name": "Open file"
+        },
+        {
+          "id": "humanreadable.project",
+          "name": "Project"
+        },
+        {
+          "id": "humanreadable.cleanup",
+          "name": "Cleanup",
+          "visibility": "collapsed"
         }
       ]
     }
