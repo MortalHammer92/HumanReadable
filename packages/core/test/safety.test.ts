@@ -18,10 +18,18 @@ const RUNNERS: Record<string, string[]> = {
   ".java": ["java"],
 };
 
+// C and C++ programs are compiled first.
+const COMPILERS: Record<string, string[]> = { ".c": ["gcc", "-w"], ".cpp": ["g++", "-w", "-std=c++20"] };
+
 /** What a program prints, or undefined when its language is not installed on this computer. */
 function outputOf(fileName: string): string | undefined {
-  const [program = "", ...parameters] = RUNNERS[path.extname(fileName)] ?? [];
-  const run = spawnSync(program, [...parameters, fileName], { encoding: "utf8", timeout: RUN_TIMEOUT_MS });
+  const [compiler, ...settings] = COMPILERS[path.extname(fileName)] ?? [];
+  const compiled = path.join(mkdtempSync(path.join(tmpdir(), "humanreadable-")), "program.exe");
+  if (compiler && spawnSync(compiler, [...settings, "-o", compiled, fileName], { timeout: RUN_TIMEOUT_MS }).status !== 0) {
+    return undefined;
+  }
+  const [program = "", ...parameters] = compiler ? [compiled] : [...(RUNNERS[path.extname(fileName)] ?? []), fileName];
+  const run = spawnSync(program, parameters, { encoding: "utf8", timeout: RUN_TIMEOUT_MS });
   return run.status === 0 ? run.stdout : undefined;
 }
 

@@ -11,7 +11,15 @@ serveur MCP pour les agents IA. Ses règles sont simples et prévisibles (aucune
 s'explique et donne le même résultat à chaque fois. Ce n'est **pas** un outil pour cacher qu'un code vient
 d'une IA : son but est un code qu'une personne peut lire, comprendre et maintenir.
 
-**Langages :** Python, JavaScript, TypeScript, Ruby (et vues ERB), Java, C#, PHP, Go.
+**Langages :** Python, JavaScript, TypeScript, Ruby (et vues ERB), Java, C#, PHP, Go, C, C++, MQL5, Rust, Kotlin, Swift.
+En Rust, Kotlin et Swift, toutes les vérifications marchent, mais seuls les commentaires inutiles sont corrigés tout seuls.
+
+## Vos IA lisent le diagnostic
+
+Cliquez une fois sur **Connect** dans l'onglet *Project*. HumanReadable tient alors à jour `.humanreadable/diagnosis.md`
+(quels fichiers, pourquoi, comment les corriger) et ajoute une courte note dans `AGENTS.md`, `CLAUDE.md` et `GEMINI.md`,
+les fichiers que Claude Code, Codex, Gemini et Copilot lisent d'eux-mêmes. Le diagnostic reste hors de git, et
+*Disconnect* retire la note.
 
 ## Règles
 

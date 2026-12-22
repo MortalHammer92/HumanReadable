@@ -8,6 +8,7 @@ import { analyzableSource, analyzeSource, fixSource, hasSyntaxError, LANGUAGES, 
 const SAMPLES = path.join(__dirname, "samples");
 const CODE_SAMPLES = [
   "finder.py", "finder.rb", "finder.js", "finder.ts", "finder.tsx", "Finder.java", "Finder.cs", "finder.php", "finder.go",
+  "finder.c", "finder.cpp", "finder.mq5", "finder.rs", "Finder.kt", "Finder.swift",
 ];
 const VIEW_SAMPLE = "finder.html.erb";
 
@@ -34,7 +35,8 @@ describe("every language, from detection to correction", () => {
         expect(before).toContain(rule);
       }
       // The names and the numbers need a human (or an AI agent) to choose a good name.
-      expect([...new Set(after)].sort()).toEqual(["HR003", "HR004"]);
+      const leftOut = languageFromFileName(sample)?.fixesLeftOut?.includes("nesting") ? ["HR002"] : [];
+      expect([...new Set(after)].sort()).toEqual([...leftOut, "HR003", "HR004"]);
       expect(broken).toBe(false);
     });
   }

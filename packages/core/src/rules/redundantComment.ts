@@ -18,7 +18,7 @@ const WHY_WORDS = new Set([
 ]);
 
 // Markers for tools (linters, type checkers…): such comments are instructions, not explanations.
-const TOOL_MARKERS = /(noqa|nolint|noinspection|rubocop|phpstan|psalm|phpcs|swiftlint|ktlint|clang-|mypy|isort|fmt:|go:|\+build|typed:|frozen_string|region\b|cspell|sourcemap|pylint|eslint|prettier|@ts-|type:|istanbul|nosec|pragma|http|https|coding[:=]|^!)/i;
+const TOOL_MARKERS = /(noqa|nolint|noinspection|rubocop|phpstan|psalm|phpcs|swiftlint|ktlint|clang-|mypy|isort|fmt:|go:|\+build|typed:|frozen_string|region\b|cspell|sourcemap|pylint|eslint|prettier|@ts-|type:|istanbul|nosec|pragma|http|https|coding[:=]|shellcheck|fallthrough|mark:|^[-/!])/i;
 
 // A Map, not an object: looking up the word "constructor" in an object finds JavaScript's own function.
 const NUMBER_WORDS = new Map([["0", "zero"], ["1", "one"], ["2", "two"], ["10", "ten"], ["100", "hundred"]]);

@@ -49,7 +49,9 @@ export interface Issue {
   fix?: Fix;
 }
 
-export type LanguageId = "python" | "javascript" | "typescript" | "tsx" | "ruby" | "erb" | "java" | "csharp" | "php" | "go";
+export type LanguageId =
+  | "python" | "javascript" | "typescript" | "tsx" | "ruby" | "erb" | "java" | "csharp" | "php" | "go"
+  | "c" | "cpp" | "mql5" | "rust" | "kotlin" | "swift";
 
 /** What a declared name stands for. It changes which names are acceptable and how the advice is worded. */
 export type NameKind = "function" | "class" | "variable" | "parameter" | "loop";
@@ -65,6 +67,8 @@ export interface DeclarationSite {
   nodeType: string;
   /** Field holding the name or the destructuring pattern. Without a field, the node's own children are used. */
   field?: string;
+  /** Without a field, only the children of these types are used. */
+  childTypes?: string[];
   kind: NameKind;
   /** Field holding the assigned value: if it is a function, the name is judged as a function name. */
   valueField?: string;
@@ -108,6 +112,8 @@ export interface LanguageSpec {
   namingStyle: "snake_case" | "camelCase";
   /** Other styles accepted for some kinds of names, e.g. PascalCase React components in JavaScript. */
   extraNamingStyles?: Partial<Record<NameKind, NameStyle[]>>;
+  /** Start of a name that says where it lives, like `m_` in C++: the naming style begins after it. */
+  namePrefix?: RegExp;
   /** Names fixed by a framework, whatever their style: `setUp` in Python's unittest. */
   imposedNames?: string[];
   /** Node types of number literals. */
@@ -116,15 +122,18 @@ export interface LanguageSpec {
   numberWrapperTypes: string[];
   /**
    * Places where a number gets a name right away, e.g. `VAT_RATE = 0.2` or `round(x, digits=2)`.
-   * Without a field, anything inside the node counts as named (C#'s `= 0.2` clause).
+   * Without a field, anything inside the node counts as named (C#'s `= 0.2` clause); with `isLabeled`,
+   * only when something else stands before it (Kotlin's `size = 12` argument).
    */
-  namedValueSites: { nodeType: string; field?: string }[];
+  namedValueSites: { nodeType: string; field?: string; isLabeled?: boolean }[];
   /** Nodes that hold types, not values, e.g. the TypeScript literal type in `type Level = 1 | 2`. */
   typeContextTypes: string[];
   /** Node types of comments. */
   commentTypes: string[];
   /** How a one-line comment starts (`#`, `//`). Block comments and doc comments are left alone. */
   lineCommentPrefix: string;
+  /** Automatic fixes that HumanReadable cannot prove in this language yet: the issues are shown, a person or an AI fixes them. */
+  fixesLeftOut?: ("names" | "nesting")[];
 }
 
 export interface RuleContext {

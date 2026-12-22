@@ -146,7 +146,7 @@ function localOccurrences({ node: declared, kind }: DeclaredName, newName: strin
 
 /** Renames a local variable in every function of the file that has one with this name. */
 function localRenameFix(sameNames: readonly DeclaredName[], newName: string, language: LanguageSpec): Fix | undefined {
-  if (language.template) {
+  if (language.template || language.fixesLeftOut?.includes("names")) {
     return undefined;
   }
   const occurrences = new Map<string, CodeNode>();
@@ -179,15 +179,16 @@ function namesByText(root: CodeNode, language: LanguageSpec): Map<string, Declar
 
 /** The issue of a name declared once or more, or undefined when its style is fine. */
 function namingIssue(sameNames: readonly DeclaredName[], language: LanguageSpec, profile?: StyleProfile): Issue | undefined {
+  const styleOf = (node: CodeNode): ReturnType<typeof nameStyle> => nameStyle(language.namePrefix ? node.text.replace(language.namePrefix, "") : node.text);
   const misnamed = sameNames.find(({ node, kind }) => {
-    const style = nameStyle(node.text);
+    const style = styleOf(node);
     return style === "mixed" || (style !== undefined && !expectedStyles(kind, language, profile).includes(style));
   });
   if (!misnamed || (language.imposedNames ?? []).includes(misnamed.node.text)) {
     return undefined;
   }
   const { node, kind } = misnamed;
-  const style = nameStyle(node.text);
+  const style = styleOf(node);
   const [main] = expectedStyles(kind, language, profile) as [NameStyle];
   const betterName = convertName(node.text, main);
   const written = style === "mixed" ? "mixes several styles" : `is written in ${style}`;

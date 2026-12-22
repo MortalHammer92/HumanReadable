@@ -14,6 +14,10 @@
   that cannot be proven is refused. Checked on the Python and Go standard libraries, and on programs written to break it.
 - Your AIs read the diagnosis by themselves: "Connect" adds a note to AGENTS.md, CLAUDE.md and GEMINI.md, and
   `.humanreadable/diagnosis.md` says which files, why and how to fix them, always up to date.
+- C, C++, MQL5, Rust, Kotlin and Swift. Nesting is fixed automatically in C, C++ and MQL5; in Rust, Kotlin and Swift
+  only redundant comments are, until the other fixes can be tested there.
+- The cleanup plan no longer calls a file "safe to remove" in languages whose files are used without being imported
+  by name (Go, Java, C#, PHP, C…).
 - A folder can be left out of the analysis from the map of the project.
 - The cleanup plan reads the settings and data files one at a time, so large projects no longer run out of memory.
 - HumanReadable icon at the top right of the editor: opens the panel.

@@ -11,7 +11,14 @@ agents. Its rules are simple and predictable (no AI inside): every warning expla
 same result every time. It is **not** a tool to hide that code was written by an AI: its goal is code a
 person can read, understand and maintain.
 
-**Languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go.
+**Languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go, C, C++, MQL5, Rust, Kotlin, Swift.
+Rust, Kotlin and Swift get every check, but only redundant comments are fixed for you in these three.
+
+## Your AIs read the diagnosis
+
+Click **Connect** in the *Project* tab, once. HumanReadable then keeps `.humanreadable/diagnosis.md` up to date (which
+files, why, how to fix them) and adds a short note to `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`, the files that Claude
+Code, Codex, Gemini and Copilot read by themselves. The diagnosis stays out of git, and *Disconnect* removes the note.
 
 ## Rules
 

@@ -74,7 +74,8 @@ function collectNamesAtSite(node: CodeNode, site: DeclarationSite, language: Lan
   const assignedValue = site.valueField ? node.childForFieldName(site.valueField) : null;
   const holdsFunction = assignedValue !== null && language.functionTypes.includes(assignedValue.type);
   const kind: NameKind = holdsFunction ? "function" : site.kind;
-  const targets = site.field ? [node.childForFieldName(site.field)] : node.namedChildren;
+  const isTarget = (child: CodeNode): boolean => site.childTypes?.includes(child.type) ?? true;
+  const targets = site.field ? [node.childForFieldName(site.field)] : node.namedChildren.filter(isTarget);
   for (const target of targets) {
     if (target) {
       collectNamesIn(target, kind, language, names);
@@ -240,7 +241,7 @@ export function createVagueNameRule(allowedNames: readonly string[] = []): Rule 
       const reported = new Set<string>();
       for (const { node, kind } of collectDeclaredNames(root, language)) {
         const scopeKey = `${nodeKey(owner(node, language))}/${node.text}`;
-        if (reported.has(scopeKey)) {
+        if (reported.has(scopeKey) || language.imposedNames?.includes(node.text)) {
           continue;
         }
         const message = explainVagueName(node.text, kind, language, {

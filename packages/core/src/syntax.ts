@@ -29,6 +29,15 @@ function functionNameNode(node: CodeNode): CodeNode | null {
   if (ownName) {
     return ownName;
   }
+  // C and C++ wrap the name in declarators; Kotlin puts it first, without saying that it is the name.
+  let declarator = node.childForFieldName("declarator");
+  while (declarator?.childForFieldName("declarator")) {
+    declarator = declarator.childForFieldName("declarator");
+  }
+  const kotlinName = node.type === "function_declaration" ? node.namedChildren.find((child) => child.type === "simple_identifier") : undefined;
+  if (declarator?.type.endsWith("identifier") || kotlinName) {
+    return declarator ?? kotlinName ?? null;
+  }
   const parent = node.parent;
   const nameField = parent ? NAMING_PARENTS[parent.type] : undefined;
   return parent && nameField ? parent.childForFieldName(nameField) : null;

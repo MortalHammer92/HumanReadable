@@ -119,6 +119,11 @@ function importedFiles(project: CleanupInput): { used: Set<string>; anyDynamic: 
   return { used, anyDynamic };
 }
 
+/** Only Python and JavaScript name the files they use: elsewhere, a file nobody imports is often used all the same. */
+function namesItsFiles(language: LanguageSpec): boolean {
+  return ["python", "javascript", "typescript", "tsx"].includes(language.id);
+}
+
 /** `cart` for shop/cart.test.ts: the name other files would use for it. */
 function stemOf(fileName: string): string {
   return path.basename(fileName).replace(/\..*$/, "");
@@ -135,7 +140,7 @@ function unusedFiles(project: CleanupInput, words: Map<string, number>): Cleanup
     const relativePath = relative(project.root, file.fileName);
     const stem = stemOf(file.fileName);
     const named = (words.get(stem) ?? 0) > 0;
-    const loadedByConvention = CONVENTION_FOLDERS.test(relativePath) || file.language.id === "ruby" || file.language.id === "erb";
+    const loadedByConvention = CONVENTION_FOLDERS.test(relativePath) || !namesItsFiles(file.language);
     const confidence: Confidence = loadedByConvention ? "check" : anyDynamic || named ? "probable" : "safe";
     const why = loadedByConvention
       ? "no file imports it, but files in this folder or language are often loaded by a framework or run directly"
@@ -231,7 +236,7 @@ function functionItem(found: TopLevelFunction, file: SourceFile, lines: string[]
 async function functionsToCheck(project: CleanupInput): Promise<FunctionToCheck[]> {
   const toCheck: FunctionToCheck[] = [];
   for (const file of project.sourceFiles) {
-    const supported = (file.language.id === "python" || file.language.namingStyle === "camelCase") && !isTestFile(file.fileName);
+    const supported = namesItsFiles(file.language) && !isTestFile(file.fileName);
     if (!supported) {
       continue;
     }

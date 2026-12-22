@@ -14,9 +14,10 @@ const ATOMIC_EXPRESSIONS = new Set([
 ]);
 // Operators that bind tighter than `and`/`&&` in every language covered.
 const TIGHT_OPERATORS = new Set(["==", "!=", "===", "!==", "<", ">", "<=", ">=", "+", "-", "*", "/", "%", "&&"]);
+const CONDITION_WRAPPERS = new Set(["parenthesized_expression", "condition", "condition_clause"]);
 const COMPARISONS = new Set(["comparison_operator", "binary_expression", "binary"]);
 
-const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement"]);
+const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement", "for_range_loop"]);
 // Ruby loops and blocks (`each do … end`): `next` skips to the next item in all of them.
 const RUBY_LOOP_TYPES = new Set(["do_block", "block", "while", "until", "for"]);
 const RUBY_LOOP_BODIES = new Set(["body_statement", "block_body", "do"]);
@@ -26,7 +27,7 @@ const BRACE_BLOCKS = new Set(["block", "statement_block", "compound_statement"])
 type Family = "python" | "javascript" | "ruby" | "go";
 
 function familyOf(language: LanguageSpec): Family | undefined {
-  if (language.template) {
+  if (language.template || language.fixesLeftOut?.includes("nesting")) {
     // In templates, code is split across tags: moving it around could break the markup.
     return undefined;
   }
@@ -40,14 +41,30 @@ function familyOf(language: LanguageSpec): Family | undefined {
 /** The condition of an `if`, without the parentheses JavaScript puts around it. */
 function conditionOf(ifNode: CodeNode): CodeNode | null {
   const condition = ifNode.childForFieldName("condition");
-  // Java wraps the condition in a `condition` node that holds the parentheses.
-  if ((condition?.type === "parenthesized_expression" || condition?.type === "condition") && condition.namedChildren.length === 1) {
+  // Java and C++ wrap the condition in a node of their own that holds the parentheses.
+  if (condition && CONDITION_WRAPPERS.has(condition.type) && condition.namedChildren.length === 1) {
     return condition.namedChildren[0] ?? null;
   }
   return condition;
 }
 
+/** True when a condition may hold a C macro: what it stands for can be `a || b`, without parentheses. */
+function mayHoldMacro(condition: CodeNode): boolean {
+  let root = condition;
+  while (root.parent) {
+    root = root.parent;
+  }
+  if (root.type !== "translation_unit") {
+    return false;
+  }
+  const isMacro = (name: string): boolean => /^[A-Z_][A-Z0-9_]*$/.test(name) || new RegExp(`#[ \\t]*define[ \\t]+${name}\\b`).test(root.text);
+  return [...namesIn(condition)].some(isMacro);
+}
+
 function needsParentheses(condition: CodeNode, family: Family): boolean {
+  if (mayHoldMacro(condition)) {
+    return true;
+  }
   if (ATOMIC_EXPRESSIONS.has(condition.type)) {
     return false;
   }
@@ -66,12 +83,17 @@ function negated(condition: CodeNode, family: Family): string {
   if (family === "python") {
     return `not ${grouped(condition, family)}`;
   }
-  return ATOMIC_EXPRESSIONS.has(condition.type) ? `!${condition.text}` : `!(${condition.text})`;
+  return ATOMIC_EXPRESSIONS.has(condition.type) && !mayHoldMacro(condition) ? `!${condition.text}` : `!(${condition.text})`;
 }
 
-/** Go's `if value, ok := find(); ok` declares names for its body: the condition cannot be moved alone. */
-function declaresNames(ifNode: CodeNode): boolean {
-  return ifNode.childForFieldName("initializer") !== null;
+/**
+ * Go's `if value, ok := find(); ok` and C++'s `if (int* place = find())` declare names for their body: the
+ * condition cannot be moved alone. C++'s `if constexpr` is another kind of `if`, not to be mixed either.
+ */
+function isSpecialIf(ifNode: CodeNode): boolean {
+  const condition = ifNode.childForFieldName("condition");
+  const declares = [condition, ...(condition?.namedChildren ?? [])].some((part) => /declaration|init_statement/.test(part?.type ?? ""));
+  return ifNode.childForFieldName("initializer") !== null || declares || /^if\s+(constexpr|consteval)\b/.test(ifNode.text);
 }
 
 function namesIn(node: CodeNode): Set<string> {
@@ -163,7 +185,7 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
   if (outer.type !== inner.type || !hasNoAlternative(outer) || !hasNoAlternative(inner)) {
     return undefined;
   }
-  if (declaresNames(outer) || declaresNames(inner) || holdsMultilineText(outer)) {
+  if (isSpecialIf(outer) || isSpecialIf(inner) || holdsMultilineText(outer)) {
     return undefined;
   }
   // Ruby's `then` block starts right after the condition, so look at its first statement instead.
@@ -217,7 +239,7 @@ export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix
   if (loopHasElse || !hasNoAlternative(ifNode) || bodyOf(loop)?.namedChildren.length !== 1 || !first || !last) {
     return undefined;
   }
-  if (declaresNames(ifNode) || holdsMultilineText(ifNode) || hidesNamesOf(condition, statements, language)) {
+  if (isSpecialIf(ifNode) || holdsMultilineText(ifNode) || hidesNamesOf(condition, statements, language)) {
     return undefined;
   }
   if (first.startPosition.row === ifNode.startPosition.row || !keepsEveryComment(ifNode, first.startPosition, last.endPosition, language)) {

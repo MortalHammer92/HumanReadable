@@ -8,7 +8,7 @@ export const DEFAULT_ALLOWED_NUMBERS: readonly number[] = [-1, 0, 1, 2, 10, 100]
 
 /** Reads the value of a number literal, with its minus sign if it has one. */
 function readSignedNumber(literal: CodeNode, outermost: CodeNode): number {
-  const digits = literal.text.replace(/_/g, "");
+  const digits = literal.text.replace(/[_']/g, "").replace(/[iuf](8|16|32|64|128|size)$/, "");
   // Type suffixes such as 10L, 2.0f, 9.99m or 3n do not change the value (hex digits are kept).
   const plain = /^0x/i.test(digits) ? digits : digits.replace(/[lLjJnNfFdDmMuU]+$/, "");
   const magnitude = Number(plain);
@@ -24,6 +24,15 @@ function outermostWrapper(literal: CodeNode, language: LanguageSpec): CodeNode {
   return current;
 }
 
+/** The number with its minus sign and parentheses, but not the other numbers of a list like `return -1, 5`. */
+function writtenNumber(literal: CodeNode, language: LanguageSpec): CodeNode {
+  let current = literal;
+  while (current.parent && language.numberWrapperTypes.includes(current.parent.type) && current.parent.namedChildren.length === 1) {
+    current = current.parent;
+  }
+  return current;
+}
+
 /** True when the number is given a name right where it appears: `VAT_RATE = 0.2`, `round(x, digits=2)`. */
 function isNamedOnTheSpot(placed: CodeNode, language: LanguageSpec): boolean {
   const parent = placed.parent;
@@ -31,7 +40,10 @@ function isNamedOnTheSpot(placed: CodeNode, language: LanguageSpec): boolean {
     return false;
   }
   return language.namedValueSites.some(
-    (site) => site.nodeType === parent.type && (site.field === undefined || sameNode(parent.childForFieldName(site.field), placed)),
+    (site) =>
+      site.nodeType === parent.type &&
+      (site.field === undefined || sameNode(parent.childForFieldName(site.field), placed)) &&
+      (!site.isLabeled || parent.namedChildren.length > 1),
   );
 }
 
@@ -68,11 +80,12 @@ export function createMagicNumberRule(allowedNumbers: readonly number[] = DEFAUL
           continue;
         }
         const placed = outermostWrapper(node, language);
-        const signedNumber = readSignedNumber(node, placed);
+        const written = writtenNumber(node, language);
+        const signedNumber = readSignedNumber(node, written);
         if (allowed.has(signedNumber) || isNamedOnTheSpot(placed, language) || isInTypeContext(node, language)) {
           continue;
         }
-        const shown = placed.text;
+        const shown = written.text;
         issues.push({
           ruleId: MAGIC_NUMBER_RULE_ID,
           ruleName: "magic-number",
@@ -80,8 +93,8 @@ export function createMagicNumberRule(allowedNumbers: readonly number[] = DEFAUL
           message:
             `The number ${shown} has no name: a reader cannot tell what it stands for. ` +
             `Store it in a constant with a clear name (for example VAT_RATE = 0.2) and use the constant here.`,
-          start: placed.startPosition,
-          end: placed.endPosition,
+          start: written.startPosition,
+          end: written.endPosition,
         });
       }
       return issues;

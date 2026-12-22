@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { MORE_LANGUAGES } from "./moreLanguages";
 import type { DeclarationSite, LanguageSpec } from "./types";
 
 // "function" is the name older JavaScript grammars use for function expressions;
@@ -360,6 +361,7 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     elseIfWrapperTypes: ["else_clause"],
     ...JAVASCRIPT_NAMING,
   },
+  ...MORE_LANGUAGES,
 ];
 
 /** Finds the language of a file from its extension, or returns undefined if it is not supported. */
@@ -376,11 +378,12 @@ export function languageFromFileName(fileName: string): LanguageSpec | undefined
 }
 
 // Test files by the usual conventions: a tests/, __tests__/ or spec/ folder, `*.test.ts`,
-// `*.spec.js`, `test_*.py`, `*_test.py`, `*_spec.rb` or `*_test.rb`.
+// `*.spec.js`, `test_*.py`, `*_test.go`, `*_spec.rb`, `CartTest.java`…
 const TEST_FILE_PATTERN =
-  /(^|[\\/])(tests?|__tests__|spec)[\\/]|\.(test|spec)\.[^.\\/]+$|(^|[\\/])test_[^\\/]*\.py$|_(test|spec)\.(py|rb)$/i;
+  /(^|[\\/])(tests?|__tests__|spec)[\\/]|\.(test|spec)\.[^.\\/]+$|(^|[\\/])test_[^\\/]*\.py$|_(test|spec)\.[a-z]+$/i;
+const TEST_CLASS_PATTERN = /[a-z0-9]Tests?\.(java|kt|cs|swift|php)$/;
 
 /** True when a file holds tests rather than application code. */
 export function isTestFile(fileName: string): boolean {
-  return TEST_FILE_PATTERN.test(fileName);
+  return TEST_FILE_PATTERN.test(fileName) || TEST_CLASS_PATTERN.test(fileName);
 }
