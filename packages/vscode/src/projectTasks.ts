@@ -6,10 +6,13 @@ import {
   analyzeProject,
   applySafeFixesInCommit,
   findConfig,
+  gitIgnoredFiles,
   isIgnored,
   languageFromFileName,
   planCleanup,
   readOtherFiles,
+  type CleanupItem,
+  type ProjectReport,
   type SourceFile,
 } from "@humanreadable/core";
 import type { WorkerReply, WorkerRequest } from "./projectAnalyzer";
@@ -32,19 +35,36 @@ async function saveCache(cache: AnalysisCache, cacheFile: string): Promise<void>
   cache.markSaved();
 }
 
-async function readSourceFiles(fileNames: readonly string[]): Promise<SourceFile[]> {
-  const files: SourceFile[] = [];
-  for (const fileName of fileNames) {
+export type ReportProgress = (done: number, total: number) => void;
+
+// Often enough for a lively counter, rarely enough to cost nothing.
+const PROGRESS_STEP = 50;
+
+/** Reads the source files one at a time, so that a large project never has to fit in memory. */
+async function* readSourceFiles(fileNames: readonly string[], reportProgress?: ReportProgress): AsyncGenerator<SourceFile> {
+  for (const [position, fileName] of fileNames.entries()) {
+    if (position % PROGRESS_STEP === 0) {
+      reportProgress?.(position, fileNames.length);
+    }
     const language = languageFromFileName(fileName);
-    if (language) {
-      // A file deleted since it was listed is simply left out.
-      const source = await fs.readFile(fileName, "utf8").catch(() => undefined);
-      if (source !== undefined) {
-        files.push({ fileName, source, language });
-      }
+    // A file deleted since it was listed is simply left out.
+    const source = language ? await fs.readFile(fileName, "utf8").catch(() => undefined) : undefined;
+    if (language && source !== undefined) {
+      yield { fileName, source, language };
     }
   }
-  return files;
+}
+
+/** The files written for the project: what .gitignore leaves out is installed or generated. */
+async function ownFiles(root: string, fileNames: readonly string[]): Promise<string[]> {
+  const ignored = await gitIgnoredFiles(root, fileNames);
+  return fileNames.filter((fileName) => !ignored.has(fileName));
+}
+
+/** The report without the text of the fixes, which the project view does not use: much lighter to send. */
+function withoutFixes(report: ProjectReport): ProjectReport {
+  const files = report.files.map((file) => ({ ...file, issues: file.issues.map((issue) => ({ ...issue, fix: undefined })) }));
+  return { ...report, files };
 }
 
 /** Does the work of each request: normally inside the worker thread, or in place while debugging. */
@@ -55,20 +75,30 @@ export class ProjectTasks {
     this.cacheLoading = loadCache(cacheFile);
   }
 
-  async answer(request: WorkerRequest): Promise<WorkerReply> {
-    const files = await readSourceFiles(request.fileNames);
+  async answer(request: WorkerRequest, reportProgress?: ReportProgress): Promise<WorkerReply> {
     if (request.task === "project") {
       const cache = await this.cacheLoading;
+      const files = readSourceFiles(await ownFiles(request.root, request.fileNames), reportProgress);
       const report = await analyzeProject(files, request.options, cache);
-      await saveCache(cache, this.cacheFile);
-      return { id: request.id, report };
+      // The cache only saves time: failing to write it must not hide the report.
+      await saveCache(cache, this.cacheFile).catch((error: unknown) => console.error("HumanReadable could not save its cache", error));
+      return { id: request.id, report: withoutFixes(report) };
     }
     if (request.task === "fix") {
+      const files = readSourceFiles(await ownFiles(request.root, request.fileNames));
       return { id: request.id, fixes: await applySafeFixesInCommit(request.root, files, request.options) };
     }
-    const config = await findConfig(request.root);
+    return { id: request.id, plan: await this.planCleanup(request.root, request.fileNames) };
+  }
+
+  /** The cleanup compares every file with every other, ignored files included: they may use the project's code. */
+  private async planCleanup(root: string, fileNames: readonly string[]): Promise<CleanupItem[]> {
+    const config = await findConfig(root);
     const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
-    const otherFiles = await readOtherFiles(request.root, isSkipped);
-    return { id: request.id, plan: await planCleanup({ root: request.root, sourceFiles: files, otherFiles }) };
+    const sourceFiles: SourceFile[] = [];
+    for await (const file of readSourceFiles(fileNames)) {
+      sourceFiles.push(file);
+    }
+    return planCleanup({ root, sourceFiles, otherFiles: await readOtherFiles(root, isSkipped) });
   }
 }

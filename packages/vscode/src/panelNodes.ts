@@ -31,7 +31,8 @@ const CLEANUP_ICONS: Record<CleanupItem["kind"], string> = {
 /** One row of the side panel, with the rows shown under it. */
 export interface PanelNode {
   row: vscode.TreeItem;
-  children: PanelNode[];
+  /** A function when the rows are only built once the user opens this one: a project can have thousands. */
+  children: PanelNode[] | (() => PanelNode[]);
   /** Set on issues that the panel can fix with one click. */
   fixTarget?: { uri: vscode.Uri; issue: Issue };
 }
@@ -111,7 +112,7 @@ function fileNode(file: FileReport): PanelNode {
   const row = new vscode.TreeItem(uri, vscode.TreeItemCollapsibleState.Collapsed);
   row.description = `${file.score}/100`;
   row.iconPath = vscode.ThemeIcon.File;
-  return { row, children: issuesByRule(uri, file.issues, false) };
+  return { row, children: () => issuesByRule(uri, file.issues, false) };
 }
 
 function folderNode(label: string, folderPath: string, folder: FolderContent): PanelNode {
@@ -126,7 +127,7 @@ function folderNode(label: string, folderPath: string, folder: FolderContent): P
   row.iconPath = vscode.ThemeIcon.Folder;
   const issueCount = files.reduce((sum, file) => sum + file.issues.length, 0);
   row.description = `${projectScore(files)}/100 · ${issueCount} ${issueCount === 1 ? "issue" : "issues"}`;
-  return { row, children: folderChildren(folderPath, folder) };
+  return { row, children: () => folderChildren(folderPath, folder) };
 }
 
 /** The subfolders and files of a folder, the ones with the lowest score first. */

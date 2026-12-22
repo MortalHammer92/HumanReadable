@@ -2,7 +2,10 @@ import * as inspector from "node:inspector";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import type { AnalyzeOptions, AppliedProjectFixes, CleanupItem, ProjectReport } from "@humanreadable/core";
-import { ProjectTasks } from "./projectTasks";
+import { ProjectTasks, type ReportProgress } from "./projectTasks";
+
+// Node gives a worker less memory than the main program: large projects need more. It is a limit, not a reservation.
+const WORKER_MEMORY_MB = 4096;
 
 /** What the worker needs to start: where the WebAssembly files and the saved cache are. */
 export interface WorkerSetup {
@@ -11,7 +14,7 @@ export interface WorkerSetup {
 }
 
 export type WorkerRequest =
-  | { id: number; task: "project"; fileNames: string[]; options: AnalyzeOptions }
+  | { id: number; task: "project"; root: string; fileNames: string[]; options: AnalyzeOptions }
   | { id: number; task: "cleanup"; root: string; fileNames: string[] }
   | { id: number; task: "fix"; root: string; fileNames: string[]; options: AnalyzeOptions };
 
@@ -20,12 +23,15 @@ export interface WorkerReply {
   report?: ProjectReport;
   plan?: CleanupItem[];
   fixes?: AppliedProjectFixes;
+  /** Sent several times before the result, during a long analysis. */
+  progress?: { done: number; total: number };
   error?: string;
 }
 
 interface PendingRequest {
   resolve(reply: WorkerReply): void;
   reject(error: Error): void;
+  reportProgress?: ReportProgress;
 }
 
 /**
@@ -40,8 +46,8 @@ export class ProjectAnalyzer {
 
   constructor(private readonly setup: WorkerSetup) {}
 
-  async analyze(fileNames: string[], options: AnalyzeOptions): Promise<ProjectReport> {
-    const reply = await this.send({ id: this.nextId++, task: "project", fileNames, options });
+  async analyze(root: string, fileNames: string[], options: AnalyzeOptions, reportProgress?: ReportProgress): Promise<ProjectReport> {
+    const reply = await this.send({ id: this.nextId++, task: "project", root, fileNames, options }, reportProgress);
     if (!reply.report) {
       throw new Error("the worker sent no report");
     }
@@ -59,30 +65,42 @@ export class ProjectAnalyzer {
     return reply.fixes ?? { refused: "the worker sent no result", fixedFiles: [] };
   }
 
-  private send(request: WorkerRequest): Promise<WorkerReply> {
+  private send(request: WorkerRequest, reportProgress?: ReportProgress): Promise<WorkerReply> {
     // VS Code's debugger (F5) keeps new worker threads paused: while debugging, work in place.
     if (inspector.url() !== undefined) {
       this.debugTasks ??= new ProjectTasks(this.setup.cacheFile);
-      return this.debugTasks.answer(request);
+      return this.debugTasks.answer(request, reportProgress);
     }
     const worker = this.worker ?? this.startWorker();
     return new Promise((resolve, reject) => {
-      this.pending.set(request.id, { resolve, reject });
+      this.pending.set(request.id, { resolve, reject, reportProgress });
       worker.postMessage(request);
     });
   }
 
   private startWorker(): Worker {
-    const worker = new Worker(path.join(__dirname, "projectWorker.js"), { workerData: this.setup });
+    const worker = new Worker(path.join(__dirname, "projectWorker.js"), {
+      workerData: this.setup,
+      resourceLimits: { maxOldGenerationSizeMb: WORKER_MEMORY_MB },
+    });
     worker.on("message", (reply: WorkerReply) => this.receive(reply));
     worker.on("error", (error) => this.stopAll(error));
-    worker.on("exit", () => this.stopAll(new Error("the analysis worker stopped")));
+    worker.on("exit", () => {
+      // A new worker may already have replaced this one: its requests must go on.
+      if (this.worker === worker) {
+        this.stopAll(new Error("the analysis worker stopped"));
+      }
+    });
     this.worker = worker;
     return worker;
   }
 
   private receive(reply: WorkerReply): void {
     const request = this.pending.get(reply.id);
+    if (reply.progress) {
+      request?.reportProgress?.(reply.progress.done, reply.progress.total);
+      return;
+    }
     this.pending.delete(reply.id);
     if (reply.error) {
       request?.reject(new Error(reply.error));

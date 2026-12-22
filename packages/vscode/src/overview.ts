@@ -9,6 +9,8 @@ const NONCE_BYTES = 16;
 export interface OverviewState {
   openFile?: { name: string; score: number; issueCount: number };
   project?: { score: number; fileCount: number; issueTotal: number; skippedCount: number; ruleCounts: { title: string; count: number }[] };
+  /** What the project analysis is doing, until its first result. */
+  projectStatus?: string;
   changedOnly: boolean;
 }
 
@@ -82,9 +84,9 @@ const SCRIPT = `
     svg.append(element("text", { x: 42, y: 49, "text-anchor": "middle", class: "number" }, score === undefined ? "–" : String(score)));
     target.replaceChildren(svg, element("div", { class: "caption" }, caption));
   }
-  function bars(project) {
+  function bars(project, status) {
     const target = document.getElementById("bars");
-    if (!project) { target.className = "muted"; target.textContent = "Analyzing the project…"; return; }
+    if (!project) { target.className = "muted"; target.textContent = status ? "Project: " + status : "Analyzing the project…"; return; }
     const counts = project.ruleCounts.filter((rule) => rule.count > 0);
     if (counts.length === 0) { target.className = "muted"; target.textContent = "No issue: every file is clean."; return; }
     const highest = Math.max(...counts.map((rule) => rule.count));
@@ -103,9 +105,9 @@ const SCRIPT = `
     const project = state.project;
     const scope = state.changedOnly ? "Changed files" : "Project";
     const skipped = project && project.skippedCount > 0 ? " · " + project.skippedCount + " left out" : "";
-    ring(document.getElementById("project-ring"), project?.score, project ? scope + " · " + project.fileCount + " files" + skipped : scope + " · analyzing…");
+    ring(document.getElementById("project-ring"), project?.score, project ? scope + " · " + project.fileCount + " files" + skipped : scope + " · " + (state.projectStatus || "analyzing…"));
     document.getElementById("changed-only").checked = state.changedOnly;
-    bars(project);
+    bars(project, state.projectStatus);
   });
   document.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-command]");

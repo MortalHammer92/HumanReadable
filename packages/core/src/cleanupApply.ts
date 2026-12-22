@@ -10,7 +10,8 @@ import { hasSyntaxError } from "./parser";
 const TEXT_FILE = /\.(json|ya?ml|toml|cfg|ini|md|txt|html?|xml|sh|bat|ps1|cmd)$|(^|[\\/])(Dockerfile|Procfile|Makefile)$/i;
 // Never read: such files may hold passwords or keys.
 const SECRET_FILE = /(^|[\\/])\.env(\.|$)|\.(pem|key)$/i;
-const MAX_TEXT_BYTES = 1_000_000;
+// Settings and documents are small: a larger text file is data, and reading thousands of them would fill the memory.
+const MAX_TEXT_BYTES = 200_000;
 export const CLEANUP_COMMIT_MESSAGE = "Remove unused code found by HumanReadable";
 
 /** The files that are not code: data files, and the text of settings and scripts that may mention code. */

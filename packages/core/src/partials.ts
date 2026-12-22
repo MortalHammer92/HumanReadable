@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import type { SourceFile } from "./duplicates";
+import { addToList, listOthers, type SourceFile } from "./duplicates";
 import type { Issue, TextEdit } from "./types";
 
 export const DUPLICATE_MARKUP_RULE_ID = "HR104";
@@ -43,7 +43,7 @@ export function findRepeatedMarkup(views: readonly SourceFile[]): MarkupCopy[][]
         continue;
       }
       const key = window.join("\n");
-      startsByWindow.set(key, [...(startsByWindow.get(key) ?? []), { fileName, row }]);
+      addToList(startsByWindow, key, { fileName, row });
     }
   }
   const groups: MarkupCopy[][] = [];
@@ -71,17 +71,17 @@ export function duplicateMarkupIssues(views: readonly SourceFile[]): Map<string,
   const issuesByFile = new Map<string, Issue[]>();
   for (const group of findRepeatedMarkup(views)) {
     for (const copy of group) {
-      const others = group.filter((other) => !sameBlock(other, copy)).map((other) => `${path.basename(other.fileName)} (line ${other.firstRow + 1})`);
+      const others = listOthers(group, copy, (other) => `${path.basename(other.fileName)} (line ${other.firstRow + 1})`);
       const lineTotal = copy.lastRow - copy.firstRow + 1;
       const issue: Issue = {
         ruleId: DUPLICATE_MARKUP_RULE_ID,
         ruleName: "duplicate-markup",
         severity: "warning",
-        message: `These ${lineTotal} lines are repeated in ${others.join(", ")}. Move them into a partial and render it from every place.`,
+        message: `These ${lineTotal} lines are repeated in ${others}. Move them into a partial and render it from every place.`,
         start: { row: copy.firstRow, column: 0 },
         end: { row: copy.lastRow, column: Number.MAX_SAFE_INTEGER },
       };
-      issuesByFile.set(copy.fileName, [...(issuesByFile.get(copy.fileName) ?? []), issue]);
+      addToList(issuesByFile, copy.fileName, issue);
     }
   }
   return issuesByFile;

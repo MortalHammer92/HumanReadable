@@ -11,7 +11,8 @@ if (setup.wasmFolder) {
 const tasks = new ProjectTasks(setup.cacheFile);
 
 parentPort?.on("message", (request: WorkerRequest) => {
-  tasks.answer(request).then(
+  const reportProgress = (done: number, total: number): void => parentPort?.postMessage({ id: request.id, progress: { done, total } });
+  tasks.answer(request, reportProgress).then(
     (reply) => parentPort?.postMessage(reply),
     (error: unknown) => parentPort?.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) }),
   );

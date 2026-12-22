@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { withSyntaxTree } from "./parser";
 import { functionHeaderRange, functionName, lineCount, walk } from "./syntax";
@@ -41,7 +42,8 @@ function fingerprint(functionNode: CodeNode, language: LanguageSpec): string {
       tokens.push(node.type);
     }
   }
-  return `${language.id}|${tokens.join(" ")}`;
+  // Only equality matters: a short hash keeps the memory of a large project small.
+  return `${language.id}|${createHash("sha1").update(tokens.join(" ")).digest("base64")}`;
 }
 
 /** A function's fingerprint, and where the function is. */
@@ -59,6 +61,34 @@ export async function functionFingerprints(file: SourceFile, minLines: number = 
     }
     return found;
   });
+}
+
+// A message names a few other copies at most: with thousands of copies, listing them all would be unreadable.
+const MAX_LISTED_COPIES = 3;
+
+/** "a, b, c and 12 more": the first copies other than `own`, then how many are left. */
+export function listOthers<Copy>(copies: readonly Copy[], own: Copy, describe: (copy: Copy) => string): string {
+  const listed: string[] = [];
+  for (const copy of copies) {
+    if (listed.length === MAX_LISTED_COPIES) {
+      break;
+    }
+    if (copy !== own) {
+      listed.push(describe(copy));
+    }
+  }
+  const left = copies.length - 1 - listed.length;
+  return listed.join(", ") + (left > 0 ? ` and ${left} more` : "");
+}
+
+/** Adds to the list kept for `key`, creating the list the first time. */
+export function addToList<Key, Member>(lists: Map<Key, Member[]>, key: Key, member: Member): void {
+  const existing = lists.get(key);
+  if (existing) {
+    existing.push(member);
+  } else {
+    lists.set(key, [member]);
+  }
 }
 
 function describeCopy(copy: FunctionCopy, fromFile: string): string {
@@ -83,13 +113,13 @@ export async function findDuplicateFunctions(
 }
 
 function duplicateIssue(copy: FunctionCopy, copies: readonly FunctionCopy[]): Issue {
-  const others = copies.filter((other) => other !== copy).map((other) => describeCopy(other, copy.fileName));
+  const others = listOthers(copies, copy, (other) => describeCopy(other, copy.fileName));
   return {
     ruleId: DUPLICATE_CODE_RULE_ID,
     ruleName: "duplicate-code",
     severity: "warning",
     message:
-      `"${copy.name}" has the same code as ${others.join(", ")}: only names and values differ. ` +
+      `"${copy.name}" has the same code as ${others}: only names and values differ. ` +
       "Keep one version and call it from every place, so a fix only has to be made once.",
     ...copy.range,
   };
@@ -99,7 +129,7 @@ function duplicateIssue(copy: FunctionCopy, copies: readonly FunctionCopy[]): Is
 export function duplicateIssues(fingerprintsByFile: readonly (readonly FunctionFingerprint[])[]): Map<string, Issue[]> {
   const copiesByFingerprint = new Map<string, FunctionCopy[]>();
   for (const [print, copy] of fingerprintsByFile.flat()) {
-    copiesByFingerprint.set(print, [...(copiesByFingerprint.get(print) ?? []), copy]);
+    addToList(copiesByFingerprint, print, copy);
   }
   const issuesByFile = new Map<string, Issue[]>();
   for (const copies of copiesByFingerprint.values()) {
@@ -107,7 +137,7 @@ export function duplicateIssues(fingerprintsByFile: readonly (readonly FunctionF
       continue;
     }
     for (const copy of copies) {
-      issuesByFile.set(copy.fileName, [...(issuesByFile.get(copy.fileName) ?? []), duplicateIssue(copy, copies)]);
+      addToList(issuesByFile, copy.fileName, duplicateIssue(copy, copies));
     }
   }
   return issuesByFile;

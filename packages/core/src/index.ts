@@ -28,7 +28,7 @@ export { agentReport, toAgentTasks } from "./agent";
 export { cleanupChanges, planCleanup } from "./cleanup";
 export { applySafeCleanup, CLEANUP_COMMIT_MESSAGE, readOtherFiles } from "./cleanupApply";
 export type { AppliedCleanup } from "./cleanupApply";
-export { changedFiles, gitNotReady } from "./git";
+export { changedFiles, gitIgnoredFiles, gitNotReady } from "./git";
 export { applySafeFixesInCommit, FIX_COMMIT_MESSAGE } from "./projectFix";
 export type { AppliedProjectFixes } from "./projectFix";
 export { findAllFiles, IGNORED_DIRECTORIES } from "./files";

@@ -7,6 +7,8 @@
 - Fix the whole project in one git commit, from VS Code.
 - Large projects: analysis in a worker thread, results cached between sessions, only changed files analyzed
   again; generated, minified and very large files are left out (also on the command line).
+- Projects of thousands of files: files are read one at a time, messages name three copies at most, files left
+  out by `.gitignore` are skipped, and the panel shows how far the first analysis is.
 - HumanReadable icon at the top right of the editor: opens the side panel.
 - Ruby loops and blocks can be flattened with `next unless`, and PHP loops with `continue`.
 - Fixes keep Windows line endings (CRLF). Every language is tested from detection to correction.

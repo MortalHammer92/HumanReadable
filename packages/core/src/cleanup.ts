@@ -205,11 +205,37 @@ function mentions(text: string, name: string): boolean {
   return new RegExp(`(^|[^\\w])${escaped}([^\\w]|$)`).test(text);
 }
 
+function wordsIn(name: string): string[] {
+  return name.match(/\w+/g) ?? [];
+}
+
+/**
+ * The names that at least one text mentions. An index of the words of each text avoids searching
+ * every text for every name, which would take hours with thousands of data files.
+ */
+function mentionedNames(names: readonly string[], texts: readonly string[]): Set<string> {
+  const textsByWord = new Map<string, Set<number>>(names.flatMap(wordsIn).map((word) => [word, new Set<number>()]));
+  texts.forEach((text, position) => {
+    for (const word of wordsIn(text)) {
+      textsByWord.get(word)?.add(position);
+    }
+  });
+  const isMentioned = (name: string): boolean => {
+    const places = wordsIn(name).map((word) => textsByWord.get(word) ?? new Set<number>());
+    const [rarest, ...others] = places.sort((first, second) => first.size - second.size);
+    return [...(rarest ?? [])].some((position) => others.every((other) => other.has(position)) && mentions(texts[position] ?? "", name));
+  };
+  return new Set(names.filter(isMentioned));
+}
+
 /** Data files whose name appears in no code or settings file. They are never deleted, only shown. */
-function unreferencedData(project: CleanupInput, allText: string): CleanupItem[] {
-  return project.otherFiles
-    .filter((file) => DATA_EXTENSIONS.has(path.extname(file.fileName).toLowerCase()) && !NOT_DATA_FILES.test(path.basename(file.fileName)))
-    .filter((file) => !mentions(allText, path.basename(file.fileName, path.extname(file.fileName))))
+function unreferencedData(project: CleanupInput, texts: readonly string[]): CleanupItem[] {
+  const stemOf = (fileName: string): string => path.basename(fileName, path.extname(fileName));
+  const dataFiles = project.otherFiles
+    .filter((file) => DATA_EXTENSIONS.has(path.extname(file.fileName).toLowerCase()) && !NOT_DATA_FILES.test(path.basename(file.fileName)));
+  const mentioned = mentionedNames([...new Set(dataFiles.map((file) => stemOf(file.fileName)))], texts);
+  return dataFiles
+    .filter((file) => !mentioned.has(stemOf(file.fileName)))
     .map((file) => ({
       confidence: "check" as const,
       kind: "data" as const,
@@ -233,7 +259,7 @@ export async function planCleanup(project: CleanupInput): Promise<CleanupItem[]>
   // A file listed as a whole already covers its functions: listing them too would only add noise.
   const listedFiles = new Set(fileItems.map((item) => item.fileName));
   const functionItems = (await unusedFunctions(project, words)).filter((item) => !listedFiles.has(item.fileName));
-  return [...fileItems, ...functionItems, ...duplicateItems, ...unreferencedData(project, texts.join("\n"))];
+  return [...fileItems, ...functionItems, ...duplicateItems, ...unreferencedData(project, texts)];
 }
 
 export interface CleanupResult {

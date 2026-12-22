@@ -16,6 +16,8 @@ import type { ProjectAnalyzer } from "./projectAnalyzer";
 
 // Size of the random token that lets only our own script run in the report page.
 const NONCE_BYTES = 16;
+// A page listing thousands of files would be slow to open and too long to read.
+const MAX_REPORTED_FILES = 300;
 // Folders that hold installed or generated code, not code written for the project.
 const EXCLUDED_FOLDERS = "**/{node_modules,dist,build,out,coverage,vendor,.git,.venv,venv,__pycache__}/**";
 
@@ -64,11 +66,11 @@ function skippedNote(report: ProjectReport): string {
   return report.skipped.length > 0 ? ` (${report.skipped.length} generated, minified or very large files left out)` : "";
 }
 
-/** The report page: the project score, then the files with issues, worst first. */
-function reportHtml(report: ProjectReport, root: string, nonce: string): string {
-  const rows = report.files
-    .filter((file) => file.issues.length > 0)
-    .sort((first, second) => first.score - second.score)
+/** One foldable row per file with issues, worst first. */
+function fileRows(report: ProjectReport, root: string): string {
+  const withIssues = report.files.filter((file) => file.issues.length > 0).sort((first, second) => first.score - second.score);
+  const rows = withIssues
+    .slice(0, MAX_REPORTED_FILES)
     .map((file) => {
       const issues = file.issues
         .map(
@@ -83,6 +85,13 @@ function reportHtml(report: ProjectReport, root: string, nonce: string): string 
       );
     })
     .join("");
+  const left = withIssues.length - MAX_REPORTED_FILES;
+  return left > 0 ? `${rows}<p>And ${left} more files with better scores.</p>` : rows;
+}
+
+/** The report page: the project score, then the files with issues, worst first. */
+function reportHtml(report: ProjectReport, root: string, nonce: string): string {
+  const rows = fileRows(report, root);
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
@@ -117,7 +126,7 @@ export async function showProjectReport(analyzer: ProjectAnalyzer, userSettings:
     { location: vscode.ProgressLocation.Notification, title: "HumanReadable: analyzing the project…" },
     async () => {
       const { fileNames, options } = await listWorkspaceFiles(folder, userSettings);
-      return analyzer.analyze(fileNames, options);
+      return analyzer.analyze(folder.uri.fsPath, fileNames, options);
     },
   );
   const panel = vscode.window.createWebviewPanel("humanreadableReport", "HumanReadable report", vscode.ViewColumn.Beside, {

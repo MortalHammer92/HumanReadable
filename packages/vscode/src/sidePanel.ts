@@ -36,7 +36,10 @@ class PanelTree implements vscode.TreeDataProvider<PanelNode> {
   }
 
   getChildren(node?: PanelNode): PanelNode[] {
-    return node ? node.children : this.roots;
+    if (!node) {
+      return this.roots;
+    }
+    return typeof node.children === "function" ? node.children() : node.children;
   }
 }
 
@@ -83,7 +86,12 @@ class ProjectWideSection implements vscode.Disposable {
   private outdated = true;
   private running = false;
 
-  constructor(private readonly viewId: string, private readonly content: SectionContent, private readonly alwaysNeeded = false) {
+  constructor(
+    private readonly viewId: string,
+    private readonly content: SectionContent,
+    private readonly alwaysNeeded = false,
+    private readonly onFailure: () => void = () => undefined,
+  ) {
     this.view = vscode.window.createTreeView(viewId, { treeDataProvider: this.tree });
     this.visibility = this.view.onDidChangeVisibility(() => this.refreshIfNeeded());
   }
@@ -108,6 +116,7 @@ class ProjectWideSection implements vscode.Disposable {
         this.tree.show(await this.content(this.view));
       } catch (error) {
         this.view.message = `HumanReadable could not read the project: ${error instanceof Error ? error.message : String(error)}`;
+        this.onFailure();
       }
     });
     this.running = false;
@@ -147,7 +156,9 @@ export class SidePanel implements vscode.Disposable {
 
   constructor(source: IssueSource, private readonly analyzer: ProjectAnalyzer, private readonly userSettings: () => AnalyzeOptions) {
     this.openFile = new OpenFileSection(source, this.overview);
-    this.project = new ProjectWideSection("humanreadable.project", (view) => this.projectContent(view), true);
+    this.project = new ProjectWideSection("humanreadable.project", (view) => this.projectContent(view), true, () =>
+      this.overview.update({ projectStatus: "analysis failed, see below" }),
+    );
     this.cleanup = new ProjectWideSection("humanreadable.cleanup", (view) => this.cleanupContent(view));
     const projectChanged = (): void => this.scheduleProjectRefresh();
     this.subscriptions = [
@@ -187,19 +198,22 @@ export class SidePanel implements vscode.Disposable {
     }
     const root = folder.uri.fsPath;
     const { fileNames, options } = await listWorkspaceFiles(folder, this.userSettings());
-    const report = await this.analyzer.analyze(fileNames, options);
-    const files = this.changedOnly ? this.onlyChanged(root, report.files) : report.files;
+    const report = await this.analyzer.analyze(root, fileNames, options, (done, total) =>
+      this.overview.update({ projectStatus: `${done} of ${total} files…` }),
+    );
+    const files = this.changedOnly ? await this.onlyChanged(root, report.files) : report.files;
     const score = projectScore(files);
     view.description = `${score}/100`;
     view.message = this.summary(report, files);
     this.overview.update({
+      projectStatus: undefined,
       project: { score, fileCount: files.length, issueTotal: report.issueTotal, skippedCount: report.skipped.length, ruleCounts: issueCountsByRule(files) },
     });
     return projectNodes(root, files);
   }
 
-  private onlyChanged(root: string, files: readonly FileReport[]): FileReport[] {
-    const changed = new Set(changedFiles(root).map(pathKey));
+  private async onlyChanged(root: string, files: readonly FileReport[]): Promise<FileReport[]> {
+    const changed = new Set((await changedFiles(root)).map(pathKey));
     return files.filter((file) => changed.has(pathKey(file.fileName)));
   }
 

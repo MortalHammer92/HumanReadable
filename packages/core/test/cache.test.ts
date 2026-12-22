@@ -87,3 +87,21 @@ describe("analysis cache", () => {
     expect(AnalysisCache.fromJSON(null).size).toBe(0);
   });
 });
+
+describe("large projects", () => {
+  it("names a few copies only, however many there are", async () => {
+    const files = Array.from({ length: 50 }, (_unused, position) => sourceFile(`shipping${position}.py`, SHIPPING));
+    const report = await analyzeProject(files);
+    const copies = report.files.flatMap((file) => file.issues).filter((issue) => issue.ruleId === "HR103");
+    expect(copies.length).toBe(50);
+    expect(copies[0].message).toContain("and 46 more");
+  });
+
+  it("accepts files read one at a time", async () => {
+    async function* readOneByOne(): AsyncGenerator<SourceFile> {
+      yield sourceFile("shipping.py", SHIPPING);
+      yield sourceFile("delivery.py", DELIVERY);
+    }
+    expect(await analyzeProject(readOneByOne())).toEqual(await analyzeProject([sourceFile("shipping.py", SHIPPING), sourceFile("delivery.py", DELIVERY)]));
+  });
+});

@@ -27,6 +27,12 @@ export interface ProjectReport {
   skipped: SkippedFile[];
 }
 
+interface AnalyzedFile {
+  fileName: string;
+  analysis: FileAnalysis;
+  view?: SourceFile;
+}
+
 function byPosition(first: Issue, second: Issue): number {
   return first.start.row - second.start.row || first.start.column - second.start.column;
 }
@@ -39,26 +45,29 @@ function isDisabled(options: AnalyzeOptions, ruleId: string, ruleName: string): 
 /** The per-file part of the analysis. Test files are left out of the copy search: repeated setup code is normal in tests. */
 async function analyzeFile(file: SourceFile, options: AnalyzeOptions): Promise<FileAnalysis> {
   const searchCopies = !isDisabled(options, DUPLICATE_CODE_RULE_ID, "duplicate-code") && !isTestFile(file.fileName);
-  return {
+  const analysis: FileAnalysis = {
     issues: await analyzeSource(file.source, file.language, { ...options, fileName: file.fileName }),
     fingerprints: searchCopies ? await functionFingerprints(file) : [],
     lineTotal: file.source.split("\n").length,
   };
+  // Names taken from the source keep the whole source in memory (V8 shares the text): a real copy frees it.
+  return JSON.parse(JSON.stringify(analysis)) as FileAnalysis;
 }
 
 /**
  * Analyzes several files together: every per-file rule, plus HR103 and HR104, which compare
  * functions and view markup across files. Generated, minified and very large files are left out.
- * With a cache, only the files that changed since the last call are analyzed again.
+ * With a cache, only the files that changed since the last call are analyzed again. The files can
+ * be read one at a time (async iterable), so a project never has to fit in memory as a whole.
  */
 export async function analyzeProject(
-  files: readonly SourceFile[],
+  files: Iterable<SourceFile> | AsyncIterable<SourceFile>,
   options: AnalyzeOptions = {},
   cache?: AnalysisCache,
 ): Promise<ProjectReport> {
-  const analyzed: { file: SourceFile; analysis: FileAnalysis }[] = [];
+  const analyzed: AnalyzedFile[] = [];
   const skipped: SkippedFile[] = [];
-  for (const file of files) {
+  for await (const file of files) {
     const reason = skipReason(file.fileName, file.source);
     if (reason) {
       skipped.push({ fileName: file.fileName, reason });
@@ -70,24 +79,25 @@ export async function analyzeProject(
       analysis = await analyzeFile(file, options);
       cache?.store(file.fileName, key, analysis);
     }
-    analyzed.push({ file, analysis });
+    // Only the views are needed again, to compare their markup: every other source is let go.
+    analyzed.push({ fileName: file.fileName, analysis, view: file.language.template === "erb" ? file : undefined });
   }
-  cache?.keepOnly(analyzed.map(({ file }) => file.fileName));
+  cache?.keepOnly(analyzed.map(({ fileName }) => fileName));
   return buildReport(analyzed, options, skipped);
 }
 
 function buildReport(
-  analyzed: readonly { file: SourceFile; analysis: FileAnalysis }[],
+  analyzed: readonly AnalyzedFile[],
   options: AnalyzeOptions,
   skipped: SkippedFile[],
 ): ProjectReport {
   const copies = duplicateIssues(analyzed.map(({ analysis }) => analysis.fingerprints));
   const markupCopies = isDisabled(options, DUPLICATE_MARKUP_RULE_ID, "duplicate-markup")
     ? new Map<string, Issue[]>()
-    : duplicateMarkupIssues(analyzed.map(({ file }) => file).filter((file) => file.language.template === "erb"));
-  const reports = analyzed.map(({ file, analysis }): FileReport => {
-    const issues = [...analysis.issues, ...(copies.get(file.fileName) ?? []), ...(markupCopies.get(file.fileName) ?? [])].sort(byPosition);
-    return { fileName: file.fileName, issues, lineTotal: analysis.lineTotal, score: fileScore(issues, analysis.lineTotal) };
+    : duplicateMarkupIssues(analyzed.flatMap(({ view }) => (view ? [view] : [])));
+  const reports = analyzed.map(({ fileName, analysis }): FileReport => {
+    const issues = [...analysis.issues, ...(copies.get(fileName) ?? []), ...(markupCopies.get(fileName) ?? [])].sort(byPosition);
+    return { fileName, issues, lineTotal: analysis.lineTotal, score: fileScore(issues, analysis.lineTotal) };
   });
   return {
     files: reports,

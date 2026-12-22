@@ -21,7 +21,7 @@ export interface AppliedProjectFixes {
  */
 export async function applySafeFixesInCommit(
   root: string,
-  files: readonly SourceFile[],
+  files: Iterable<SourceFile> | AsyncIterable<SourceFile>,
   options: AnalyzeOptions = {},
 ): Promise<AppliedProjectFixes> {
   const notReady = gitNotReady(root);
@@ -29,7 +29,10 @@ export async function applySafeFixesInCommit(
     return { refused: notReady, fixedFiles: [] };
   }
   const fixedFiles: AppliedProjectFixes["fixedFiles"] = [];
-  for (const file of files.filter((candidate) => !skipReason(candidate.fileName, candidate.source))) {
+  for await (const file of files) {
+    if (skipReason(file.fileName, file.source)) {
+      continue;
+    }
     const fixed = await fixSource(file.source, file.language, { ...options, fileName: file.fileName });
     if (fixed.applied.length > 0) {
       await fs.writeFile(file.fileName, fixed.source, "utf8");

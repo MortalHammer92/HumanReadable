@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { applySafeFixesInCommit, changedFiles, languageFromFileName, type SourceFile } from "../src";
+import { applySafeFixesInCommit, changedFiles, gitIgnoredFiles, languageFromFileName, type SourceFile } from "../src";
 
 const NESTED = [
   "def editors(users):",
@@ -46,11 +46,30 @@ describe("changedFiles", () => {
     await fs.writeFile(path.join(root, "shop/cart.py"), "x = 2\n");
     await fs.writeFile(path.join(root, "shop/new file.py"), "w = 1\n");
     await fs.unlink(path.join(root, "old.py"));
-    expect(changedFiles(root).sort()).toEqual([path.join(root, "shop/cart.py"), path.join(root, "shop/new file.py")]);
+    expect((await changedFiles(root)).sort()).toEqual([path.join(root, "shop/cart.py"), path.join(root, "shop/new file.py")]);
   });
 
   it("gives an empty list outside a git repository", async () => {
-    expect(changedFiles(await fs.mkdtemp(path.join(os.tmpdir(), "hr-nogit-")))).toEqual([]);
+    expect(await changedFiles(await fs.mkdtemp(path.join(os.tmpdir(), "hr-nogit-")))).toEqual([]);
+  });
+});
+
+describe("changedFiles, first line", () => {
+  it("keeps the full name of the first file, accents and renames included", async () => {
+    const root = await repository({ "a.py": "x = 1\n", "été.py": "y = 1\n", "old.py": "z = 1\nzz = 2\n" });
+    await fs.writeFile(path.join(root, "a.py"), "x = 2\n");
+    await fs.writeFile(path.join(root, "été.py"), "y = 2\n");
+    run(root, "mv", "old.py", "renamed.py");
+    expect((await changedFiles(root)).map((fileName) => path.basename(fileName)).sort()).toEqual(["a.py", "renamed.py", "été.py"]);
+  });
+});
+
+describe("gitIgnoredFiles", () => {
+  it("finds the files .gitignore leaves out", async () => {
+    const root = await repository({ ".gitignore": "env312/\n", "a.py": "x = 1\n", });
+    const [own, installed] = [path.join(root, "a.py"), path.join(root, "env312", "lib.py")];
+    expect([...(await gitIgnoredFiles(root, [own, installed]))]).toEqual([installed]);
+    expect((await gitIgnoredFiles(root, [own])).size).toBe(0);
   });
 });
 

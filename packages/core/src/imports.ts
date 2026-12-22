@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { addToList } from "./duplicates";
 import type { LanguageSpec } from "./types";
 
 /** What a file says about the other files it uses. */
@@ -75,6 +76,24 @@ function absolutePythonModule(specifier: string, importerRelative: string): stri
   return [...base, specifier.slice(dots)].filter((part) => part !== "").join(".");
 }
 
+// One index per project: building it again for each importing file would take minutes on a large project.
+const pythonIndexes = new WeakMap<ReadonlySet<string>, Map<string, string[]>>();
+
+/** The Python files of the project by module name, e.g. "shop.cart" for shop/cart.py. */
+function pythonModuleIndex(root: string, projectFiles: ReadonlySet<string>): Map<string, string[]> {
+  let index = pythonIndexes.get(projectFiles);
+  if (!index) {
+    index = new Map();
+    for (const file of [...projectFiles].filter((fileName) => fileName.endsWith(".py"))) {
+      for (const name of pythonModuleNames(path.relative(root, file).split(path.sep).join("/"))) {
+        addToList(index, name, file);
+      }
+    }
+    pythonIndexes.set(projectFiles, index);
+  }
+  return index;
+}
+
 /**
  * Finds which project files each import points to. Imports of installed packages (`react`,
  * `numpy`) point to no project file and are left out.
@@ -90,12 +109,8 @@ export function resolveImports(
   const found = new Set<string>();
   if (language.id === "python") {
     const wanted = new Set([...imports.specifiers, ...imports.submodules].map((specifier) => absolutePythonModule(specifier, relativeImporter)));
-    for (const file of projectFiles) {
-      const names = pythonModuleNames(path.relative(root, file).split(path.sep).join("/"));
-      if (file.endsWith(".py") && names.some((name) => wanted.has(name))) {
-        found.add(file);
-      }
-    }
+    const modules = pythonModuleIndex(root, projectFiles);
+    wanted.forEach((name) => modules.get(name)?.forEach((file) => found.add(file)));
     return [...found];
   }
   const extensions = language.id === "ruby" || language.id === "erb" ? ["", ".rb"] : JAVASCRIPT_EXTENSIONS;
