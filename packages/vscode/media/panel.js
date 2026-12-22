@@ -140,7 +140,7 @@ function agentsCard() {
   const connected = state.agentsConnected === true;
   const title = connected ? "Your AIs read this diagnosis" : "Your AIs cannot see this yet";
   const detail = connected
-    ? "Claude Code, Codex, Gemini and Copilot find it in .humanreadable/diagnosis.md, always up to date."
+    ? "Claude Code, Codex, Gemini and Copilot find it in .humanreadable/diagnosis.md, updated while VS Code is open."
     : "Connect them once: they will know which files, why and how, without any button.";
   const toggle = () => send("connectAgents", { connected: !connected });
   return createTag("section", { class: connected ? "agents connected" : "agents" },
