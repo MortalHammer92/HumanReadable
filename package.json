@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "tsc -b --clean",
-    "test": "vitest run",
+    "test": "npm run build && vitest run",
     "scan:examples": "node packages/cli/dist/index.js scan examples",
     "package": "npm run build && npm run package --workspace packages/vscode"
   },
