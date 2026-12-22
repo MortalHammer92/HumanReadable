@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Side panel in the activity bar: graphical overview (score rings, issues by rule, main buttons), open file,
+  project tree by folder, cleanup plan.
+- "Only files changed since the last commit", to check what an AI agent just wrote.
+- Fix the whole project in one git commit, from VS Code.
+- Large projects: analysis in a worker thread, results cached between sessions, only changed files analyzed
+  again; generated, minified and very large files are left out (also on the command line).
+
 ## 1.0.0
 - Java, C#, PHP and Go join Python, JavaScript, TypeScript, Ruby and ERB.
 - Automatic fixes keep the file's indentation (tabs or spaces) and write Go's own syntax.

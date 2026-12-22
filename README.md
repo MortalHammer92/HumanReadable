@@ -37,6 +37,22 @@ person can read, understand and maintain.
 - Refactorings with preview: put a number in a named constant, extract repeated HTML into a partial,
   harmonize names.
 
+### Side panel
+
+Click the HumanReadable icon in the activity bar (the left edge of VS Code):
+
+- **Overview**: the score of the open file and of the project in two rings, one bar per rule, and buttons to
+  fix the file, fix the whole project (in one git commit), clean up and open the full report.
+- **Only files changed since the last commit**: a checkbox that narrows everything to the files an AI agent
+  (or you) just wrote.
+- **Open file**: its issues grouped by rule; click one to jump to it, click the wrench to fix it.
+- **Project**: the files with issues, arranged by folder with a score per folder, worst first.
+- **Cleanup**: the cleanup plan, from safe to remove to to check.
+
+Large projects stay smooth: the project analysis runs in a background thread, keeps the results of every
+file between sessions and only analyzes again the files that changed. Generated, minified and very large
+files are left out.
+
 ## On the command line
 
 ```bash

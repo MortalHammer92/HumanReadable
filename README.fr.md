@@ -37,6 +37,22 @@ d'une IA : son but est un code qu'une personne peut lire, comprendre et mainteni
 - Refactorisations avec aperçu : mettre un nombre dans une constante nommée, extraire un bloc HTML répété
   dans un partiel, harmoniser les noms.
 
+### Panneau latéral
+
+Cliquez sur l'icône HumanReadable dans la barre d'activité (le bord gauche de VS Code) :
+
+- **Overview** : le score du fichier ouvert et celui du projet dans deux anneaux, une barre par règle, et des
+  boutons pour corriger le fichier, corriger tout le projet (en un commit git), nettoyer et ouvrir le rapport.
+- **Only files changed since the last commit** : une case à cocher qui limite tout aux fichiers qu'un agent IA
+  (ou vous) vient d'écrire.
+- **Open file** : ses problèmes rangés par règle ; un clic amène au problème, la clé à molette le corrige.
+- **Project** : les fichiers qui ont des problèmes, rangés par dossier avec un score par dossier, les pires d'abord.
+- **Cleanup** : le plan de nettoyage, du plus sûr au plus incertain.
+
+Les gros projets restent fluides : l'analyse du projet tourne en arrière-plan, garde le résultat de chaque
+fichier d'une session à l'autre et ne réanalyse que les fichiers modifiés. Les fichiers générés, minifiés ou
+très gros sont mis de côté.
+
 ## En ligne de commande
 
 ```bash
