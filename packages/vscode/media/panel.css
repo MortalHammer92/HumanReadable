@@ -23,6 +23,12 @@ p { margin: 0; }
 .tab { padding: 5px 4px; border-radius: 7px; text-align: center; color: var(--soft); }
 .tab[aria-selected="true"] { background: var(--navy-raised); color: var(--cream); font-weight: 600; }
 
+.claude { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--mint); border-radius: 12px; }
+.claude div { flex: 1; min-width: 0; }
+.claude b, .claude .quiet { display: block; overflow-wrap: anywhere; }
+.pulse { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mint); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(0.6); opacity: 0.5; } }
+
 /* The hero keeps the logo's navy in light and dark themes. */
 .hero { padding: 16px 14px 14px; border-radius: 14px; background: var(--navy); color: var(--cream); }
 .hero-top { display: flex; align-items: center; gap: 14px; }

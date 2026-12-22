@@ -18,6 +18,8 @@ export interface PanelState {
   changedOnly: boolean;
   /** Whether Claude Code is installed, and so can take the issues over. */
   hasClaude: boolean;
+  /** Set while Claude Code works in its terminal: what it was given, and how many issues there were then. */
+  claude?: { scope: "file" | "project"; subject: string; issuesAtStart: number };
   /** The result of the last fix, shown until the next change. */
   done?: { text: string; canUndo: boolean };
 }
@@ -30,7 +32,7 @@ function messageFor(change: Partial<PanelState>): Record<string, unknown> {
 /** What the user can do in the page. */
 export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
-  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" }
+  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" }
   | { type: "fixIssue"; position: number; version: number }
   | { type: "openIssue"; line: number }
   | { type: "openFile"; path: string; line?: number }

@@ -10,22 +10,17 @@ import {
   type Issue,
   type ProjectReport,
 } from "@humanreadable/core";
-import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS, type Handover } from "./claudeCode";
+import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS } from "./claudeCode";
 import { PanelPage, type PanelRequest, type PanelTab } from "./panelPage";
 import { cleanupView, fileView, hasSafeFix, projectView } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { fixChangedFiles, fixProject } from "./projectFixes";
-import { listWorkspaceFiles } from "./report";
+import { listWorkspaceFiles, supportedFilesPattern } from "./report";
 
 // Waiting a little after a save lets several quick saves start only one project analysis.
 const SAVE_REFRESH_DELAY_MS = 1500;
 // An agent works better on a few files at a time than on a list of hundreds.
 const MAX_PROMPT_FILES = 10;
-
-const HANDOVER_MESSAGES: Record<Handover, string> = {
-  started: "Claude Code is working on it in the terminal. The score follows its changes.",
-  prefilled: "Ready in Claude Code: press Enter there to start.",
-};
 
 /** What the panel needs from the diagnostics: the issues and settings of each analyzed file. */
 export interface IssueSource {
@@ -93,6 +88,8 @@ export class SidePanel implements vscode.Disposable {
   private projectOutdated = true;
   private cleanupOutdated = true;
   private changedOnly = false;
+  /** The terminal where Claude Code works on what it was given last. */
+  private claudeTerminal?: vscode.Terminal;
   private saveTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -103,14 +100,17 @@ export class SidePanel implements vscode.Disposable {
   ) {
     this.page = new PanelPage(extensionUri, (request) => void this.answer(request), () => this.showCurrentTab());
     const projectChanged = (): void => this.scheduleProjectRefresh();
+    // Agents write files on the disk directly, which VS Code does not report as a save.
+    const watcher = vscode.workspace.createFileSystemWatcher(supportedFilesPattern());
     this.subscriptions = [
       vscode.window.registerWebviewViewProvider("humanreadable.panel", this.page),
       source.onDidUpdate((document) => this.followDocument(document)),
       vscode.window.onDidChangeActiveTextEditor((editor) => this.followDocument(editor?.document)),
-      vscode.workspace.onDidSaveTextDocument(projectChanged),
-      vscode.workspace.onDidCreateFiles(projectChanged),
-      vscode.workspace.onDidDeleteFiles(projectChanged),
-      vscode.workspace.onDidRenameFiles(projectChanged),
+      watcher,
+      watcher.onDidChange(projectChanged),
+      watcher.onDidCreate(projectChanged),
+      watcher.onDidDelete(projectChanged),
+      vscode.window.onDidCloseTerminal((terminal) => this.forgetClaude(terminal)),
     ];
     this.followDocument(vscode.window.activeTextEditor?.document);
   }
@@ -230,6 +230,8 @@ export class SidePanel implements vscode.Disposable {
         return this.copyForAI(request.scope);
       case "giveToClaude":
         return this.giveToClaude(request.scope);
+      case "showClaude":
+        return this.claudeTerminal?.show();
       case "clean":
         await vscode.commands.executeCommand("humanreadable.cleanProject");
         return undefined;
@@ -328,9 +330,22 @@ export class SidePanel implements vscode.Disposable {
       // Claude reads the files on the disk: it must see what is in the editor.
       await this.document.save();
     }
-    const handover = await giveToClaude(prompt, workspaceFolder().uri);
-    if (handover) {
-      this.page.update({ done: { text: HANDOVER_MESSAGES[handover], canUndo: false } });
+    const folder = workspaceFolder();
+    const given = await giveToClaude(prompt, folder.uri);
+    if (given?.handover === "prefilled") {
+      this.page.update({ done: { text: "Ready in Claude Code: press Enter there to start.", canUndo: false } });
+    } else if (given?.terminal) {
+      this.claudeTerminal = given.terminal;
+      const isFile = scope === "file" && this.document;
+      const issuesAtStart = isFile ? this.source.issuesOf(isFile).length : this.projectFiles.reduce((sum, file) => sum + file.issues.length, 0);
+      this.page.update({ done: undefined, claude: { scope, subject: isFile ? path.basename(isFile.fileName) : folder.name, issuesAtStart } });
+    }
+  }
+
+  private forgetClaude(closed: vscode.Terminal): void {
+    if (closed === this.claudeTerminal) {
+      this.claudeTerminal = undefined;
+      this.page.update({ claude: undefined });
     }
   }
 

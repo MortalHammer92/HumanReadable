@@ -140,7 +140,7 @@
             "panel"
           ],
           "enumDescriptions": [
-            "Start working right away, in a terminal (needs the claude command).",
+            "Start working right away, in a terminal tab next to the code (needs the claude command).",
             "Write the message in Claude Code's chat panel. You press Enter to start."
           ],
           "default": "terminal",

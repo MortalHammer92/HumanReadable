@@ -35,16 +35,36 @@ export function claudeHandover(): Handover | undefined {
   return hasExtension ? "prefilled" : undefined;
 }
 
+/** A large tab next to the code: at the bottom of the window, the terminal is often too small to be noticed. */
+function besideTheCode(): vscode.TerminalEditorLocationOptions {
+  const isSplit = vscode.window.tabGroups.all.length > 1;
+  return { viewColumn: isSplit ? vscode.ViewColumn.Two : vscode.ViewColumn.Beside, preserveFocus: true };
+}
+
+export interface HandoverResult {
+  handover: Handover;
+  /** Where Claude works, when it started in a terminal. */
+  terminal?: vscode.Terminal;
+}
+
 /** Gives the instructions to Claude Code. It keeps the user's own permission settings. */
-export async function giveToClaude(prompt: string, folder: vscode.Uri | undefined): Promise<Handover | undefined> {
+export async function giveToClaude(prompt: string, folder: vscode.Uri | undefined): Promise<HandoverResult | undefined> {
   const handover = claudeHandover();
   const program = findClaudeProgram();
   if (handover === "started" && program) {
     // The program is started directly, not through a shell: names from the code can never run as commands.
-    const terminal = vscode.window.createTerminal({ name: "Claude Code: readability", shellPath: program, shellArgs: [prompt], cwd: folder });
+    const terminal = vscode.window.createTerminal({
+      name: "Claude: readability",
+      shellPath: program,
+      shellArgs: [prompt],
+      cwd: folder,
+      location: besideTheCode(),
+    });
     terminal.show(true);
-  } else if (handover === "prefilled") {
+    return { handover, terminal };
+  }
+  if (handover === "prefilled") {
     await vscode.commands.executeCommand(OPEN_WITH_PROMPT_COMMAND, { prompt });
   }
-  return handover;
+  return handover && { handover };
 }

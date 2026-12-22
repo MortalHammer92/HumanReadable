@@ -21,7 +21,7 @@ const MAX_REPORTED_FILES = 300;
 // Folders that hold installed or generated code, not code written for the project.
 const EXCLUDED_FOLDERS = "**/{node_modules,dist,build,out,coverage,vendor,.git,.venv,venv,__pycache__}/**";
 
-function supportedFilesPattern(): string {
+export function supportedFilesPattern(): string {
   const extensions = LANGUAGES.flatMap((language) => language.extensions.map((extension) => extension.slice(1)));
   return `**/*.{${[...new Set(extensions)].join(",")}}`;
 }

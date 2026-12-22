@@ -119,6 +119,22 @@ function aiButtons(label, scope) {
   ];
 }
 
+/** While Claude works: how many issues it was given and how many are left, and a way to its terminal. */
+function claudeCard() {
+  const claude = state.claude;
+  if (!claude) {
+    return undefined;
+  }
+  const isShown = claude.scope === "project" ? state.tab === "project" : state.file?.name === claude.subject;
+  const left = claude.scope === "project" ? state.project?.issueTotal : state.file?.issueTotal;
+  const progress = isShown && left !== undefined ? `${claude.issuesAtStart} issues at the start, ${left} now` : counted(claude.issuesAtStart, "issue");
+  return createTag("section", { class: "claude", role: "status" },
+    createTag("span", { class: "pulse", "aria-hidden": "true" }),
+    createTag("div", {}, createTag("b", {}, `Claude has ${claude.subject}`), createTag("span", { class: "quiet" }, progress)),
+    createTag("button", { class: "pill", onclick: () => send("showClaude") }, "Watch"),
+  );
+}
+
 function doneBanner() {
   const done = state.done;
   return done && createTag("div", { class: "done", role: "status" },
@@ -386,7 +402,7 @@ function tabBar() {
 
 function draw() {
   const [, content] = TABS[state.tab];
-  page.replaceChildren(tabBar(), ...content().filter(Boolean));
+  page.replaceChildren(...[tabBar(), claudeCard(), ...content()].filter(Boolean));
 }
 
 function update(change) {
