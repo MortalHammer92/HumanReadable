@@ -15,9 +15,12 @@ const LOOSE_EXPRESSIONS = new Set([
 ]);
 
 // Expressions that `!` can be put in front of without parentheses.
-const TIGHT_EXPRESSIONS = new Set(["identifier", "member_expression", "call_expression", "subscript_expression", "selector_expression", "field_access", "method_invocation"]);
+const TIGHT_EXPRESSIONS = new Set(["identifier", "member_expression", "call_expression", "subscript_expression", "selector_expression", "field_access", "method_invocation", "variable_name", "member_access_expression", "member_call_expression", "function_call_expression"]);
 
 const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement"]);
+// Ruby loops and blocks (`each do … end`): `next` skips to the next item in all of them.
+const RUBY_LOOP_TYPES = new Set(["do_block", "block", "while", "until", "for"]);
+const RUBY_LOOP_BODIES = new Set(["body_statement", "block_body", "do"]);
 // Blocks of statements in braces: JavaScript, Java, C# and Go call them differently, PHP too.
 const BRACE_BLOCKS = new Set(["block", "statement_block", "compound_statement"]);
 
@@ -116,7 +119,7 @@ function indentationOf(node: CodeNode, inner: CodeNode, owner: CodeNode): string
 
 /** The full lines of `owner` from row `firstRow` to row `lastRow`, with their indentation. */
 function fullLines(owner: CodeNode, firstRow: number, lastRow: number): string {
-  const lines = owner.text.split("\n");
+  const lines = owner.text.split(/\r?\n/);
   return lines.slice(firstRow - owner.startPosition.row, lastRow - owner.startPosition.row + 1).join("\n");
 }
 
@@ -161,20 +164,27 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
   };
 }
 
+/** The loop whose body holds `ifNode` directly, or null. */
+function enclosingLoop(ifNode: CodeNode, family: Family | undefined): CodeNode | null {
+  const [bodyTypes, loopTypes] = family === "ruby" ? [RUBY_LOOP_BODIES, RUBY_LOOP_TYPES] : [BRACE_BLOCKS, LOOP_TYPES];
+  const loop = ifNode.parent && bodyTypes.has(ifNode.parent.type) ? ifNode.parent.parent : null;
+  return loop && loopTypes.has(loop.type) ? loop : null;
+}
+
 /**
  * A loop whose whole body is `if condition: ...` becomes "skip the item when the condition is
  * false" (`if not condition: continue`), so the rest of the body moves up one level.
  */
 export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix | undefined {
   const family = familyOf(language);
-  const loop = ifNode.parent && BRACE_BLOCKS.has(ifNode.parent.type) ? ifNode.parent.parent : null;
-  const body = isIf(ifNode) ? ifNode.childForFieldName("consequence") : null;
+  const loop = enclosingLoop(ifNode, family);
+  const body = isIf(ifNode) ? bodyOf(ifNode) : null;
   const condition = isIf(ifNode) ? conditionOf(ifNode) : null;
-  if (!family || family === "ruby" || !loop || !LOOP_TYPES.has(loop.type) || !body || !condition) {
+  if (!family || !loop || !body || !condition) {
     return undefined;
   }
   const loopHasElse = loop.namedChildren.some((child) => child.type === "else_clause");
-  const statements = family === "python" || BRACE_BLOCKS.has(body.type) ? body.namedChildren : [];
+  const statements = family === "python" || body.type === "then" || BRACE_BLOCKS.has(body.type) ? body.namedChildren : [];
   const [first] = statements;
   const last = statements[statements.length - 1];
   if (loopHasElse || !hasNoAlternative(ifNode) || bodyOf(loop)?.namedChildren.length !== 1 || !first || !last) {
@@ -188,14 +198,15 @@ export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix
   const indent = firstLineIndent.slice(0, ifNode.startPosition.column);
   const step = firstLineIndent.slice(ifNode.startPosition.column);
   const movedUp = dedentLines(fullLines(ifNode, first.startPosition.row, last.endPosition.row), step.length);
-  const newTextByFamily: Record<Exclude<Family, "ruby">, string> = {
+  const newTextByFamily: Record<Family, string> = {
     python: `if ${negated(condition, family)}:\n${indent}${step}continue\n${movedUp}`,
     javascript: `if (${negated(condition, family)}) {\n${indent}${step}continue;\n${indent}}\n${movedUp}`,
+    ruby: `next unless ${condition.text}\n\n${movedUp}`,
     go: `if ${negated(condition, family)} {\n${indent}${step}continue\n${indent}}\n${movedUp}`,
   };
   const newText = newTextByFamily[family];
   return {
-    title: "Skip early with `continue` so the loop body moves up one level",
+    title: `Skip early with \`${family === "ruby" ? "next" : "continue"}\` so the loop body moves up one level`,
     safety: "safe",
     edits: [{ start: ifNode.startPosition, end: ifNode.endPosition, newText }],
   };

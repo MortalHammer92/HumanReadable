@@ -50,14 +50,14 @@ const BODY = `
     <div class="ring" id="project-ring"></div>
   </div>
   <label><input type="checkbox" id="changed-only"> Only files changed since the last commit</label>
-  <h3>Issues by rule</h3>
-  <div id="bars" class="muted">Analyzing the project…</div>
   <div class="buttons">
     <button class="main" data-command="humanreadable.fixFile" title="Apply every safe fix to the open file">Fix this file</button>
     <button data-command="humanreadable.fixProject" title="Apply every safe fix to the project, in one git commit">Fix the project</button>
     <button data-command="humanreadable.cleanProject" title="Remove unused files and functions, in one git commit">Clean up</button>
     <button data-command="humanreadable.showReport" title="Open the detailed report">Full report</button>
   </div>
+  <h3>Issues by rule</h3>
+  <div id="bars" class="muted">Analyzing the project…</div>
 `;
 
 // Builds every part with textContent: file names come from the user's project and are never read as HTML.
@@ -99,7 +99,7 @@ const SCRIPT = `
   }
   window.addEventListener("message", ({ data: state }) => {
     const file = state.openFile;
-    ring(document.getElementById("file-ring"), file?.score, file ? file.name + " · " + file.issueCount + " issues" : "No file open");
+    ring(document.getElementById("file-ring"), file?.score, file ? file.name + " · " + file.issueCount + (file.issueCount === 1 ? " issue" : " issues") : "No file open");
     const project = state.project;
     const scope = state.changedOnly ? "Changed files" : "Project";
     const skipped = project && project.skippedCount > 0 ? " · " + project.skippedCount + " left out" : "";

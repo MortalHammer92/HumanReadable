@@ -36,15 +36,19 @@ export function compatibleFixes(fixes: readonly Fix[]): Fix[] {
   return chosen;
 }
 
-/** Applies edits that do not overlap. Later edits are applied first so earlier positions stay valid. */
+/**
+ * Applies edits that do not overlap. Later edits are applied first so earlier positions stay valid.
+ * New lines get the file's own line endings, so a Windows file (CRLF) stays a Windows file.
+ */
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   const lineStarts = lineStartsOf(text);
   const ordered = [...edits].sort((first, second) => comparePoints(second.start, first.start));
+  const windowsLines = text.includes("\r\n");
   let updated = text;
   for (const edit of ordered) {
     const start = toOffset(text, lineStarts, edit.start);
     const end = toOffset(text, lineStarts, edit.end);
-    updated = updated.slice(0, start) + edit.newText + updated.slice(end);
+    updated = updated.slice(0, start) + (windowsLines ? edit.newText.replace(/\r?\n/g, "\r\n") : edit.newText) + updated.slice(end);
   }
   return updated;
 }

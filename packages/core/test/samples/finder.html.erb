@@ -1,0 +1,14 @@
+<ul>
+<% teams.each do |team| %>
+  <% if team.active %>
+    <% team.users.each do |user| %>
+      <% if user.admin %>
+        <% if user.verified %>
+          <li><%= user.price * 1.35 %></li>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>
+<% data = 3 %>
+</ul>

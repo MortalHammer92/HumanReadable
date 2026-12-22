@@ -106,6 +106,12 @@
         "title": "Show All Project Files",
         "category": "HumanReadable",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "humanreadable.openPanel",
+        "title": "Open Side Panel",
+        "category": "HumanReadable",
+        "icon": "images/icon-small.png"
       }
     ],
     "configuration": {
@@ -213,6 +219,12 @@
           "when": "view == humanreadable.file && viewItem == fixableIssue",
           "group": "inline"
         }
+      ],
+      "editor/title": [
+        {
+          "command": "humanreadable.openPanel",
+          "group": "navigation"
+        }
       ]
     },
     "viewsContainers": {
@@ -229,20 +241,24 @@
         {
           "type": "webview",
           "id": "humanreadable.overview",
-          "name": "Overview"
+          "name": "Overview",
+          "initialSize": 5
         },
         {
           "id": "humanreadable.file",
-          "name": "Open file"
+          "name": "Open file",
+          "initialSize": 2
         },
         {
           "id": "humanreadable.project",
-          "name": "Project"
+          "name": "Project",
+          "initialSize": 3
         },
         {
           "id": "humanreadable.cleanup",
           "name": "Cleanup",
-          "visibility": "collapsed"
+          "visibility": "collapsed",
+          "initialSize": 1
         }
       ]
     }

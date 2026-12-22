@@ -268,6 +268,8 @@ function registerCommands(
       panel.refresh();
     }),
     vscode.commands.registerCommand("humanreadable.refreshPanel", () => panel.refresh()),
+    // VS Code creates this command itself, from the id of the panel's container in package.json.
+    vscode.commands.registerCommand("humanreadable.openPanel", () => vscode.commands.executeCommand("workbench.view.extension.humanreadable")),
     vscode.commands.registerCommand("humanreadable.fixIssue", fixIssueFromPanel),
     vscode.commands.registerCommand("humanreadable.fixProject", async () => {
       if (await fixProject(analyzer, readUserSettings())) {

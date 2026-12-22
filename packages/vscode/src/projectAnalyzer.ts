@@ -1,6 +1,8 @@
+import * as inspector from "node:inspector";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import type { AnalyzeOptions, AppliedProjectFixes, CleanupItem, ProjectReport } from "@humanreadable/core";
+import { ProjectTasks } from "./projectTasks";
 
 /** What the worker needs to start: where the WebAssembly files and the saved cache are. */
 export interface WorkerSetup {
@@ -32,6 +34,7 @@ interface PendingRequest {
  */
 export class ProjectAnalyzer {
   private worker?: Worker;
+  private debugTasks?: ProjectTasks;
   private nextId = 1;
   private readonly pending = new Map<number, PendingRequest>();
 
@@ -57,6 +60,11 @@ export class ProjectAnalyzer {
   }
 
   private send(request: WorkerRequest): Promise<WorkerReply> {
+    // VS Code's debugger (F5) keeps new worker threads paused: while debugging, work in place.
+    if (inspector.url() !== undefined) {
+      this.debugTasks ??= new ProjectTasks(this.setup.cacheFile);
+      return this.debugTasks.answer(request);
+    }
     const worker = this.worker ?? this.startWorker();
     return new Promise((resolve, reject) => {
       this.pending.set(request.id, { resolve, reject });

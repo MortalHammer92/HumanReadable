@@ -1,0 +1,22 @@
+function findEditors(teams) {
+  const found = [];
+  for (const team of teams) {
+    if (team.active) {
+      for (const user of team.users) {
+        if (user.admin) {
+          if (user.verified) {
+            found.push(user);
+          }
+        }
+      }
+    }
+  }
+  // return found
+  return found;
+}
+
+function computePrice(amount) {
+  const data = amount * 1.35;
+  const user_name = "x";
+  return [data, user_name];
+}

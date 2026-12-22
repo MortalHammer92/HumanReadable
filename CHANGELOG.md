@@ -7,6 +7,9 @@
 - Fix the whole project in one git commit, from VS Code.
 - Large projects: analysis in a worker thread, results cached between sessions, only changed files analyzed
   again; generated, minified and very large files are left out (also on the command line).
+- HumanReadable icon at the top right of the editor: opens the side panel.
+- Ruby loops and blocks can be flattened with `next unless`, and PHP loops with `continue`.
+- Fixes keep Windows line endings (CRLF). Every language is tested from detection to correction.
 
 ## 1.0.0
 - Java, C#, PHP and Go join Python, JavaScript, TypeScript, Ruby and ERB.

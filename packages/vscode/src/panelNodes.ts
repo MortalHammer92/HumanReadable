@@ -124,7 +124,8 @@ function folderNode(label: string, folderPath: string, folder: FolderContent): P
   const row = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.Collapsed);
   row.resourceUri = vscode.Uri.file(folderPath);
   row.iconPath = vscode.ThemeIcon.Folder;
-  row.description = `${projectScore(files)}/100 · ${files.reduce((sum, file) => sum + file.issues.length, 0)} issues`;
+  const issueCount = files.reduce((sum, file) => sum + file.issues.length, 0);
+  row.description = `${projectScore(files)}/100 · ${issueCount} ${issueCount === 1 ? "issue" : "issues"}`;
   return { row, children: folderChildren(folderPath, folder) };
 }
 
