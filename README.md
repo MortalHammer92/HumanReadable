@@ -6,6 +6,8 @@
 
 [Français](README.fr.md)
 
+![An AI-written file goes from 62 to 92 out of 100 in one click, then to 100 once the numbers have names](https://raw.githubusercontent.com/MortalHammer92/HumanReadable/main/assets/demo.gif)
+
 HumanReadable is a VS Code extension, a command-line tool, a language server and an MCP server for AI
 agents. Its rules are simple and predictable (no AI inside): every warning explains itself and gives the
 same result every time. It is **not** a tool to hide that code was written by an AI: its goal is code a
@@ -59,7 +61,8 @@ It opens on the right, next to your AI agent. Click the HumanReadable icon at th
 - **Let Claude fix**: what rules cannot fix (a good name, a function to split) goes straight to Claude Code, which
   starts working in a terminal. Without the `claude` command, the message is written in its chat panel and you press
   Enter. **Copy for another AI** gives the same instructions to paste in Codex, Gemini or Copilot.
-- **Project**: a map of the folders, where size is the amount of code and red is hard to read. Switch to
+- **Project**: a map of the folders, where size is the amount of code and red is hard to read, then the files to start
+  with: hard to read, long and often changed. Folders of copies are found and left out in one click. Switch to
   **Changed files** to see and fix only what was just written.
 - **Cleanup**: unused files and functions, from safe to remove to to check.
 

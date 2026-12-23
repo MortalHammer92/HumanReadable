@@ -3,10 +3,25 @@
 AI agents write code fast; HumanReadable makes sure a person can still read it. The agent writes,
 HumanReadable finds what is hard to read and fixes what is safe to fix, the agent rewrites the rest.
 
+## 0. The short way: the Connect button
+
+In VS Code, open the HumanReadable panel, *Project* tab, and click **Connect**. Agents then find the diagnosis of the
+project by themselves, and check each change they make. What it adds, all removed by **Disconnect**:
+
+| Where | What for |
+|---|---|
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | A short note saying where the diagnosis is |
+| `.humanreadable/` (hidden from git) | The diagnosis, and the program that checks a change |
+| `.claude/settings.local.json`, `.codex/hooks.json`, `.github/copilot/settings.local.json`, `.gemini/settings.json` | Hooks that run this program, only for the agents found on the computer. Files created for this are hidden from git |
+
+The check runs on the changed file only, with Node.js, and stays silent when the change added no issue.
+
+The rest of this page is for other editors, continuous integration, or finer control.
+
 ## 1. Connect the MCP server
 
 `humanreadable mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It gives
-the agent three tools: `humanreadable_scan` (issues with an instruction for each), `humanreadable_fix`
+the agent tools such as `humanreadable_scan` (issues with an instruction for each), `humanreadable_fix`
 (safe automatic fixes) and `humanreadable_report` (score out of 100).
 
 **Claude Code**

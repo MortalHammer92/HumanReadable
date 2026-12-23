@@ -6,6 +6,8 @@
 
 [English](README.md)
 
+![Un fichier écrit par une IA passe de 62 à 92 sur 100 en un clic, puis à 100 quand les nombres ont un nom](assets/demo.gif)
+
 HumanReadable est une extension VS Code, un outil en ligne de commande, un serveur de langage et un
 serveur MCP pour les agents IA. Ses règles sont simples et prévisibles (aucune IA dedans) : chaque alerte
 s'explique et donne le même résultat à chaque fois. Ce n'est **pas** un outil pour cacher qu'un code vient
