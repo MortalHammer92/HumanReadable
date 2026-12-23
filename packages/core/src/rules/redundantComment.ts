@@ -4,6 +4,7 @@ import { splitWords } from "./vagueName";
 
 export const REDUNDANT_COMMENT_RULE_ID = "HR005";
 const MAX_REDUNDANT_COMMENT_WORDS = 6;
+const MIN_WORDS = 2;
 
 // Small words that carry no information of their own in a comment.
 const FILLER_WORDS = new Set([
@@ -18,7 +19,13 @@ const WHY_WORDS = new Set([
 ]);
 
 // Markers for tools (linters, type checkers…): such comments are instructions, not explanations.
-const TOOL_MARKERS = /(noqa|nolint|noinspection|rubocop|phpstan|psalm|phpcs|swiftlint|ktlint|clang-|mypy|isort|fmt:|go:|\+build|typed:|frozen_string|region\b|cspell|sourcemap|pylint|eslint|prettier|@ts-|type:|istanbul|nosec|pragma|http|https|coding[:=]|shellcheck|fallthrough|mark:|^[-/!])/i;
+const TOOL_MARKERS = /(noqa|nolint|noinspection|rubocop|phpstan|psalm|phpcs|swiftlint|ktlint|clang-|mypy|isort|fmt:|go:|\+build|typed:|frozen_string|region\b|cspell|sourcemap|pylint|eslint|prettier|@ts-|type:|istanbul|nosec|pragma|http|https|coding[:=]|shellcheck|fallthrough|mark:|^[-/!#*=])/i;
+// `# '{}tag' == 'tag'`: an example of the value says more than the code.
+const CODE_IN_COMMENT = /[=<>{}[\]\\"']/;
+// What such a line starts gets documentation above it, even when the documentation is short.
+const DECLARATION = /^(export |default |public |private |protected |internal |static |async |abstract |final |open |override |pub(\(\w+\))? )*(def|class|module|func|function|fn|fun|interface|struct|enum|trait|protocol|type|impl)\b/;
+// Lists and tables of values: a comment there names a group of lines.
+const COLLECTION = /^(list|tuple|set|dictionary|array|object|hash|literal_value|initializer_list|array_initializer|collection_literal)$/;
 
 // A Map, not an object: looking up the word "constructor" in an object finds JavaScript's own function.
 const NUMBER_WORDS = new Map([["0", "zero"], ["1", "one"], ["2", "two"], ["10", "ten"], ["100", "hundred"]]);
@@ -131,7 +138,7 @@ function commentBlockText(comment: CodeNode, lines: string[], language: Language
 
 /** True when every word of the comment is already said by the code, so the comment adds nothing. */
 export function repeatsCode(commentText: string, code: string): boolean {
-  if (TOOL_MARKERS.test(commentText)) {
+  if (TOOL_MARKERS.test(commentText) || CODE_IN_COMMENT.test(commentText)) {
     return false;
   }
   const commentWords = (commentText.toLowerCase().match(/[a-z]+|\d+/g) ?? [])
@@ -147,6 +154,10 @@ export function repeatsCode(commentText: string, code: string): boolean {
   const nameWords = new Set(
     (code.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []).flatMap((token) => splitWords(token).map(stem)),
   );
+  if (commentWords.length < MIN_WORDS && !commentText.trim().includes(" ")) {
+    // A single word is a title for the lines below, not a sentence about them.
+    return false;
+  }
   const stems = commentWords.map(stem);
   // At least one word must name something in the code: "# loop" alone is too thin to judge.
   return stems.every((word) => codeWords.has(word)) && stems.some((word) => nameWords.has(word));
@@ -172,7 +183,7 @@ export function createRedundantCommentRule(): Rule {
         }
         const text = commentBlockText(node, lines, language);
         const code = commentedCode(node, lines, language);
-        if (text === undefined || code === undefined || !repeatsCode(text, code)) {
+        if (text === undefined || code === undefined || DECLARATION.test(code.trim()) || COLLECTION.test(node.parent?.type ?? "") || !repeatsCode(text, code)) {
           continue;
         }
         issues.push({

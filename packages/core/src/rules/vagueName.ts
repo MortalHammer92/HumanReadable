@@ -74,6 +74,10 @@ function collectNamesAtSite(node: CodeNode, site: DeclarationSite, language: Lan
   const assignedValue = site.valueField ? node.childForFieldName(site.valueField) : null;
   const holdsFunction = assignedValue !== null && language.functionTypes.includes(assignedValue.type);
   const kind: NameKind = holdsFunction ? "function" : site.kind;
+  if (node.parent?.type.startsWith("type_parameter")) {
+    // `func Max[K, V any]`: type parameters have their own custom, a single capital letter.
+    return;
+  }
   const isTarget = (child: CodeNode): boolean => site.childTypes?.includes(child.type) ?? true;
   const targets = site.field ? [node.childForFieldName(site.field)] : node.namedChildren.filter(isTarget);
   for (const target of targets) {
@@ -83,6 +87,9 @@ function collectNamesAtSite(node: CodeNode, site: DeclarationSite, language: Lan
   }
 }
 
+// In code it cannot parse, Tree-sitter may take a keyword for a name.
+const KEYWORDS = new Set(["if", "in", "do", "for", "else", "while", "return", "switch", "case", "async", "await", "new"]);
+
 /** Finds every name the code declares: functions, classes, variables, parameters and loop variables. */
 export function collectDeclaredNames(root: CodeNode, language: LanguageSpec): DeclaredName[] {
   const names: DeclaredName[] = [];
@@ -91,7 +98,7 @@ export function collectDeclaredNames(root: CodeNode, language: LanguageSpec): De
       collectNamesAtSite(node, site, language, names);
     }
   }
-  return names;
+  return names.filter(({ node }) => language.imposedNames?.includes(node.text) || !KEYWORDS.has(node.text));
 }
 
 /** The function, lambda or comprehension a name belongs to, or undefined at the top level. */
@@ -104,10 +111,30 @@ function owner(node: CodeNode, language: LanguageSpec): CodeNode | undefined {
   return undefined;
 }
 
-/** True for names inside a small anonymous one-liner, where short names are normal: `(a, b) => a - b`. */
-function belongsToOneLiner(node: CodeNode, language: LanguageSpec): boolean {
+// Within a few lines, the reader sees at once what a short name holds.
+const SHORT_NAME_LINES = 8;
+
+/** True for the receiver of a Go method: `func (c *Cart) Total()`. One or two letters are the custom. */
+function isReceiver(node: CodeNode, ownerNode: CodeNode): boolean {
+  const receiver = ownerNode.childForFieldName("receiver");
+  return receiver !== null && node.startPosition.row === receiver.startPosition.row && node.startPosition.column < receiver.endPosition.column;
+}
+
+/**
+ * True where short names are normal: in a small function, for its own variables or when it is
+ * anonymous (`(a, b) => a - b`). The parameters of a named function are read by its callers, who do not see its code.
+ */
+function isShortNameNormal(node: CodeNode, kind: NameKind, language: LanguageSpec): boolean {
   const ownerNode = owner(node, language);
-  return ownerNode !== undefined && ownerNode.childForFieldName("name") === null && lineCount(ownerNode) === 1;
+  if (language.shortNames?.includes(node.text)) {
+    return true;
+  }
+  if (!ownerNode) {
+    return false;
+  }
+  const isInterface = kind === "parameter" && ownerNode.childForFieldName("name") !== null;
+  const lines = lineCount(ownerNode);
+  return lines <= (language.shortNameLines ?? 0) || isReceiver(node, ownerNode) || (!isInterface && lines <= SHORT_NAME_LINES);
 }
 
 /** A stable key for a node: web-tree-sitter creates a new object each time a node is read. */
@@ -126,7 +153,8 @@ interface NameFacts {
   plainWords: string[];
   kind: NameKind;
   language: LanguageSpec;
-  inOneLiner: boolean;
+  isShortNormal: boolean;
+  hasBase(base: string): boolean;
 }
 
 type NameCheck = (facts: NameFacts) => string | undefined;
@@ -165,10 +193,18 @@ const catchAllName: NameCheck = ({ name, lower, words, plainWords, kind, languag
   );
 };
 
-/** 3. A number that only tells two names apart: `result2`, `user_1`. */
-const numberedName: NameCheck = ({ name, core, language }) => {
+/**
+ * 3. A number that only tells two names apart: `result2`, `user_1`. For functions and classes, only when the
+ * name without the number exists too: `load_tuple3` or `Vector3` say something, `load_page2` next to `load_page` does not.
+ */
+const numberedName: NameCheck = ({ name, core, kind, language, hasBase }) => {
   const base = /^([A-Za-z_]*[A-Za-z])_?(\d+)$/.exec(core)?.[1];
   if (!base || base.length < MIN_NUMBERED_BASE_LENGTH || NUMBERED_TECH_BASES.has(base.toLowerCase())) {
+    return undefined;
+  }
+  // Constants number things that have numbers: registers, versions, error codes.
+  const isConstant = core.length > 1 && core === core.toUpperCase();
+  if (isConstant || ((kind === "function" || kind === "class") && !hasBase(base))) {
     return undefined;
   }
   return (
@@ -178,9 +214,9 @@ const numberedName: NameCheck = ({ name, core, language }) => {
 };
 
 /** 4. Too short to mean anything, unless it is a well-known short name or part of a one-liner. */
-const tooShortName: NameCheck = ({ name, core, lower, kind, language, inOneLiner }) => {
+const tooShortName: NameCheck = ({ name, core, lower, kind, language, isShortNormal }) => {
   const wellKnown = SHORT_ALLOWED.has(lower) || (kind === "loop" && SHORT_LOOP_ALLOWED.has(lower));
-  if (core.length > MAX_SHORT_NAME_LENGTH || wellKnown || inOneLiner) {
+  if (core.length > MAX_SHORT_NAME_LENGTH || wellKnown || isShortNormal) {
     return undefined;
   }
   return `"${name}" is too short to say what it holds. Use a full word, for example "${styled(["invoice"], language)}" rather than "inv".`;
@@ -198,7 +234,7 @@ export function explainVagueName(
   name: string,
   kind: NameKind,
   language: LanguageSpec,
-  options: { allowedNames: ReadonlySet<string>; inOneLiner: boolean },
+  options: { allowedNames: ReadonlySet<string>; isShortNormal: boolean; hasBase(base: string): boolean },
 ): string | undefined {
   const core = name.replace(/^_+|_+$/g, "");
   if (isDunder(name) || core === "" || options.allowedNames.has(name) || ALWAYS_ALLOWED.has(core)) {
@@ -213,7 +249,8 @@ export function explainVagueName(
     plainWords: words.map((word) => word.replace(/\d+$/, "")).filter((word) => word !== ""),
     kind,
     language,
-    inOneLiner: options.inOneLiner,
+    isShortNormal: options.isShortNormal,
+    hasBase: options.hasBase,
   };
   for (const check of NAME_CHECKS) {
     const message = check(facts);
@@ -239,14 +276,17 @@ export function createVagueNameRule(allowedNames: readonly string[] = []): Rule 
     check(root, { language }) {
       const issues: Issue[] = [];
       const reported = new Set<string>();
-      for (const { node, kind } of collectDeclaredNames(root, language)) {
+      const declared = collectDeclaredNames(root, language);
+      const names = new Set(declared.map(({ node }) => node.text));
+      for (const { node, kind } of declared) {
         const scopeKey = `${nodeKey(owner(node, language))}/${node.text}`;
         if (reported.has(scopeKey) || language.imposedNames?.includes(node.text)) {
           continue;
         }
         const message = explainVagueName(node.text, kind, language, {
           allowedNames: allowed,
-          inOneLiner: belongsToOneLiner(node, language),
+          isShortNormal: isShortNameNormal(node, kind, language),
+          hasBase: (base) => names.has(base),
         });
         if (message) {
           reported.add(scopeKey);

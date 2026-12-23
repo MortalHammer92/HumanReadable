@@ -32,10 +32,10 @@ vérification la première fois (`/hooks`).
 
 | Règle | Ce qu'elle signale |
 |---|---|
-| `HR001 long-function` | Fonctions de plus de 40 lignes (réglable). Les blocs de test `describe`/`it` sont ignorés |
+| `HR001 long-function` | Fonctions de plus de 40 lignes de code (réglable ; ni commentaires, ni lignes vides, ni documentation). Les blocs de test `describe`/`it` sont ignorés |
 | `HR002 deep-nesting` | Code imbriqué sur plus de 3 niveaux dans une fonction. Les chaînes `else if` ne comptent pas |
 | `HR003 vague-name` | Noms qui ne disent rien : `data`, `result`, `tmp`, `result2`, `df`, `processData`. Les noms courts connus (`i`, `x`, `e`, `id`) passent |
-| `HR004 magic-number` | Nombres écrits en dur dans la logique (`subtotal * 0.2`). Un nombre nommé sur place (`VAT_RATE = 0.2`) passe |
+| `HR004 magic-number` | Nombres écrits en dur dans la logique (`subtotal * 0.2`). Un nombre nommé sur place (`VAT_RATE = 0.2`), un tableau de valeurs, un masque de bits ou un code HTTP passe |
 | `HR005 redundant-comment` | Commentaires qui répètent le code (`# increment i`). Ceux qui expliquent *pourquoi* restent |
 | `HR101 naming-style` | Un style de nom que le langage ou le projet n'utilise pas (`userName` en Python, `get_userName`) |
 | `HR102 mixed-language` | Noms en français dans du code en anglais, ou l'inverse, et noms qui mélangent les deux (`get_prix`) |

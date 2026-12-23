@@ -1,4 +1,4 @@
-import type { CodeNode, Point } from "./types";
+import type { CodeNode, LanguageSpec, Point } from "./types";
 
 /** Visits a node and all the nodes inside it, parents before children. */
 export function* walk(node: CodeNode): Generator<CodeNode> {
@@ -89,4 +89,54 @@ export function sameNode(candidate: CodeNode | null | undefined, target: CodeNod
     candidate.startPosition.row === target.startPosition.row &&
     candidate.startPosition.column === target.startPosition.column
   );
+}
+
+/** The node of a text that documents the function: the first statement of a Python function when it is a string. */
+function docstring(functionNode: CodeNode): CodeNode | undefined {
+  const first = functionNode.childForFieldName("body")?.namedChildren[0];
+  return first?.type === "expression_statement" && first.namedChildren[0]?.type === "string" ? first : undefined;
+}
+
+/**
+ * The lines a reader has to follow in a function: not the blank ones, the comments or the
+ * documentation, and not the functions with a name defined inside it, which are read on their own.
+ */
+export function codeLineCount(functionNode: CodeNode, language: LanguageSpec): number {
+  const firstRow = functionNode.startPosition.row;
+  const lines = functionNode.text.split("\n");
+  const skipped = new Set(lines.flatMap((line, position) => (line.trim() === "" ? [firstRow + position] : [])));
+  const skip = (from: number, to: number): void => {
+    for (let row = from; row <= to; row += 1) {
+      skipped.add(row);
+    }
+  };
+  const visit = (node: CodeNode): void => {
+    for (const child of node.namedChildren) {
+      const isAloneOnItsLines = (lines[child.startPosition.row - firstRow] ?? "").trim().startsWith(child.text.split("\n")[0]?.trim() ?? "");
+      if (language.commentTypes.includes(child.type) && isAloneOnItsLines) {
+        skip(child.startPosition.row, child.endPosition.row);
+      } else if (language.functionTypes.includes(child.type) && functionNameNode(child)) {
+        // Its first line stays: it says that the function exists.
+        skip(child.startPosition.row + 1, child.endPosition.row);
+      } else {
+        visit(child);
+      }
+    }
+  };
+  visit(functionNode);
+  const documentation = docstring(functionNode);
+  if (documentation) {
+    skip(documentation.startPosition.row, documentation.endPosition.row);
+  }
+  return lines.length - skipped.size;
+}
+
+/** True when the node is somewhere inside a node of one of these types. */
+export function isInside(node: CodeNode, types: readonly string[]): boolean {
+  for (let current = node.parent; current; current = current.parent) {
+    if (types.includes(current.type)) {
+      return true;
+    }
+  }
+  return false;
 }

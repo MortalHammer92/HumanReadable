@@ -1,21 +1,22 @@
 // Words that clearly belong to one language when they appear in a name. Words shared by French and
 // English (total, date, message, image, page, client…) are left out on purpose: they prove nothing.
+// So are French words that English names use for something else (modifier, suppression, sans…).
 
 export const FRENCH_WORDS = new Set([
   "achat", "actif", "adresse", "afficher", "ajout", "ajouter", "ancien", "annee", "apres", "attaque",
   "avant", "avec", "bouton", "calcul", "calculer", "carte", "cartes", "charger", "chemin", "chercher",
   "cle", "colonne", "colonnes", "commande", "commandes", "compte", "compteur", "comptes", "connexion",
-  "couleur", "courriel", "creer", "dans", "debut", "degats", "dernier", "des", "donnee", "donnees",
-  "dossier", "ecran", "ecrire", "enregistrer", "entree", "envoyer", "erreur", "erreurs", "est", "etat",
+  "couleur", "courriel", "creer", "dans", "debut", "degats", "dernier", "donnee", "donnees",
+  "dossier", "ecran", "ecrire", "enregistrer", "entree", "envoyer", "erreur", "erreurs", "etat",
   "facture", "factures", "faux", "fenetre", "fichier", "fichiers", "filtrer", "gestion", "gestionnaire",
-  "heure", "jeu", "joueur", "joueurs", "jour", "les", "lignes", "lire", "liste", "modifier",
-  "modification", "mois", "montant", "mot", "mots", "moyenne", "niveau", "nom", "nombre", "nouveau",
+  "heure", "jeu", "joueur", "joueurs", "jour", "les", "lignes", "lire", "liste",
+  "mois", "montant", "mot", "mots", "moyenne", "niveau", "nom", "nombre", "nouveau",
   "nouvelle", "obtenir", "panier", "paquet", "partie", "pays", "pioche", "pour", "precedent", "premier",
   "prenom", "prix", "produit", "produits", "quantite", "recuperer", "remise", "reponse", "requete",
-  "resultat", "resultats", "sans", "sauvegarder", "semaine", "solde", "somme", "sont", "sortie",
-  "suivant", "supprimer", "suppression", "tableau", "taille", "taux", "telephone", "texte", "titre",
-  "tour", "traitement", "trier", "trouver", "utilisateur", "utilisateurs", "valeur", "valeurs",
-  "vente", "verifier", "ville", "vrai",
+  "resultat", "resultats", "sauvegarder", "semaine", "solde", "somme", "sont", "sortie",
+  "suivant", "supprimer", "tableau", "taille", "taux", "telephone", "texte", "titre",
+  "traitement", "trier", "trouver", "utilisateur", "utilisateurs", "valeur", "valeurs",
+  "vente", "ville", "vrai",
 ]);
 
 export const ENGLISH_WORDS = new Set([

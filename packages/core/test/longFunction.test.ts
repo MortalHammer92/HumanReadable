@@ -46,7 +46,7 @@ describe("HR001 long-function", () => {
       start: { row: 0, column: 4 },
       end: { row: 0, column: 16 },
     });
-    expect(issues[0]?.message).toContain('"build_report" is 47 lines long');
+    expect(issues[0]?.message).toContain('"build_report" has 47 lines of code');
   });
 
   it("accepts a short Python function", async () => {

@@ -1,6 +1,6 @@
 import { addToList } from "../duplicates";
 import { isTextLiteral } from "../fixes/safety";
-import { sameNode, walk } from "../syntax";
+import { isInside, sameNode, walk } from "../syntax";
 import type { CodeNode, Fix, Issue, LanguageSpec, NameKind, NameStyle, Rule } from "../types";
 import { collectDeclaredNames, splitWords } from "./vagueName";
 import type { StyleProfile } from "../config";
@@ -17,8 +17,8 @@ const KIND_PLURALS: Record<NameKind, string> = {
 
 /** Finds how a name is written. Returns undefined for one-word lowercase names, which fit both snake_case and camelCase. */
 export function nameStyle(name: string): NameStyle | "mixed" | undefined {
-  // Ruby allows `valid?` and `save!`: the mark is part of the name, not of its style.
-  const core = name.replace(/^_+|_+$/g, "").replace(/[?!=]$/, "");
+  // Ruby allows `valid?` and `save!`, JavaScript `$button` and `clicks$`: the mark is part of the name, not of its style.
+  const core = name.replace(/^[_$]+|[_$]+$/g, "").replace(/[?!=]$/, "");
   if (core === "" || /^[a-z][a-z0-9]*$/.test(core)) {
     return undefined;
   }
@@ -28,7 +28,7 @@ export function nameStyle(name: string): NameStyle | "mixed" | undefined {
   if (/^[A-Z][a-zA-Z0-9]*$/.test(core)) {
     return "PascalCase";
   }
-  if (/^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(core)) {
+  if (/^[a-z][a-z0-9]*(_+[a-z0-9]+)+$/.test(core)) {
     return "snake_case";
   }
   if (/^[a-z][a-zA-Z0-9]*$/.test(core)) {
@@ -177,6 +177,29 @@ function namesByText(root: CodeNode, language: LanguageSpec): Map<string, Declar
   return declaredByName;
 }
 
+// `visit_ClassDef`, `do_GET`, `test_HTTPClient`, Go's `ExampleCart_Total`: the end of the name is the name of something else.
+const NAMED_AFTER = /^(visit|depart|do|test|handle)_[A-Z]|^(Test|Benchmark|Example|Fuzz)[A-Z]\w*_/;
+const LONGEST_ACRONYM = 5;
+
+/** True for a method of a class with a parent: the parent may have chosen the name (`assertEqual`, `paintEvent`). */
+function mayBeInherited(node: CodeNode): boolean {
+  for (let current = node.parent; current; current = current.parent) {
+    if (current.type === "class_definition") {
+      const parents = current.childForFieldName("superclasses")?.namedChildren ?? [];
+      return parents.some((parent) => parent.text !== "object");
+    }
+  }
+  return false;
+}
+
+/** Names whose style has a reason that the file does not choose. */
+function hasReasonForStyle({ node, kind }: DeclaredName, language: LanguageSpec): boolean {
+  const name = node.text.replace(/^_+/, "");
+  const isAcronym = kind === "class" && name.length <= LONGEST_ACRONYM && name === name.toUpperCase();
+  const isAlias = kind === "variable" && nameStyle(name) === language.aliasStyle && !isInside(node, language.functionTypes);
+  return isAcronym || isAlias || NAMED_AFTER.test(name) || (kind === "function" && nameStyle(name) === "camelCase" && mayBeInherited(node));
+}
+
 /** The issue of a name declared once or more, or undefined when its style is fine. */
 function namingIssue(sameNames: readonly DeclaredName[], language: LanguageSpec, profile?: StyleProfile): Issue | undefined {
   const styleOf = (node: CodeNode): ReturnType<typeof nameStyle> => nameStyle(language.namePrefix ? node.text.replace(language.namePrefix, "") : node.text);
@@ -184,7 +207,7 @@ function namingIssue(sameNames: readonly DeclaredName[], language: LanguageSpec,
     const style = styleOf(node);
     return style === "mixed" || (style !== undefined && !expectedStyles(kind, language, profile).includes(style));
   });
-  if (!misnamed || (language.imposedNames ?? []).includes(misnamed.node.text)) {
+  if (!misnamed || (language.imposedNames ?? []).includes(misnamed.node.text) || hasReasonForStyle(misnamed, language)) {
     return undefined;
   }
   const { node, kind } = misnamed;

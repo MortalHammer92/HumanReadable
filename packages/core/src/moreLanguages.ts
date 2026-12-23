@@ -29,6 +29,7 @@ const C_SPEC: SharedSpec = {
   namePatternFields: { init_declarator: "declarator", pointer_declarator: "declarator", array_declarator: "declarator" },
   namingStyle: "snake_case",
   extraNamingStyles: ANY_STYLE,
+  shortNames: ["c", "f", "p", "s"],
   // `m_lastPrice`, `g_total`: the letter says where the variable lives, the style starts after it.
   namePrefix: /^[a-z]{1,2}_(?=[A-Za-z])/,
   numberTypes: ["number_literal"],
@@ -70,6 +71,7 @@ const RUST_SPEC: SharedSpec = {
   namingStyle: "snake_case",
   // The usual name of a constructor.
   imposedNames: ["new"],
+  shortNames: ["c", "f", "s", "t"],
   numberTypes: ["integer_literal", "float_literal"],
   numberWrapperTypes: ["unary_expression", "parenthesized_expression"],
   namedValueSites: [

@@ -4,7 +4,7 @@ import type { FunctionFingerprint } from "./duplicates";
 import type { Issue } from "./types";
 
 // Change this whenever a rule changes what it reports, so that old saved results are thrown away.
-export const CACHE_FORMAT = "humanreadable-cache-4";
+export const CACHE_FORMAT = "humanreadable-cache-5";
 
 /** Everything the project analysis needs from one file. */
 export interface FileAnalysis {

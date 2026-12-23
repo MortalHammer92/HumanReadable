@@ -1,4 +1,4 @@
-import { functionHeaderRange, functionName, isTestBlockCallback, lineCount, walk } from "../syntax";
+import { functionHeaderRange, functionName, isTestBlockCallback, lineCount, walk, codeLineCount } from "../syntax";
 import type { Issue, Rule } from "../types";
 
 export const LONG_FUNCTION_RULE_ID = "HR001";
@@ -12,14 +12,15 @@ export function createLongFunctionRule(maxLines: number = DEFAULT_MAX_FUNCTION_L
   return {
     id: LONG_FUNCTION_RULE_ID,
     name: "long-function",
-    description: `Functions should not be longer than ${maxLines} lines.`,
+    description: `Functions should not be longer than ${maxLines} lines of code.`,
     check(root, { language }) {
       const issues: Issue[] = [];
       for (const node of walk(root)) {
         if (!language.functionTypes.includes(node.type) || isTestBlockCallback(node)) {
           continue;
         }
-        const length = lineCount(node);
+        // The total is quick to get, and rules most functions out.
+        const length = lineCount(node) > maxLines ? codeLineCount(node, language) : 0;
         if (length <= maxLines) {
           continue;
         }
@@ -29,7 +30,7 @@ export function createLongFunctionRule(maxLines: number = DEFAULT_MAX_FUNCTION_L
           ruleName: "long-function",
           severity: "warning",
           message:
-            `Function "${functionName(node)}" is ${length} lines long (limit: ${maxLines}). ` +
+            `Function "${functionName(node)}" has ${length} lines of code (limit: ${maxLines}). ` +
             "A reader has to keep all of it in mind at once: split it into smaller functions with clear names.",
           start,
           end,

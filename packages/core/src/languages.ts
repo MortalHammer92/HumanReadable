@@ -53,7 +53,8 @@ const JAVASCRIPT_NAMING = {
   namePatternFields: { pair_pattern: "value", assignment_pattern: "left" },
   namingStyle: "camelCase" as const,
   // React components are functions written in PascalCase, and so are variables holding classes.
-  extraNamingStyles: { function: ["PascalCase"], variable: ["PascalCase"] } as LanguageSpec["extraNamingStyles"],
+  // A parameter can hold a class too, and a constant can hold a function.
+  extraNamingStyles: { function: ["PascalCase", "UPPER_CASE"], variable: ["PascalCase"], parameter: ["PascalCase"], loop: ["PascalCase"] } as LanguageSpec["extraNamingStyles"],
   numberTypes: ["number"],
   numberWrapperTypes: ["unary_expression", "parenthesized_expression"],
   namedValueSites: [
@@ -62,6 +63,7 @@ const JAVASCRIPT_NAMING = {
     { nodeType: "public_field_definition", field: "value" },
     { nodeType: "pair", field: "value" },
     { nodeType: "assignment_pattern", field: "right" },
+    { nodeType: "object_assignment_pattern", field: "right" },
     { nodeType: "required_parameter", field: "value" },
     { nodeType: "optional_parameter", field: "value" },
     { nodeType: "enum_assignment", field: "value" },
@@ -99,6 +101,9 @@ const RUBY_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
   namePatternTypes: ["left_assignment_list", "destructured_parameter"],
   namePatternFields: {},
   namingStyle: "snake_case",
+  // Constants can hold a class or a lambda.
+  extraNamingStyles: { function: ["UPPER_CASE"], variable: ["PascalCase"] },
+  shortNames: ["f"],
   numberTypes: ["integer", "float"],
   numberWrapperTypes: ["unary", "parenthesized_statements"],
   namedValueSites: [
@@ -240,6 +245,8 @@ const GO_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
   namePatternTypes: ["expression_list"],
   namePatternFields: {},
   namingStyle: "camelCase",
+  shortNames: ["b", "c", "f", "p", "r", "s", "t", "w", "mu", "wg"],
+  shortNameLines: 25,
   // Exported names start with a capital letter in Go.
   extraNamingStyles: { function: ["PascalCase"], variable: ["PascalCase"] },
   numberTypes: ["int_literal", "float_literal", "imaginary_literal"],
@@ -250,7 +257,7 @@ const GO_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
     { nodeType: "const_spec", field: "value" },
     { nodeType: "keyed_element" },
   ],
-  typeContextTypes: [],
+  typeContextTypes: ["array_type"],
   commentTypes: ["comment"],
   lineCommentPrefix: "//",
 };
@@ -315,6 +322,8 @@ export const LANGUAGES: readonly LanguageSpec[] = [
     ],
     namePatternFields: {},
     namingStyle: "snake_case",
+    aliasStyle: "PascalCase",
+    shortNames: ["f", "m"],
     // unittest and a few standard modules impose camelCase method names.
     imposedNames: ["setUp", "tearDown", "setUpClass", "tearDownClass", "setUpModule", "tearDownModule", "maxDiff"],
     numberTypes: ["integer", "float"],

@@ -114,6 +114,12 @@ export interface LanguageSpec {
   extraNamingStyles?: Partial<Record<NameKind, NameStyle[]>>;
   /** Start of a name that says where it lives, like `m_` in C++: the naming style begins after it. */
   namePrefix?: RegExp;
+  /** Style accepted outside functions for names of types or classes kept in variables: `Rows = list[Row]`. */
+  aliasStyle?: NameStyle;
+  /** Very short names that people of this language read without thinking, like `f` for a file in Python. */
+  shortNames?: string[];
+  /** Functions up to this length can use short names anywhere: the custom in Go, where a name's length follows its reach. */
+  shortNameLines?: number;
   /** Names fixed by a framework, whatever their style: `setUp` in Python's unittest. */
   imposedNames?: string[];
   /** Node types of number literals. */

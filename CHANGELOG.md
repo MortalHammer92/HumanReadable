@@ -18,6 +18,10 @@
   Swift only redundant comments are, until the other fixes can be tested there.
 - The cleanup plan no longer calls a file "safe to remove" in languages whose files are used without being imported
   by name (Go, Java, C#, PHP, C…).
+- Far fewer false alarms, found by reading what the rules said about the Python, Go and Ruby standard libraries, npm,
+  ESLint and Puppeteer. Long functions count lines of code only; tables, calculations with a name, shifts, masks,
+  permissions and HTTP statuses are not magic numbers; short names are fine in small functions and where the language
+  has the custom (Go receivers); names imposed by a parent class or a visitor, and titles above a block, are left alone.
 - Agents check their own changes: after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues
   that this edit added, once. "Connect" shows what it will add and asks first; "Disconnect" removes everything.
 - What to do first: files are ordered by how hard, long and often changed they are. Folders that only hold copies

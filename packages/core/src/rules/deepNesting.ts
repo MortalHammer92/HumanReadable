@@ -10,6 +10,10 @@ function opensNestingLevel(node: CodeNode, language: LanguageSpec): boolean {
   if (!language.nestingTypes.includes(node.type) || isTestBlockCallback(node)) {
     return false;
   }
+  // Ruby's `rows.map { |row| row.total }` reads like an expression, not like a loop.
+  if (node.type === "block" && node.startPosition.row === node.endPosition.row) {
+    return false;
+  }
   const parentType = node.parent?.type;
   return parentType === undefined || !language.elseIfWrapperTypes.includes(parentType);
 }

@@ -65,7 +65,7 @@ export const GENERIC_WORDS = new Set([
  * Generic words that are the usual, accepted name for a loop variable or a parameter:
  * `for key, value in prices.items()` or `def set_price(self, value)` read fine.
  */
-export const FRIENDLY_WORDS = new Set(["elem", "element", "entry", "item", "k", "key", "v", "val", "value"]);
+export const FRIENDLY_WORDS = new Set(["elem", "element", "elements", "entries", "entry", "input", "item", "k", "key", "output", "v", "val", "value", "values"]);
 
 /** Verbs that only say "something happens" when the rest of a function name is generic too. */
 export const GENERIC_VERBS = new Set(["deal", "do", "execute", "handle", "manage", "perform", "process"]);
@@ -103,6 +103,30 @@ export const SHORT_ALLOWED = new Set([
   "ui",
   "os",
   "fs",
+  "at",
+  "by",
+  "cb",
+  "ch",
+  "dt",
+  "fd",
+  "fn",
+  "fp",
+  "h",
+  "hi",
+  "ip",
+  "lo",
+  "ms",
+  "ns",
+  "on",
+  "op",
+  "pi",
+  "px",
+  "re",
+  "to",
+  "ts",
+  "up",
+  "vm",
+  "w",
 ]);
 
 /** Short names also accepted for loop variables, as in `for k, v in pairs`. */

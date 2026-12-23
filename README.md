@@ -32,10 +32,10 @@ the check the first time (`/hooks`).
 
 | Rule | What it flags |
 |---|---|
-| `HR001 long-function` | Functions longer than 40 lines (configurable). `describe`/`it` test blocks are left alone |
+| `HR001 long-function` | Functions with more than 40 lines of code (configurable; comments, blank lines and documentation do not count). `describe`/`it` test blocks are left alone |
 | `HR002 deep-nesting` | Code nested more than 3 levels deep in a function (`if` in `for` in `if`…). `else if` chains do not count |
 | `HR003 vague-name` | Names that say nothing: `data`, `result`, `tmp`, `result2`, `df`, `processData`. Well-known short names (`i`, `x`, `e`, `id`) are accepted |
-| `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`). Numbers named where they appear (`VAT_RATE = 0.2`) are accepted |
+| `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`). Numbers named where they appear (`VAT_RATE = 0.2`), tables of values, bit masks and HTTP statuses are accepted |
 | `HR005 redundant-comment` | Comments that only repeat the code (`# increment i`). Comments explaining *why* are kept |
 | `HR101 naming-style` | A style the language or the project does not use (`userName` in Python, `get_userName`) |
 | `HR102 mixed-language` | French names in English code or the other way round, and names mixing both (`get_prix`) |
