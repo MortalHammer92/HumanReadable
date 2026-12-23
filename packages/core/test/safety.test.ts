@@ -18,8 +18,8 @@ const RUNNERS: Record<string, string[]> = {
   ".java": ["java"],
 };
 
-// C and C++ programs are compiled first.
-const COMPILERS: Record<string, string[]> = { ".c": ["gcc", "-w"], ".cpp": ["g++", "-w", "-std=c++20"] };
+// C, C++ and Rust programs are compiled first.
+const COMPILERS: Record<string, string[]> = { ".c": ["gcc", "-w"], ".cpp": ["g++", "-w", "-std=c++20"], ".rs": ["rustc", "-A", "warnings", "--edition", "2021"] };
 
 /** What a program prints, or undefined when its language is not installed on this computer. */
 function outputOf(fileName: string): string | undefined {

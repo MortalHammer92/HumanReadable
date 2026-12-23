@@ -6,7 +6,7 @@ import type { CodeNode, LanguageSpec } from "../types";
 
 const TEXT_TYPE = /string|template|heredoc|text_block|nowdoc|raw_text|char_literal/;
 // Jumps that a nesting fix may add.
-const JUMP_TYPE = /^(continue|next)(_statement)?$/;
+const JUMP_TYPE = /^(continue|next)(_statement|_expression)?$/;
 
 /** True for literals that hold text, whatever the language calls them. */
 export function isTextLiteral(node: CodeNode): boolean {

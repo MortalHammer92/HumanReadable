@@ -9,7 +9,7 @@ import { holdsMultilineText } from "./safety";
 const ATOMIC_EXPRESSIONS = new Set([
   "identifier", "variable_name", "instance_variable", "constant", "true", "false", "nil", "null", "none", "integer", "boolean_literal",
   "call", "call_expression", "function_call_expression", "member_call_expression", "invocation_expression", "method_invocation",
-  "attribute", "member_expression", "member_access_expression", "field_access", "selector_expression",
+  "attribute", "member_expression", "member_access_expression", "field_access", "field_expression", "selector_expression",
   "subscript", "subscript_expression", "element_access_expression", "element_reference", "parenthesized_expression", "parenthesized_statements",
 ]);
 // Operators that bind tighter than `and`/`&&` in every language covered.
@@ -17,21 +17,21 @@ const TIGHT_OPERATORS = new Set(["==", "!=", "===", "!==", "<", ">", "<=", ">=",
 const CONDITION_WRAPPERS = new Set(["parenthesized_expression", "condition", "condition_clause"]);
 const COMPARISONS = new Set(["comparison_operator", "binary_expression", "binary"]);
 
-const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement", "for_range_loop"]);
+const LOOP_TYPES = new Set(["for_statement", "for_in_statement", "while_statement", "enhanced_for_statement", "for_each_statement", "foreach_statement", "for_range_loop", "for_expression", "while_expression", "loop_expression"]);
 // Ruby loops and blocks (`each do … end`): `next` skips to the next item in all of them.
 const RUBY_LOOP_TYPES = new Set(["do_block", "block", "while", "until", "for"]);
 const RUBY_LOOP_BODIES = new Set(["body_statement", "block_body", "do"]);
 // Blocks of statements in braces: JavaScript, Java, C# and Go call them differently, PHP too.
 const BRACE_BLOCKS = new Set(["block", "statement_block", "compound_statement"]);
 
-type Family = "python" | "javascript" | "ruby" | "go";
+type Family = "python" | "javascript" | "ruby" | "go" | "rust";
 
 function familyOf(language: LanguageSpec): Family | undefined {
   if (language.template || language.fixesLeftOut?.includes("nesting")) {
     // In templates, code is split across tags: moving it around could break the markup.
     return undefined;
   }
-  if (language.id === "python" || language.id === "ruby" || language.id === "go") {
+  if (language.id === "python" || language.id === "ruby" || language.id === "go" || language.id === "rust") {
     return language.id;
   }
   // Java, C#, PHP and Go share JavaScript's `if (a && b) { … }` and `continue;`.
@@ -87,12 +87,12 @@ function negated(condition: CodeNode, family: Family): string {
 }
 
 /**
- * Go's `if value, ok := find(); ok` and C++'s `if (int* place = find())` declare names for their body: the
+ * Go's `if value, ok := find(); ok`, C++'s `if (int* place = find())` and Rust's `if let Some(place) = find()` declare names for their body: the
  * condition cannot be moved alone. C++'s `if constexpr` is another kind of `if`, not to be mixed either.
  */
 function isSpecialIf(ifNode: CodeNode): boolean {
   const condition = ifNode.childForFieldName("condition");
-  const declares = [condition, ...(condition?.namedChildren ?? [])].some((part) => /declaration|init_statement/.test(part?.type ?? ""));
+  const declares = [condition, ...(condition?.namedChildren ?? [])].some((part) => /declaration|init_statement|let_condition|let_chain/.test(part?.type ?? ""));
   return ifNode.childForFieldName("initializer") !== null || declares || /^if\s+(constexpr|consteval)\b/.test(ifNode.text);
 }
 
@@ -111,7 +111,7 @@ function hidesNamesOf(condition: CodeNode, statements: readonly CodeNode[], lang
 }
 
 function isIf(node: CodeNode | null | undefined): node is CodeNode {
-  return node !== null && node !== undefined && (node.type === "if_statement" || node.type === "if");
+  return node !== null && node !== undefined && ["if_statement", "if", "if_expression"].includes(node.type);
 }
 
 /** True for an `if` with no `else` or `elif` branch. */
@@ -133,7 +133,10 @@ function onlyStatement(block: CodeNode | null): CodeNode | null {
     // JavaScript allows `if (a) if (b) ...` without braces: the body is the statement itself.
     return block;
   }
-  return block.namedChildren.length === 1 ? (block.namedChildren[0] ?? null) : null;
+  const [only, ...others] = block.namedChildren;
+  // Rust wraps an `if` used as a statement in a node of its own.
+  const statement = only?.type === "expression_statement" ? (only.namedChildren.find(isIf) ?? only) : only;
+  return others.length === 0 ? (statement ?? null) : null;
 }
 
 function isBefore(first: Point, second: Point): boolean {
@@ -204,6 +207,7 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
     python: () => (bodyOnSameLine ? `if ${both}: ${innerBody.text}` : `if ${both}:\n${bodyLines}`),
     javascript: () => `if (${both}) ${dedentLines(innerBody.text, shift, true)}`,
     go: () => `if ${both} ${dedentLines(innerBody.text, shift, true)}`,
+    rust: () => `if ${both} ${dedentLines(innerBody.text, shift, true)}`,
     ruby: () => `if ${both}\n${bodyLines}\n${indentationOf(outer, firstStatement, inner)}end`,
   };
   return {
@@ -216,7 +220,8 @@ export function mergeNestedIf(outer: CodeNode, language: LanguageSpec): Fix | un
 /** The loop whose body holds `ifNode` directly, or null. */
 function enclosingLoop(ifNode: CodeNode, family: Family | undefined): CodeNode | null {
   const [bodyTypes, loopTypes] = family === "ruby" ? [RUBY_LOOP_BODIES, RUBY_LOOP_TYPES] : [BRACE_BLOCKS, LOOP_TYPES];
-  const loop = ifNode.parent && bodyTypes.has(ifNode.parent.type) ? ifNode.parent.parent : null;
+  const place = ifNode.parent?.type === "expression_statement" ? ifNode.parent.parent : ifNode.parent;
+  const loop = place && bodyTypes.has(place.type) ? place.parent : null;
   return loop && loopTypes.has(loop.type) ? loop : null;
 }
 
@@ -254,6 +259,7 @@ export function guardClauseInLoop(ifNode: CodeNode, language: LanguageSpec): Fix
     python: `if ${negated(condition, family)}:\n${indent}${step}continue\n${movedUp}`,
     javascript: `if (${negated(condition, family)}) {\n${indent}${step}continue;\n${indent}}\n${movedUp}`,
     ruby: `next unless ${condition.text}\n\n${movedUp}`,
+    rust: `if ${negated(condition, family)} {\n${indent}${step}continue;\n${indent}}\n${movedUp}`,
     go: `if ${negated(condition, family)} {\n${indent}${step}continue\n${indent}}\n${movedUp}`,
   };
   const newText = newTextByFamily[family];

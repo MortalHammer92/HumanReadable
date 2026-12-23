@@ -12,13 +12,19 @@ same result every time. It is **not** a tool to hide that code was written by an
 person can read, understand and maintain.
 
 **Languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go, C, C++, MQL5, Rust, Kotlin, Swift.
-Rust, Kotlin and Swift get every check, but only redundant comments are fixed for you in these three.
+Every check works in all of them. The automatic fixes vary by language: HumanReadable only offers the ones it can check.
 
-## Your AIs read the diagnosis
+## Your AIs keep the code clean by themselves
 
-Click **Connect** in the *Project* tab, once. HumanReadable then keeps `.humanreadable/diagnosis.md` up to date (which
-files, why, how to fix them) and adds a short note to `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`, the files that Claude
-Code, Codex, Gemini and Copilot read by themselves. The diagnosis stays out of git, and *Disconnect* removes the note.
+Click **Connect** in the *Project* tab, once. HumanReadable shows what it will add, then:
+
+- **they know where to look:** `.humanreadable/diagnosis.md` says which files, why and how to fix them. A short note in
+  `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` points to it;
+- **they check their own changes:** after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues
+  *this edit added*, once. No nagging about old code. This needs Node.js.
+
+Nothing of it goes into your commits except the note, and *Disconnect* removes everything. Codex asks you to approve
+the check the first time (`/hooks`).
 
 ## Rules
 

@@ -12,14 +12,19 @@ s'explique et donne le même résultat à chaque fois. Ce n'est **pas** un outil
 d'une IA : son but est un code qu'une personne peut lire, comprendre et maintenir.
 
 **Langages :** Python, JavaScript, TypeScript, Ruby (et vues ERB), Java, C#, PHP, Go, C, C++, MQL5, Rust, Kotlin, Swift.
-En Rust, Kotlin et Swift, toutes les vérifications marchent, mais seuls les commentaires inutiles sont corrigés tout seuls.
+Toutes les vérifications marchent partout. Les corrections automatiques varient selon le langage : HumanReadable ne propose que celles qu'il sait vérifier.
 
-## Vos IA lisent le diagnostic
+## Vos IA gardent le code propre toutes seules
 
-Cliquez une fois sur **Connect** dans l'onglet *Project*. HumanReadable tient alors à jour `.humanreadable/diagnosis.md`
-(quels fichiers, pourquoi, comment les corriger) et ajoute une courte note dans `AGENTS.md`, `CLAUDE.md` et `GEMINI.md`,
-les fichiers que Claude Code, Codex, Gemini et Copilot lisent d'eux-mêmes. Le diagnostic reste hors de git, et
-*Disconnect* retire la note.
+Cliquez une fois sur **Connect** dans l'onglet *Project*. HumanReadable montre ce qu'il va ajouter, puis :
+
+- **elles savent où regarder :** `.humanreadable/diagnosis.md` dit quels fichiers, pourquoi et comment les corriger. Une
+  courte note dans `AGENTS.md`, `CLAUDE.md` et `GEMINI.md` y renvoie ;
+- **elles vérifient leurs propres changements :** après chaque modification, Claude Code, Codex, Copilot et Gemini
+  n'entendent parler que des problèmes *ajoutés par cette modification*, une seule fois. Il faut Node.js.
+
+Rien de tout cela n'entre dans vos commits, à part la note, et *Disconnect* retire tout. Codex demande d'approuver la
+vérification la première fois (`/hooks`).
 
 ## Règles
 

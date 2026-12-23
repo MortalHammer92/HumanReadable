@@ -14,8 +14,8 @@
   that cannot be proven is refused. Checked on the Python and Go standard libraries, and on programs written to break it.
 - Your AIs read the diagnosis by themselves: "Connect" adds a note to AGENTS.md, CLAUDE.md and GEMINI.md, and
   `.humanreadable/diagnosis.md` says which files, why and how to fix them, always up to date.
-- C, C++, MQL5, Rust, Kotlin and Swift. Nesting is fixed automatically in C, C++ and MQL5; in Rust, Kotlin and Swift
-  only redundant comments are, until the other fixes can be tested there.
+- C, C++, MQL5, Rust, Kotlin and Swift. Nesting is fixed automatically in C, C++, MQL5 and Rust; in Kotlin and
+  Swift only redundant comments are, until the other fixes can be tested there.
 - The cleanup plan no longer calls a file "safe to remove" in languages whose files are used without being imported
   by name (Go, Java, C#, PHP, C…).
 - Agents check their own changes: after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues

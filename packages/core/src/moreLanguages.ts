@@ -83,7 +83,8 @@ const RUST_SPEC: SharedSpec = {
   typeContextTypes: ["array_type"],
   commentTypes: ["line_comment", "block_comment"],
   lineCommentPrefix: "//",
-  fixesLeftOut: ["names", "nesting"],
+  // The compiler already asks for the usual style.
+  fixesLeftOut: ["names"],
 };
 
 // The Kotlin grammar gives no names to the parts of its nodes: the parts are recognized by their type.
