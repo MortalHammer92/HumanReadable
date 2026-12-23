@@ -4,13 +4,14 @@
 # (HR005), the fourth nesting level (HR002) and the number 500 (HR004).
 class Cart
   def process_data(data)
+    # set total to zero
     total = 0
     data.each do |line|
-      next unless line.active
-
-      line.items.each do |item|
-        if item.price > 500
-          total += item.price
+      if line.active
+        line.items.each do |item|
+          if item.price > 500
+            total += item.price
+          end
         end
       end
     end
