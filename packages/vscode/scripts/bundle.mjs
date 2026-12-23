@@ -1,5 +1,5 @@
-// Builds the extension into two files (dist/extension.js, and dist/projectWorker.js for the worker thread that
-// analyzes whole projects) and copies the WebAssembly files it needs
+// Builds the extension into three files (dist/extension.js, dist/projectWorker.js for the worker thread that
+// analyzes whole projects, and dist/agentCheck.js that AI agents run after each change) and copies the WebAssembly files it needs
 // into dist/wasm, so the .vsix works without node_modules. Run after `npm run build` at the root.
 import { build } from "esbuild";
 import { copyFileSync, mkdirSync } from "node:fs";
@@ -12,7 +12,7 @@ const extensionFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 const wasmFolder = path.join(extensionFolder, "dist", "wasm");
 
 await build({
-  entryPoints: [path.join(extensionFolder, "src", "extension.ts"), path.join(extensionFolder, "src", "projectWorker.ts")],
+  entryPoints: [path.join(extensionFolder, "src", "extension.ts"), path.join(extensionFolder, "src", "projectWorker.ts"), path.join(extensionFolder, "src", "agentCheck.ts")],
   bundle: true,
   platform: "node",
   format: "cjs",

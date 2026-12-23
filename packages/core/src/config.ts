@@ -98,14 +98,25 @@ export async function findConfig(startPath: string): Promise<LoadedConfig | unde
   }
 }
 
-/** Leaves a folder of the project out of every analysis, by adding it to `ignore` in the project's settings file. */
-export async function ignoreFolder(root: string, folder: string): Promise<void> {
+/** Changes the settings file of the project, creating it if needed. The settings not mentioned are kept. */
+async function changeConfig(root: string, change: (config: ProjectConfig, directory: string) => ProjectConfig): Promise<void> {
   const loaded = await findConfig(root);
-  const config = loaded?.config ?? {};
   const directory = loaded?.directory ?? root;
-  const pattern = `${path.relative(directory, path.join(root, folder)).split(path.sep).join("/")}/`;
-  const ignore = [...new Set([...(config.ignore ?? []), pattern])];
-  await fs.writeFile(path.join(directory, CONFIG_FILE_NAME), `${JSON.stringify({ ...config, ignore }, null, 2)}\n`);
+  const config = { ...loaded?.config, ...change(loaded?.config ?? {}, directory) };
+  await fs.writeFile(path.join(directory, CONFIG_FILE_NAME), `${JSON.stringify(config, null, 2)}\n`);
+}
+
+/** Leaves a folder of the project out of every analysis, by adding it to `ignore` in the project's settings file. */
+export function ignoreFolder(root: string, folder: string): Promise<void> {
+  return changeConfig(root, (config, directory) => {
+    const pattern = `${path.relative(directory, path.join(root, folder)).split(path.sep).join("/")}/`;
+    return { ignore: [...new Set([...(config.ignore ?? []), pattern])] };
+  });
+}
+
+/** Turns a rule off for the whole project, e.g. HR102 when names in two languages are a choice. */
+export function turnRuleOff(root: string, ruleId: string): Promise<void> {
+  return changeConfig(root, (config) => ({ rules: { ...config.rules, [ruleId]: "off" } }));
 }
 
 /** Turns the config into analysis options. Fields left out keep the defaults. */

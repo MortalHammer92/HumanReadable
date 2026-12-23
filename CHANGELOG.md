@@ -18,6 +18,10 @@
   only redundant comments are, until the other fixes can be tested there.
 - The cleanup plan no longer calls a file "safe to remove" in languages whose files are used without being imported
   by name (Go, Java, C#, PHP, C…).
+- Agents check their own changes: after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues
+  that this edit added, once. "Connect" shows what it will add and asks first; "Disconnect" removes everything.
+- What to do first: files are ordered by how hard, long and often changed they are. Folders that only hold copies
+  (backups, archives) are found and can be left out in one click, and names in two languages accepted when it is a choice.
 - A folder can be left out of the analysis from the map of the project.
 - The cleanup plan reads the settings and data files one at a time, so large projects no longer run out of memory.
 - HumanReadable icon at the top right of the editor: opens the panel.

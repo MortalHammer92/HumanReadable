@@ -138,15 +138,38 @@ function claudeCard() {
 /** Says whether the AI agents of the project can read this diagnosis by themselves, and lets the user decide. */
 function agentsCard() {
   const connected = state.agentsConnected === true;
+  const checkers = state.checkedBy ?? [];
   const title = connected ? "Your AIs read this diagnosis" : "Your AIs cannot see this yet";
+  const checks = checkers.length > 0 ? ` ${checkers.join(", ")} also ${checkers.length === 1 ? "checks" : "check"} each change.` : "";
   const detail = connected
-    ? "Claude Code, Codex, Gemini and Copilot find it in .humanreadable/diagnosis.md, updated while VS Code is open."
-    : "Connect them once: they will know which files, why and how, without any button.";
+    ? `They find it in .humanreadable/diagnosis.md, updated while VS Code is open.${checks}`
+    : "Connect them once: they will know which files, why and how, and check their own changes.";
   const toggle = () => send("connectAgents", { connected: !connected });
   return createTag("section", { class: connected ? "agents connected" : "agents" },
     createTag("div", {}, createTag("b", {}, title), createTag("span", { class: "quiet" }, detail)),
-    createTag("button", { class: "pill", onclick: toggle, title: "Adds or removes a short note in AGENTS.md, CLAUDE.md and GEMINI.md" }, connected ? "Disconnect" : "Connect"),
+    createTag("button", { class: "pill", onclick: toggle, title: connected ? "Removes everything HumanReadable added for your AIs" : "You see what will be added before anything happens" }, connected ? "Disconnect" : "Connect"),
   );
+}
+
+const TIPS = {
+  copies: (tip) => ({
+    text: `${tip.folder} looks like copies: ${tip.copiedPercent}% of its files also exist elsewhere.`,
+    action: "Leave out",
+    act: () => send("leaveOut", { folder: tip.folder }),
+  }),
+  languages: (tip) => ({
+    text: `${counted(tip.count, "name")} in a second language. Is it on purpose?`,
+    action: "Accept both",
+    act: () => send("acceptLanguages"),
+  }),
+};
+
+/** What would make these results more useful, one click each. */
+function tipCards(tips) {
+  return tips.map((tip) => {
+    const { text, action, act } = TIPS[tip.kind](tip);
+    return createTag("section", { class: "agents" }, createTag("div", {}, text), createTag("button", { class: "pill", onclick: act }, action));
+  });
 }
 
 function doneBanner() {
@@ -322,17 +345,17 @@ function fileRow(file) {
   const issueCount = state.rule ? file.rules[state.rule] : file.issues;
   return createTag("button", { class: "file", title: file.path, onclick: () => send("openFile", { path: file.path }) },
     createTag("span", { class: `badge ${levelOf(file.score)}` }, String(file.score)),
-    createTag("span", { class: "names" }, createTag("b", {}, file.parts[file.parts.length - 1]), createTag("span", { class: "quiet" }, file.parts.slice(0, -1).join("/") || "project root")),
+    createTag("span", { class: "names" }, createTag("b", {}, file.parts[file.parts.length - 1]), createTag("span", { class: "quiet" }, [file.parts.slice(0, -1).join("/") || "project root", file.changes > 0 && `changed ${counted(file.changes, "time")}`].filter(Boolean).join(" · "))),
     createTag("span", { class: "quiet" }, String(issueCount)),
   );
 }
 
 function fileList(files, titles) {
-  const listed = files.filter((file) => file.issues > 0 && (!state.rule || file.rules[state.rule])).sort((first, second) => first.score - second.score);
+  const listed = files.filter((file) => file.issues > 0 && (!state.rule || file.rules[state.rule])).sort((first, second) => second.priority - first.priority);
   if (listed.length === 0) {
     return [];
   }
-  const title = state.rule ? `Files with: ${(titles[state.rule] ?? state.rule).toLowerCase()}` : "Start with these files";
+  const title = state.rule ? `Files with: ${(titles[state.rule] ?? state.rule).toLowerCase()}` : "Start here: hard to read and often changed";
   const more = listed.length > state.shownFiles && createTag("button", { class: "more", onclick: () => update({ shownFiles: state.shownFiles + FILES_PER_PAGE }) }, `Show more (${listed.length - state.shownFiles} left)`);
   return [createTag("h2", {}, title), ...listed.slice(0, state.shownFiles).map(fileRow), more];
 }
@@ -371,6 +394,7 @@ function projectTab() {
     hero({ score: project.score, subject, detail }, ...projectActions(project)),
     doneBanner(),
     agentsCard(),
+    ...tipCards(project.tips),
     ...projectMap(project.files),
     ...ruleMeters(inFolder, project.titles),
     ...fileList(inFolder, project.titles),

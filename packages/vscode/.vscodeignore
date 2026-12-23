@@ -5,6 +5,7 @@ dist/*.d.ts
 dist/*.js
 !dist/extension.js
 !dist/projectWorker.js
+!dist/agentCheck.js
 scripts/**
 node_modules/**
 tsconfig.json

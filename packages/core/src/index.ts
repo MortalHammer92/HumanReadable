@@ -6,6 +6,7 @@ export {
   configToAnalyzeOptions,
   findConfig,
   ignoreFolder,
+  turnRuleOff,
   isIgnored,
   mergeAnalyzeOptions,
   readConfig,
@@ -71,6 +72,14 @@ export type {
   TextEdit,
 } from "./types";
 export { areAgentsConnected, AGENT_FILES, connectAgents, disconnectAgents, saveDiagnosis } from "./agentFiles";
-export { buildDiagnosis, DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, firstStatement, ISSUE_LIST_FILE } from "./diagnosis";
+export { BRIEF_FILE, buildDiagnosis, DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, firstStatement, ISSUE_LIST_FILE } from "./diagnosis";
 export type { Diagnosis } from "./diagnosis";
 export { isProvenFix } from "./fixes/fixSource";
+export { addHooks, AGENT_NAMES, hookedAgents, hookFile, removeHooks, writeCheckProgram } from "./agentHooks";
+export type { AgentName } from "./agentHooks";
+export { findCopyFolders } from "./copyFolders";
+export type { CopyFolder } from "./copyFolders";
+export { addedIssues, checkEdit, editedFiles } from "./editCheck";
+export type { ToolReport } from "./editCheck";
+export { recentChanges } from "./git";
+export { byPriority, filePriority, withChangeCounts } from "./priority";

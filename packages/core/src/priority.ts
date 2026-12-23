@@ -1,0 +1,24 @@
+// Which files to start with: the hard ones that people keep coming back to cost the most time.
+import * as path from "node:path";
+import { isTestFile } from "./languages";
+import type { FileReport, ProjectReport } from "./project";
+import { PERFECT_SCORE } from "./score";
+
+// Tests are read less often than the code they check.
+const TEST_WEIGHT = 0.4;
+
+/** How much clearer life would get if this file were easy to read: how hard, how long, how often changed. */
+export function filePriority(file: FileReport): number {
+  const difficulty = (PERFECT_SCORE - file.score) / PERFECT_SCORE;
+  const frequency = 1 + Math.log2(1 + (file.changeCount ?? 0));
+  return difficulty * Math.sqrt(file.lineTotal) * frequency * (isTestFile(file.fileName) ? TEST_WEIGHT : 1);
+}
+
+export function byPriority(first: FileReport, second: FileReport): number {
+  return filePriority(second) - filePriority(first) || first.score - second.score;
+}
+
+/** The same report, where each file also says how many recent commits changed it. */
+export function withChangeCounts(report: ProjectReport, changesByFile: ReadonlyMap<string, number>): ProjectReport {
+  return { ...report, files: report.files.map((file) => ({ ...file, changeCount: changesByFile.get(path.normalize(file.fileName)) ?? 0 })) };
+}

@@ -1,7 +1,7 @@
 // Tells AI agents where the diagnosis is, in the files that they read at the start of each session.
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, ISSUE_LIST_FILE, type Diagnosis } from "./diagnosis";
+import { BRIEF_FILE, DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, ISSUE_LIST_FILE, type Diagnosis } from "./diagnosis";
 
 /** AGENTS.md is read by Codex, Copilot and others; Claude Code and Gemini have their own file. */
 export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
@@ -71,4 +71,5 @@ export async function saveDiagnosis(root: string, diagnosis: Diagnosis): Promise
   await fs.writeFile(path.join(folder, ".gitignore"), "*\n");
   await replaceFile(path.join(folder, ISSUE_LIST_FILE), diagnosis.issueList);
   await replaceFile(path.join(folder, DIAGNOSIS_FILE), diagnosis.summary);
+  await replaceFile(path.join(folder, BRIEF_FILE), diagnosis.brief);
 }

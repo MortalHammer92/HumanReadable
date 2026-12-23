@@ -2,16 +2,20 @@
 import * as path from "node:path";
 import { instructionFor } from "./agent";
 import type { FileReport, ProjectReport } from "./project";
+import { byPriority } from "./priority";
 import { projectScore } from "./score";
 import type { Issue } from "./types";
 
 export const DIAGNOSIS_FOLDER = ".humanreadable";
 export const DIAGNOSIS_FILE = "diagnosis.md";
 export const ISSUE_LIST_FILE = "issues.tsv";
+export const BRIEF_FILE = "brief.md";
 
 // Enough to start working; the full list is in the other file.
 const DETAILED_FILES = 25;
 const ISSUES_PER_FILE = 15;
+// Given to agents at the start of each session: long enough to choose where to look, short enough to be free.
+const BRIEF_FILES = 8;
 const LISTED_FOLDERS = 20;
 // About 8 MB: still quick to search.
 const MAX_LISTED_ISSUES = 50_000;
@@ -35,8 +39,12 @@ function relativePath(root: string, fileName: string): string {
   return path.relative(root, fileName).split(path.sep).join("/");
 }
 
-function worstFirst(files: readonly FileReport[]): FileReport[] {
-  return files.filter((file) => file.issues.length > 0).sort((first, second) => first.score - second.score || second.issues.length - first.issues.length);
+function toImproveFirst(files: readonly FileReport[]): FileReport[] {
+  return files.filter((file) => file.issues.length > 0).sort(byPriority);
+}
+
+function changesOf(file: FileReport): string {
+  return file.changeCount ? `, changed ${file.changeCount} times recently` : "";
 }
 
 function ruleSection(files: readonly FileReport[]): string {
@@ -74,7 +82,7 @@ function issueLine(issue: Issue): string {
 function fileSection(root: string, file: FileReport): string {
   const shown = file.issues.slice(0, ISSUES_PER_FILE).map(issueLine);
   const left = file.issues.length - shown.length;
-  return [`### ${relativePath(root, file.fileName)} (${file.score}/100, issues: ${file.issues.length})`, ...shown, ...(left > 0 ? [`- And ${left} more.`] : [])].join("\n");
+  return [`### ${relativePath(root, file.fileName)} (${file.score}/100, issues: ${file.issues.length}${changesOf(file)})`, ...shown, ...(left > 0 ? [`- And ${left} more.`] : [])].join("\n");
 }
 
 function issueRow(root: string, file: FileReport, issue: Issue): string {
@@ -87,21 +95,35 @@ export interface Diagnosis {
   summary: string;
   /** Content of issues.tsv: one line per issue. */
   issueList: string;
+  /** Content of brief.md: a few lines for the start of a session. */
+  brief: string;
+}
+
+function buildBrief(root: string, report: ProjectReport, ordered: readonly FileReport[]): string {
+  const files = ordered
+    .slice(0, BRIEF_FILES)
+    .map((file) => `- ${relativePath(root, file.fileName)}: ${file.score}/100, issues: ${file.issues.length}${changesOf(file)}`);
+  return [
+    `HumanReadable, a readability checker, keeps a diagnosis of this project (${report.score}/100, ${report.issueTotal} issues).`,
+    `Details, with what to do about each issue: ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE}. One line per issue, to search by file: ${DIAGNOSIS_FOLDER}/${ISSUE_LIST_FILE}.`,
+    ...(files.length > 0 ? ["Files that would gain the most:", ...files] : []),
+    "This is background information, not a request to change these files.",
+  ].join("\n");
 }
 
 export function buildDiagnosis(root: string, report: ProjectReport, updatedAt: Date): Diagnosis {
-  const ordered = worstFirst(report.files);
+  const ordered = toImproveFirst(report.files);
   const rows = ordered.flatMap((file) => file.issues.map((issue) => issueRow(root, file, issue)));
   const listed = rows.slice(0, MAX_LISTED_ISSUES);
-  const limit = rows.length > listed.length ? ` The list holds the first ${listed.length}, from the files with the lowest scores.` : "";
+  const limit = rows.length > listed.length ? ` The list holds the first ${listed.length}, from the files to improve first.` : "";
   const summary = [
     `# Readability of ${path.basename(root)}: ${report.score}/100`,
     `Updated ${updatedAt.toISOString()}. ${report.files.length} files, ${report.issueTotal} issues, ${report.skipped.length} generated or very large files left out.${limit}`,
     GUIDE,
     ruleSection(report.files),
     folderSection(root, report.files),
-    "## Files with the lowest scores",
+    "## Files to improve first (hard to read, long, and often changed)",
     ...ordered.slice(0, DETAILED_FILES).map((file) => fileSection(root, file)),
   ].join("\n\n");
-  return { summary: `${summary}\n`, issueList: `${["file\tline\trule\tfix\tproblem", ...listed].join("\n")}\n` };
+  return { summary: `${summary}\n`, issueList: `${["file\tline\trule\tfix\tproblem", ...listed].join("\n")}\n`, brief: buildBrief(root, report, ordered) };
 }

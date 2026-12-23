@@ -40,7 +40,7 @@ describe("diagnosis", () => {
 
   it("is saved in a folder that git ignores", async () => {
     const root = newFolder();
-    await saveDiagnosis(root, { summary: "summary\n", issueList: "list\n" });
+    await saveDiagnosis(root, { summary: "summary\n", issueList: "list\n", brief: "brief" });
     expect(readFileSync(path.join(root, ".humanreadable", "diagnosis.md"), "utf8")).toBe("summary\n");
     expect(readFileSync(path.join(root, ".humanreadable", ".gitignore"), "utf8")).toBe("*\n");
   });

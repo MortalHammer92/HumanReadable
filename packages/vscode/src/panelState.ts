@@ -3,6 +3,7 @@ import * as path from "node:path";
 import {
   analyzeSource,
   applyEdits,
+  filePriority,
   fileScore,
   firstStatement,
   fixSource,
@@ -67,6 +68,11 @@ export interface FileView {
   issues: PanelIssue[];
 }
 
+/** Something that would make the results of this project more useful, with one click. */
+export type ProjectTip =
+  | { kind: "copies"; folder: string; fileCount: number; copiedPercent: number }
+  | { kind: "languages"; count: number };
+
 export interface ProjectView {
   name: string;
   score: number;
@@ -74,7 +80,8 @@ export interface ProjectView {
   quickFixes: number;
   skippedCount: number;
   titles: Record<string, string>;
-  files: { path: string; score: number; lines: number; issues: number; rules: Record<string, number> }[];
+  tips: ProjectTip[];
+  files: { path: string; score: number; lines: number; issues: number; changes: number; priority: number; rules: Record<string, number> }[];
 }
 
 export interface CleanupView {
@@ -160,6 +167,16 @@ export function hasSafeFix(issue: Issue): boolean {
   return issue.fix?.safety === "safe";
 }
 
+export const LANGUAGE_RULE_ID = "HR102";
+// Fewer names than this in another language look like slips, not like a choice.
+const MIN_NAMES_FOR_TIP = 30;
+
+function tipsFor(report: ProjectReport, issues: readonly Issue[]): ProjectTip[] {
+  const copies = (report.copyFolders ?? []).map((found): ProjectTip => ({ kind: "copies", ...found }));
+  const count = issues.filter((issue) => issue.ruleId === LANGUAGE_RULE_ID).length;
+  return count >= MIN_NAMES_FOR_TIP ? [...copies, { kind: "languages", count }] : copies;
+}
+
 /** The project, or only some of its files: the scores of each file and the counts by rule. */
 export function projectView(root: string, report: ProjectReport, files: readonly FileReport[]): ProjectView {
   const issues = files.flatMap((file) => file.issues);
@@ -170,11 +187,14 @@ export function projectView(root: string, report: ProjectReport, files: readonly
     quickFixes: issues.filter(hasSafeFix).length,
     skippedCount: report.skipped.length,
     titles: Object.fromEntries(Object.entries(RULES).map(([ruleId, rule]) => [ruleId, rule.title])),
+    tips: tipsFor(report, issues),
     files: files.map((file) => ({
       path: relativePath(root, file.fileName),
       score: file.score,
       lines: file.lineTotal,
       issues: file.issues.length,
+      changes: file.changeCount ?? 0,
+      priority: filePriority(file),
       rules: countByRule(file.issues),
     })),
   };

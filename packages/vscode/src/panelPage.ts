@@ -18,6 +18,8 @@ export interface PanelState {
   changedOnly: boolean;
   /** Whether the AI agents of this project are told where the diagnosis is. */
   agentsConnected?: boolean;
+  /** Names of the agents that check each of their changes. */
+  checkedBy?: string[];
   /** Whether Claude Code is installed, and so can take the issues over. */
   hasClaude: boolean;
   /** Set while Claude Code works in its terminal: what it was given, and how many issues there were then. */
@@ -37,6 +39,7 @@ export type PanelRequest =
   | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" }
   | { type: "connectAgents"; connected: boolean }
   | { type: "leaveOut"; folder: string }
+  | { type: "acceptLanguages" }
   | { type: "fixIssue"; position: number; version: number }
   | { type: "openIssue"; line: number }
   | { type: "openFile"; path: string; line?: number }

@@ -1,4 +1,5 @@
 import { execFile, execFileSync } from "node:child_process";
+import { promises as fs } from "node:fs";
 import * as path from "node:path";
 
 // Length of the status letters at the start of each `git status --porcelain` line ("XY ").
@@ -85,5 +86,58 @@ export async function gitIgnoredFiles(root: string, fileNames: readonly string[]
     return new Set(await gitFields(root, ["check-ignore", "--stdin", "-z"], fileNames.join("\0")));
   } catch {
     return new Set();
+  }
+}
+
+/** The text of a file in the last commit, or undefined when it is new or outside a repository. */
+export function committedText(fileName: string): string | undefined {
+  try {
+    return execFileSync("git", ["-C", path.dirname(fileName), "show", `HEAD:./${path.basename(fileName)}`], {
+      encoding: "utf8",
+      maxBuffer: MAX_GIT_OUTPUT_BYTES,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+// Old habits say little about today's work, and a very long history would take too long to read.
+const RECENT_HISTORY = ["--since=6.months", "--max-count=2000", "--no-merges"];
+// A commit that touches everything (moved folder, new format) does not show what people work on.
+const MAX_FILES_PER_COMMIT = 100;
+// What git writes for `%x01` before the files of each commit.
+const COMMIT_MARK = "\u0001";
+
+/** How many recent commits changed each file, by absolute path. Empty outside a repository. */
+export async function recentChanges(root: string): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  try {
+    const [top = root] = (await gitFields(root, ["rev-parse", "--show-toplevel"])).map((field) => field.trim());
+    const fields = await gitFields(root, ["log", ...RECENT_HISTORY, "--name-only", "-z", "--format=%x01"]);
+    for (const commit of fields.join("\0").split(COMMIT_MARK)) {
+      const names = commit.split(/[\0\n]/).filter((name) => name !== "");
+      for (const name of names.length > MAX_FILES_PER_COMMIT ? [] : names) {
+        const fileName = path.resolve(top, name);
+        counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
+      }
+    }
+  } catch {
+    // No git or no commit yet: every file counts the same.
+  }
+  return counts;
+}
+
+/** Hides a file from git on this computer only (.git/info/exclude), or shows it again. */
+export async function setLocallyIgnored(root: string, name: string, isIgnored: boolean): Promise<void> {
+  try {
+    const excludeFile = path.resolve(root, git(root, ["rev-parse", "--git-path", "info/exclude"]));
+    const line = `/${git(root, ["rev-parse", "--show-prefix"])}${name}`;
+    const text = await fs.readFile(excludeFile, "utf8").catch(() => "");
+    const others = text.split(/\r?\n/).filter((written) => written !== line && written !== "");
+    await fs.mkdir(path.dirname(excludeFile), { recursive: true });
+    await fs.writeFile(excludeFile, `${[...others, ...(isIgnored ? [line] : [])].join("\n")}\n`);
+  } catch {
+    // Not a git repository: there is nothing to hide the file from.
   }
 }

@@ -1,5 +1,7 @@
+import * as path from "node:path";
 import { analyzeSource, type AnalyzeOptions } from "./analyze";
 import { AnalysisCache, type FileAnalysis } from "./cache";
+import { findCopyFolders, type CopyFolder } from "./copyFolders";
 import { DUPLICATE_CODE_RULE_ID, duplicateIssues, functionFingerprints, type SourceFile } from "./duplicates";
 import { skipReason } from "./handwritten";
 import { isTestFile } from "./languages";
@@ -12,6 +14,8 @@ export interface FileReport {
   issues: Issue[];
   lineTotal: number;
   score: number;
+  /** How many recent commits changed this file, when it is known. */
+  changeCount?: number;
 }
 
 /** A file left out of the analysis because it is not written by hand. */
@@ -25,6 +29,8 @@ export interface ProjectReport {
   score: number;
   issueTotal: number;
   skipped: SkippedFile[];
+  /** Folders that only hold copies of the rest: usually backups or archives to leave out. */
+  copyFolders?: CopyFolder[];
 }
 
 interface AnalyzedFile {
@@ -58,12 +64,14 @@ async function analyzeFile(file: SourceFile, options: AnalyzeOptions): Promise<F
  * Analyzes several files together: every per-file rule, plus HR103 and HR104, which compare
  * functions and view markup across files. Generated, minified and very large files are left out.
  * With a cache, only the files that changed since the last call are analyzed again. The files can
- * be read one at a time (async iterable), so a project never has to fit in memory as a whole.
+ * be read one at a time (async iterable), so a project never has to fit in memory as a whole. With the
+ * root of the project, the report also names the folders that only hold copies.
  */
 export async function analyzeProject(
   files: Iterable<SourceFile> | AsyncIterable<SourceFile>,
   options: AnalyzeOptions = {},
   cache?: AnalysisCache,
+  root?: string,
 ): Promise<ProjectReport> {
   const analyzed: AnalyzedFile[] = [];
   const skipped: SkippedFile[] = [];
@@ -83,7 +91,10 @@ export async function analyzeProject(
     analyzed.push({ fileName: file.fileName, analysis, view: file.language.template === "erb" ? file : undefined });
   }
   cache?.keepOnly(analyzed.map(({ fileName }) => fileName));
-  return buildReport(analyzed, options, skipped);
+  const report = buildReport(analyzed, options, skipped);
+  const relative = (fileName: string): string => path.relative(root ?? "", fileName).split(path.sep).join("/");
+  const compared = analyzed.map(({ fileName, analysis }) => ({ relativePath: relative(fileName), fingerprints: analysis.fingerprints }));
+  return root === undefined ? report : { ...report, copyFolders: findCopyFolders(compared) };
 }
 
 function buildReport(

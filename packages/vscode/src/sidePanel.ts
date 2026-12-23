@@ -2,11 +2,10 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   agentPrompt,
-  areAgentsConnected,
-  connectAgents,
-  disconnectAgents,
+  byPriority,
   ignoreFolder,
   isProvenFix,
+  turnRuleOff,
   changedFiles,
   languageFromFileName,
   toAgentTasks,
@@ -15,9 +14,10 @@ import {
   type Issue,
   type ProjectReport,
 } from "@humanreadable/core";
+import { connectWithConsent, disconnect, readConnection } from "./agents";
 import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS } from "./claudeCode";
 import { PanelPage, type PanelRequest, type PanelTab } from "./panelPage";
-import { cleanupView, fileView, hasSafeFix, projectView } from "./panelState";
+import { cleanupView, fileView, hasSafeFix, LANGUAGE_RULE_ID, projectView } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { fixChangedFiles, fixProject } from "./projectFixes";
 import { listWorkspaceFiles, supportedFilesPattern } from "./report";
@@ -128,12 +128,16 @@ export class SidePanel implements vscode.Disposable {
 
   /** Brings the diagnosis up to date when a project whose agents read it is opened. */
   private async followAgents(): Promise<void> {
-    const folder = vscode.workspace.workspaceFolders?.[0];
-    this.agentsConnected = folder !== undefined && (await areAgentsConnected(folder.uri.fsPath));
-    this.page.update({ agentsConnected: this.agentsConnected });
-    if (this.agentsConnected) {
+    if (vscode.workspace.workspaceFolders?.[0] && (await this.showConnection())) {
       await this.project.run();
     }
+  }
+
+  private async showConnection(): Promise<boolean> {
+    const { connected, checkedBy } = await readConnection(workspaceFolder().uri.fsPath);
+    this.agentsConnected = connected;
+    this.page.update({ agentsConnected: connected, checkedBy });
+    return connected;
   }
 
   /** Reads everything again, e.g. after a setting changed or HumanReadable made a commit. */
@@ -252,9 +256,9 @@ export class SidePanel implements vscode.Disposable {
       case "connectAgents":
         return this.connect(request.connected);
       case "leaveOut":
-        await ignoreFolder(workspaceFolder().uri.fsPath, request.folder);
-        this.page.update({ project: undefined, done: { text: `${request.folder} is left out from now on (setting "ignore" in .humanreadable.json)`, canUndo: false } });
-        return this.refresh();
+        return this.leaveOut(request.folder);
+      case "acceptLanguages":
+        return this.acceptLanguages();
       case "copyForAI":
         return this.copyForAI(request.scope);
       case "giveToClaude":
@@ -267,6 +271,22 @@ export class SidePanel implements vscode.Disposable {
       case "scanCleanup":
         return this.cleanup.run();
     }
+  }
+
+  private async leaveOut(folder: string): Promise<void> {
+    await ignoreFolder(workspaceFolder().uri.fsPath, folder);
+    this.showSettingChange(`${folder} is left out from now on (setting "ignore" in .humanreadable.json)`);
+  }
+
+  private async acceptLanguages(): Promise<void> {
+    await turnRuleOff(workspaceFolder().uri.fsPath, LANGUAGE_RULE_ID);
+    this.showSettingChange(`Names in two languages are accepted from now on (rule ${LANGUAGE_RULE_ID} is off in .humanreadable.json)`);
+  }
+
+  /** Reads the project again with its new settings, and says what changed. */
+  private showSettingChange(text: string): void {
+    this.page.update({ project: undefined, done: { text, canUndo: false } });
+    this.refresh();
   }
 
   private async open(uri: vscode.Uri, line: number): Promise<void> {
@@ -346,7 +366,7 @@ export class SidePanel implements vscode.Disposable {
   /** Instructions for the issues that rules cannot fix, in the open file or in the worst files of the project. */
   private promptFor(scope: "file" | "project"): string {
     const document = this.document;
-    const reports = scope === "project" ? [...this.projectFiles].sort(byScore).slice(0, MAX_PROMPT_FILES) : [];
+    const reports = scope === "project" ? [...this.projectFiles].sort(byPriority).slice(0, MAX_PROMPT_FILES) : [];
     const chosen = document && scope === "file" ? [{ fileName: document.fileName, issues: this.source.issuesOf(document) }] : reports;
     const tasks = chosen.flatMap((file) =>
       toAgentTasks(vscode.workspace.asRelativePath(file.fileName), file.issues.filter((issue) => !hasSafeFix(issue))),
@@ -354,13 +374,16 @@ export class SidePanel implements vscode.Disposable {
     return agentPrompt(tasks, MAX_PROMPT_CHARACTERS);
   }
 
-  /** Tells the AI agents of this project where the diagnosis is, or stops telling them. */
+  /** Connects the AI agents of this project, after asking, or takes everything out again. */
   private async connect(connected: boolean): Promise<void> {
     const root = workspaceFolder().uri.fsPath;
-    await (connected ? connectAgents(root) : disconnectAgents(root));
-    this.agentsConnected = connected;
-    this.page.update({ agentsConnected: connected });
-    if (connected) {
+    if (!connected) {
+      await disconnect(root);
+    } else if (!(await connectWithConsent(root))) {
+      return;
+    }
+    if (await this.showConnection()) {
+      this.page.update({ done: { text: "Connected. Open a new session of your AI so that it reads its new settings.", canUndo: false } });
       await this.project.run();
     }
   }

@@ -12,7 +12,9 @@ import {
   languageFromFileName,
   planCleanup,
   readOtherFiles,
+  recentChanges,
   saveDiagnosis,
+  withChangeCounts,
   type CleanupItem,
   type Issue,
   type ProjectReport,
@@ -82,7 +84,7 @@ export class ProjectTasks {
     if (request.task === "project") {
       const cache = await this.cacheLoading;
       const files = readSourceFiles(await ownFiles(request.root, request.fileNames), reportProgress);
-      const report = await analyzeProject(files, request.options, cache);
+      const report = withChangeCounts(await analyzeProject(files, request.options, cache, request.root), await recentChanges(request.root));
       // The cache only saves time: failing to write it must not hide the report.
       await saveCache(cache, this.cacheFile).catch((error: unknown) => console.error("HumanReadable could not save its cache", error));
       if (request.saveDiagnosis) {
