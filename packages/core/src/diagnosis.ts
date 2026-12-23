@@ -99,6 +99,12 @@ export interface Diagnosis {
   brief: string;
 }
 
+/** Agents must not spend their time on backups, nor change them by mistake. */
+function copyNote(report: ProjectReport): string[] {
+  const folders = (report.copyFolders ?? []).map(({ folder, copiedPercent }) => `${folder}/ (${copiedPercent}%)`);
+  return folders.length > 0 ? [`Folders that seem to only hold copies of the rest: ${folders.join(", ")}.`] : [];
+}
+
 function buildBrief(root: string, report: ProjectReport, ordered: readonly FileReport[]): string {
   const files = ordered
     .slice(0, BRIEF_FILES)
@@ -106,6 +112,7 @@ function buildBrief(root: string, report: ProjectReport, ordered: readonly FileR
   return [
     `HumanReadable, a readability checker, keeps a diagnosis of this project (${report.score}/100, ${report.issueTotal} issues).`,
     `Details, with what to do about each issue: ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE}. One line per issue, to search by file: ${DIAGNOSIS_FOLDER}/${ISSUE_LIST_FILE}.`,
+    ...copyNote(report),
     ...(files.length > 0 ? ["Files that would gain the most:", ...files] : []),
     "This is background information, not a request to change these files.",
   ].join("\n");
@@ -120,6 +127,7 @@ export function buildDiagnosis(root: string, report: ProjectReport, updatedAt: D
     `# Readability of ${path.basename(root)}: ${report.score}/100`,
     `Updated ${updatedAt.toISOString()}. ${report.files.length} files, ${report.issueTotal} issues, ${report.skipped.length} generated or very large files left out.${limit}`,
     GUIDE,
+    ...copyNote(report),
     ruleSection(report.files),
     folderSection(root, report.files),
     "## Files to improve first (hard to read, long, and often changed)",

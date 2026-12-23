@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { addHooks, checkEdit, editedFiles, hookedAgents, hookFile, recentChanges, removeHooks, writeCheckProgram } from "../src";
+import { addHooks, checkEdit, editedFiles, hookedAgents, hookFile, pathKey, recentChanges, removeHooks, writeCheckProgram } from "../src";
 
 function newRepository(): string {
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "humanreadable-")));
@@ -101,7 +101,7 @@ describe("the check after a change", () => {
 describe("recentChanges", () => {
   it("counts the commits of each file", async () => {
     const root = newRepository();
-    expect((await recentChanges(root)).get(path.join(root, "cart.py"))).toBe(1);
+    expect((await recentChanges(root)).get(pathKey(path.join(root, "cart.py")))).toBe(1);
     expect((await recentChanges(tmpdir())).size).toBe(0);
   });
 });

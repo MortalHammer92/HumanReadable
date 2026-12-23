@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import { pathKey } from "./files";
 
 // Length of the status letters at the start of each `git status --porcelain` line ("XY ").
 const STATUS_PREFIX_LENGTH = 3;
@@ -109,7 +110,7 @@ const MAX_FILES_PER_COMMIT = 100;
 // What git writes for `%x01` before the files of each commit.
 const COMMIT_MARK = "\u0001";
 
-/** How many recent commits changed each file, by absolute path. Empty outside a repository. */
+/** How many recent commits changed each file, by path key (see pathKey). Empty outside a repository. */
 export async function recentChanges(root: string): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   try {
@@ -118,8 +119,8 @@ export async function recentChanges(root: string): Promise<Map<string, number>> 
     for (const commit of fields.join("\0").split(COMMIT_MARK)) {
       const names = commit.split(/[\0\n]/).filter((name) => name !== "");
       for (const name of names.length > MAX_FILES_PER_COMMIT ? [] : names) {
-        const fileName = path.resolve(top, name);
-        counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
+        const key = pathKey(path.resolve(top, name));
+        counts.set(key, (counts.get(key) ?? 0) + 1);
       }
     }
   } catch {

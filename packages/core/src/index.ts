@@ -83,3 +83,4 @@ export { addedIssues, checkEdit, editedFiles } from "./editCheck";
 export type { ToolReport } from "./editCheck";
 export { recentChanges } from "./git";
 export { byPriority, filePriority, withChangeCounts } from "./priority";
+export { pathKey } from "./files";

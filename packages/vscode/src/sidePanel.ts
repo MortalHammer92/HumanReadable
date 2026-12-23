@@ -5,6 +5,7 @@ import {
   byPriority,
   ignoreFolder,
   isProvenFix,
+  pathKey,
   turnRuleOff,
   changedFiles,
   languageFromFileName,
@@ -62,12 +63,6 @@ class Refresher {
       await this.run();
     }
   }
-}
-
-/** Paths compared the way the file system does: Windows ignores the case of letters. */
-function pathKey(fileName: string): string {
-  const normalized = path.normalize(fileName);
-  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
 function workspaceFolder(): vscode.WorkspaceFolder {

@@ -34,3 +34,9 @@ export async function* findAllFiles(target: string): AsyncGenerator<string> {
     }
   }
 }
+
+/** Paths compared the way the file system does: Windows ignores the case of letters. */
+export function pathKey(fileName: string): string {
+  const normalized = path.normalize(fileName);
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}

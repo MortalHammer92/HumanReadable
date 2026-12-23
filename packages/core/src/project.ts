@@ -16,6 +16,8 @@ export interface FileReport {
   score: number;
   /** How many recent commits changed this file, when it is known. */
   changeCount?: number;
+  /** True in a folder that only holds copies of the rest of the project. */
+  isCopy?: boolean;
 }
 
 /** A file left out of the analysis because it is not written by hand. */
@@ -94,7 +96,12 @@ export async function analyzeProject(
   const report = buildReport(analyzed, options, skipped);
   const relative = (fileName: string): string => path.relative(root ?? "", fileName).split(path.sep).join("/");
   const compared = analyzed.map(({ fileName, analysis }) => ({ relativePath: relative(fileName), fingerprints: analysis.fingerprints }));
-  return root === undefined ? report : { ...report, copyFolders: findCopyFolders(compared) };
+  if (root === undefined) {
+    return report;
+  }
+  const copyFolders = findCopyFolders(compared);
+  const isCopy = (fileName: string): boolean => copyFolders.some(({ folder }) => relative(fileName).startsWith(`${folder}/`));
+  return { ...report, copyFolders, files: report.files.map((file) => ({ ...file, isCopy: isCopy(file.fileName) })) };
 }
 
 function buildReport(
