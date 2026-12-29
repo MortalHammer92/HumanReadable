@@ -112,19 +112,32 @@ export async function findConfig(startPath: string): Promise<LoadedConfig | unde
   }
 }
 
+/** Puts the settings back. Gives false, and changes nothing, when the file was changed since. */
+export type UndoSetting = () => Promise<boolean>;
+
 /** Changes the settings file of the project, creating it if needed. The settings not mentioned are kept. */
-async function changeConfig(root: string, change: (config: ProjectConfig, directory: string) => ProjectConfig): Promise<void> {
+async function changeConfig(root: string, change: (config: ProjectConfig, directory: string) => ProjectConfig): Promise<UndoSetting> {
   const loaded = await findConfig(root);
   const directory = loaded?.directory ?? root;
   const config = { ...loaded?.config, ...change(loaded?.config ?? {}, directory) };
-  await fs.writeFile(path.join(directory, CONFIG_FILE_NAME), `${JSON.stringify(config, null, 2)}\n`);
+  const fileName = path.join(directory, CONFIG_FILE_NAME);
+  const before = loaded ? await fs.readFile(fileName, "utf8") : undefined;
+  const written = `${JSON.stringify(config, null, 2)}\n`;
+  await fs.writeFile(fileName, written);
+  return async () => {
+    if ((await fs.readFile(fileName, "utf8").catch(() => undefined)) !== written) {
+      return false;
+    }
+    await (before === undefined ? fs.unlink(fileName) : fs.writeFile(fileName, before));
+    return true;
+  };
 }
 
 /**
  * Adds a folder of the project to a list of its settings: `ignore` leaves it out of every analysis,
  * `protected` keeps checking it, but no fix changes it any more.
  */
-export function addFolderTo(setting: "ignore" | "protected", root: string, folder: string): Promise<void> {
+export function addFolderTo(setting: "ignore" | "protected", root: string, folder: string): Promise<UndoSetting> {
   return changeConfig(root, (config, directory) => {
     const pattern = `${path.relative(directory, path.join(root, folder)).split(path.sep).join("/")}/`;
     return { [setting]: [...new Set([...(config[setting] ?? []), pattern])] };
@@ -132,7 +145,7 @@ export function addFolderTo(setting: "ignore" | "protected", root: string, folde
 }
 
 /** Accepts a name (HR003) or a number (HR004) everywhere in the project. */
-export function acceptInProject(root: string, accepted: string | number): Promise<void> {
+export function acceptInProject(root: string, accepted: string | number): Promise<UndoSetting> {
   return changeConfig(root, (config) =>
     typeof accepted === "number"
       ? { allowedNumbers: [...new Set([...(config.allowedNumbers ?? DEFAULT_ALLOWED_NUMBERS), accepted])] }
@@ -141,7 +154,7 @@ export function acceptInProject(root: string, accepted: string | number): Promis
 }
 
 /** Turns a rule off for the whole project, e.g. HR102 when names in two languages are a choice. */
-export function turnRuleOff(root: string, ruleId: string): Promise<void> {
+export function turnRuleOff(root: string, ruleId: string): Promise<UndoSetting> {
   return changeConfig(root, (config) => ({ rules: { ...config.rules, [ruleId]: "off" } }));
 }
 

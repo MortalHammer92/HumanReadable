@@ -20,6 +20,7 @@ import {
   type FileReport,
   type Issue,
   type ProjectReport,
+  type UndoSetting,
 } from "@humanreadable/core";
 import { connectWithConsent, disconnect, readConnection } from "./agents";
 import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS } from "./claudeCode";
@@ -27,6 +28,7 @@ import { PanelPage, type PanelRequest, type PanelTab, type ProjectScope } from "
 import { measureOf, recordScore } from "./projectHistory";
 import { cleanupView, fileView, GOAL_STEPS, hasSafeFix, LANGUAGE_RULE_ID, projectView } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
+import { removeChecked } from "./cleanup";
 import { fixChangedFiles, fixProject } from "./projectFixes";
 import { listWorkspaceFiles, supportedFilesPattern } from "./report";
 
@@ -97,6 +99,10 @@ export class SidePanel implements vscode.Disposable {
   private report?: ProjectReport;
   private projectFiles: FileReport[] = [];
   private tab: PanelTab = "file";
+  /** The tab that a command asked for, until the user chooses another one. */
+  private askedTab?: PanelTab;
+  /** Takes the last change of the settings back. */
+  private undoSetting?: UndoSetting;
   private projectOutdated = true;
   private cleanupOutdated = true;
   private guideOutdated = true;
@@ -264,8 +270,11 @@ export class SidePanel implements vscode.Disposable {
   }
 
   private readonly handlers: { [Type in PanelRequest["type"]]: (request: Extract<PanelRequest, { type: Type }>) => unknown } = {
-    ready: ({ tab }) => this.openTab(tab),
-    tab: ({ tab }) => this.openTab(tab),
+    ready: ({ tab }) => this.openTab(this.askedTab ?? tab),
+    tab: ({ tab }) => {
+      this.askedTab = undefined;
+      this.openTab(tab);
+    },
     fixFile: () => this.fixOpenFile(),
     fixIssue: ({ position, version }) => this.fixIssue(position, version),
     undo: () => this.undo(),
@@ -285,25 +294,40 @@ export class SidePanel implements vscode.Disposable {
     copyReview: () => this.copyReview(),
     reviewWithClaude: () => this.reviewWithClaude(),
     showClaude: () => this.claudeTerminal?.show(),
-    clean: () => vscode.commands.executeCommand("humanreadable.cleanProject"),
+    clean: ({ keys }) => this.clean(keys),
     scanCleanup: () => this.cleanup.run(),
   };
 
   private openTab(tab: PanelTab): void {
     this.tab = tab;
-    this.page.update({ hasClaude: claudeHandover() !== undefined });
+    this.page.update({ tab, hasClaude: claudeHandover() !== undefined });
     this.showCurrentTab();
+  }
+
+  /** Opens the panel on the cleanup list. */
+  async showCleanup(): Promise<void> {
+    this.askedTab = "cleanup";
+    this.openTab("cleanup");
+    await vscode.commands.executeCommand("humanreadable.panel.focus");
+  }
+
+  private async clean(keys: string[]): Promise<void> {
+    const text = await removeChecked(workspaceFolder(), this.analyzer, keys);
+    if (text) {
+      this.page.update({ done: { text, canUndo: false } });
+      this.refresh();
+    }
   }
 
   private async changeFolder(change: "leaveOut" | "protect", folder: string): Promise<void> {
     const setting = change === "protect" ? "protected" : "ignore";
-    await addFolderTo(setting, workspaceFolder().uri.fsPath, folder);
+    this.undoSetting = await addFolderTo(setting, workspaceFolder().uri.fsPath, folder);
     const effect = change === "protect" ? "is protected from now on: checked, never changed" : "is left out from now on";
     this.showSettingChange(`${folder} ${effect} (setting "${setting}" in .humanreadable.json)`);
   }
 
   private async accept(accepted: string | number): Promise<void> {
-    await acceptInProject(workspaceFolder().uri.fsPath, accepted);
+    this.undoSetting = await acceptInProject(workspaceFolder().uri.fsPath, accepted);
     const setting = typeof accepted === "number" ? "allowedNumbers" : "allowedNames";
     this.showSettingChange(`${accepted} is accepted everywhere from now on (setting "${setting}" in .humanreadable.json)`);
   }
@@ -320,13 +344,13 @@ export class SidePanel implements vscode.Disposable {
   }
 
   private async acceptLanguages(): Promise<void> {
-    await turnRuleOff(workspaceFolder().uri.fsPath, LANGUAGE_RULE_ID);
+    this.undoSetting = await turnRuleOff(workspaceFolder().uri.fsPath, LANGUAGE_RULE_ID);
     this.showSettingChange(`Names in two languages are accepted from now on (rule ${LANGUAGE_RULE_ID} is off in .humanreadable.json)`);
   }
 
   /** Reads the project again with its new settings, and says what changed. */
   private showSettingChange(text: string): void {
-    this.page.update({ project: undefined, done: { text, canUndo: false } });
+    this.page.update({ project: undefined, done: { text, canUndo: true } });
     this.refresh();
   }
 
@@ -368,6 +392,7 @@ export class SidePanel implements vscode.Disposable {
 
   /** Applies a fix to the open file, then says what the score became. */
   private async reportFix(document: vscode.TextDocument, applyFix: () => Thenable<number>): Promise<void> {
+    this.undoSetting = undefined;
     const before = this.source.scoreOf(document);
     const count = await applyFix();
     await this.source.refresh(document);
@@ -380,6 +405,13 @@ export class SidePanel implements vscode.Disposable {
   }
 
   private async undo(): Promise<void> {
+    if (this.undoSetting) {
+      const isUndone = await this.undoSetting();
+      this.undoSetting = undefined;
+      this.page.update({ project: undefined, done: isUndone ? undefined : { text: "Not undone: .humanreadable.json was changed since. Change it by hand.", canUndo: false } });
+      this.refresh();
+      return;
+    }
     if (this.document) {
       await vscode.window.showTextDocument(this.document);
       await vscode.commands.executeCommand("undo");

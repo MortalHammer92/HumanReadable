@@ -17,6 +17,7 @@ export type ProjectScope = "all" | "changed" | "new";
 
 /** Everything the page draws. A missing part is shown as "not ready yet". */
 export interface PanelState {
+  tab?: PanelTab;
   file?: FileView;
   project?: ProjectView;
   projectStatus?: { done?: number; total?: number; failure?: string };
@@ -49,7 +50,8 @@ function messageFor(change: Partial<PanelState>): Record<string, unknown> {
 /** What the user can do in the page. */
 export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
-  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" | "readGuide" | "takePicture" | "acceptLanguages" | "copyReview" | "reviewWithClaude" }
+  | { type: "fixFile" | "fixProject" | "undo" | "scanCleanup" | "showClaude" | "readGuide" | "takePicture" | "acceptLanguages" | "copyReview" | "reviewWithClaude" }
+  | { type: "clean"; keys: string[] }
   | { type: "connectAgents"; connected: boolean }
   | { type: "leaveOut" | "protect"; folder: string }
   | { type: "accept"; accepted: string | number }

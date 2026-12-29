@@ -5,11 +5,15 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applySafeCleanup,
+  chosenItems,
   cleanupChanges,
+  cleanupKey,
   languageFromFileName,
   planCleanup,
   readImports,
   type CleanupInput,
+  type CleanupItem,
+  type Confidence,
   type SourceFile,
 } from "../src";
 
@@ -120,5 +124,15 @@ describe("applySafeCleanup", () => {
     expect(run(root, "log", "-1", "--format=%s")).toBe("Remove unused code found by HumanReadable");
     expect(await fs.readFile(path.join(root, "shop/cart.py"), "utf8")).toBe("def total(items):\n    return sum(items)\n");
     await expect(fs.stat(path.join(root, "shop/unused_helper.py"))).rejects.toThrow();
+  });
+});
+
+describe("the items a person checked", () => {
+  const planned = (confidence: Confidence, kind: CleanupItem["kind"], file: string): CleanupItem => ({ confidence, kind, fileName: path.join("/shop", file), reason: "" });
+
+  it("removes the checked ones only, and never the doubtful ones, the copies or the data", () => {
+    const plan = [planned("safe", "file", "a.py"), planned("probable", "file", "b.py"), planned("check", "file", "c.py"), planned("check", "data", "d.csv"), planned("safe", "file", "e.py")];
+    const keys = plan.slice(0, 4).map((found) => cleanupKey("/shop", found));
+    expect(chosenItems("/shop", plan, keys).map((found) => [path.basename(found.fileName), found.confidence])).toEqual([["a.py", "safe"], ["b.py", "safe"]]);
   });
 });

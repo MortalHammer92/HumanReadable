@@ -1,88 +1,58 @@
+// The cleanup, after the user checked what to remove in the panel.
+import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import {
-  applySafeCleanup,
-  configToAnalyzeOptions,
-  findConfig,
-  isIgnored,
-  isProtected,
-  planCleanup,
-  readOtherFiles,
-  testRunner,
-  type CleanupItem,
-  type SourceFile,
-} from "@humanreadable/core";
-import { loadWorkspaceFiles } from "./report";
+import { applySafeCleanup, chosenItems, findConfig, languageFromFileName, testRunner, type CleanupItem, type SourceFile } from "@humanreadable/core";
+import type { ProjectAnalyzer } from "./projectAnalyzer";
+import { listWorkspaceFiles } from "./report";
 
-const CONFIDENCE_TITLES = {
-  safe: "SAFE TO REMOVE",
-  probable: "PROBABLY UNUSED (check, then remove by hand)",
-  check: "TO CHECK (HumanReadable cannot be sure)",
-} as const;
+// Enough to recognize the choice; the panel has the whole list.
+const LISTED_ITEMS = 12;
 
-function writePlan(channel: vscode.OutputChannel, root: string, plan: readonly CleanupItem[]): void {
-  channel.clear();
-  for (const confidence of ["safe", "probable", "check"] as const) {
-    const inSection = plan.filter((item) => item.confidence === confidence);
-    if (inSection.length > 0) {
-      channel.appendLine(`${CONFIDENCE_TITLES[confidence]}: ${inSection.length}`);
-      for (const item of inSection) {
-        const where = `${path.relative(root, item.fileName)}${item.line ? `:${item.line}` : ""}`;
-        channel.appendLine(`  ${where}  ${item.name ? `${item.kind} "${item.name}"` : item.kind}`);
-        channel.appendLine(`      ${item.reason}`);
-      }
-      channel.appendLine("");
-    }
-  }
-  if (plan.length === 0) {
-    channel.appendLine("Nothing to clean: every file and function is used.");
-  }
-  channel.show(true);
+/** The current text of the files where functions are removed. */
+async function readChangedFiles(unused: readonly CleanupItem[]): Promise<SourceFile[]> {
+  const fileNames = [...new Set(unused.filter((item) => item.kind === "function").map((item) => item.fileName))];
+  const files = fileNames.map(async (fileName) => {
+    const language = languageFromFileName(fileName);
+    return language ? [{ fileName, language, source: await fs.readFile(fileName, "utf8") }] : [];
+  });
+  return (await Promise.all(files)).flat();
 }
 
-export interface WorkspaceCleanupPlan {
-  root: string;
-  plan: CleanupItem[];
-  sourceFiles: SourceFile[];
-  testCommand?: string;
+async function isConfirmed(root: string, unused: readonly CleanupItem[], testCommand: string | undefined): Promise<boolean> {
+  const names = unused.slice(0, LISTED_ITEMS).map((item) => (item.name ? `${item.name} (${path.relative(root, item.fileName)})` : path.relative(root, item.fileName)));
+  const left = unused.length - names.length;
+  const tests = testCommand
+    ? `This command of the project runs before and after, and everything is put back if it fails:\n${testCommand}`
+    : "The tests of this project will not run: add \"testCommand\" to .humanreadable.json to check that nothing breaks.";
+  const detail = [names.join("\n") + (left > 0 ? `\nand ${left} more` : ""), "Everything goes into one git commit, which `git revert` undoes.", tests].join("\n\n");
+  const action = "Remove in one git commit";
+  return (await vscode.window.showWarningMessage(`Remove ${unused.length} unused items?`, { modal: true, detail }, action)) === action;
 }
 
-/** Finds the unused files and functions of a workspace folder, without changing anything. */
-export async function computeCleanupPlan(folder: vscode.WorkspaceFolder): Promise<WorkspaceCleanupPlan> {
+/** Removes what the user checked, in one git commit. Gives back what was done, if anything. */
+export async function removeChecked(folder: vscode.WorkspaceFolder, analyzer: ProjectAnalyzer, keys: readonly string[]): Promise<string | undefined> {
+  if (vscode.workspace.textDocuments.some((document) => document.isDirty)) {
+    void vscode.window.showWarningMessage("HumanReadable: save your files first, so the changes do not mix with unsaved work.");
+    return undefined;
+  }
   const root = folder.uri.fsPath;
-  const config = await findConfig(root);
-  const { files, options } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config) : {});
-  const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
-  const otherFiles = await readOtherFiles(root, isSkipped);
-  return { root, testCommand: config?.config.testCommand, plan: await planCleanup({ root, sourceFiles: files, otherFiles, isProtected: (fileName) => isProtected(fileName, options) }), sourceFiles: files };
-}
-
-/** Shows the cleanup plan of the workspace and, after confirmation, removes the safe part in one git commit. */
-export async function cleanProject(channel: vscode.OutputChannel): Promise<void> {
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  if (!folder) {
-    void vscode.window.showInformationMessage("HumanReadable: open a folder to clean it.");
-    return;
+  const inProgress = <Result>(title: string, work: () => Promise<Result>): Thenable<Result> =>
+    vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `HumanReadable: ${title}` }, work);
+  // The files may have changed since the list was drawn: only what is still unused is removed.
+  const { items, sources } = await inProgress("checking the list again…", async () => {
+    const { fileNames } = await listWorkspaceFiles(folder, {});
+    const found = chosenItems(root, await analyzer.planCleanup(root, fileNames), keys);
+    return { items: found, sources: await readChangedFiles(found) };
+  });
+  const testCommand = (await findConfig(root))?.config.testCommand;
+  if (items.length === 0 || !(await isConfirmed(root, items, testCommand))) {
+    return undefined;
   }
-  const { root, plan, sourceFiles, testCommand } = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: "HumanReadable: looking for unused code…" },
-    () => computeCleanupPlan(folder),
-  );
-  writePlan(channel, root, plan);
-  const safeCount = plan.filter((item) => item.confidence === "safe").length;
-  if (safeCount === 0) {
-    return;
+  const applied = await inProgress("removing unused code…", () => applySafeCleanup(root, items, sources, testCommand ? testRunner(root, testCommand) : undefined));
+  if (applied.refused) {
+    void vscode.window.showWarningMessage(`HumanReadable changed nothing: ${applied.refused}.`);
+    return undefined;
   }
-  const apply = "Remove them in one git commit";
-  const choice = await vscode.window.showWarningMessage(
-    `HumanReadable found ${safeCount} safe item(s) to remove (see the Output panel). Remove them now? The commit can be undone with git revert.`,
-    { modal: true, detail: testCommand && `This command of the project runs before and after, and everything is put back if it fails:\n${testCommand}` },
-    apply,
-  );
-  if (choice !== apply) {
-    return;
-  }
-  const applied = await applySafeCleanup(root, plan, sourceFiles, testCommand ? testRunner(root, testCommand) : undefined);
-  const message = applied.refused ? `nothing was changed: ${applied.refused}.` : `removed in commit ${applied.commit} (undo: git revert ${applied.commit}).`;
-  void vscode.window.showInformationMessage(`HumanReadable: ${message}`);
+  return `${items.length} removed, in commit ${applied.commit}. To undo: git revert ${applied.commit}`;
 }

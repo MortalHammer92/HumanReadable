@@ -67,6 +67,7 @@ describe("the project and cleanup tabs", () => {
     const view = cleanupView("/shop", [{ confidence: "safe", kind: "file", fileName: "/shop/old.py", reason: "no file imports it" }]);
     expect(view.safeCount).toBe(1);
     expect(view.groups.map((group) => group.label)).toEqual(["Safe to remove"]);
+    expect(view.safeKeys).toEqual(["file old.py "]);
   });
 });
 

@@ -23,7 +23,6 @@ import {
   type AnalyzeOptions,
   type Issue,
 } from "@humanreadable/core";
-import { cleanProject } from "./cleanup";
 import { HumanReadableCodeActions } from "./fixes";
 import { ProjectAnalyzer } from "./projectAnalyzer";
 import { showProjectReport } from "./report";
@@ -267,7 +266,6 @@ async function analyzeActiveFile(controller: DiagnosticsController): Promise<voi
 /** The commands of the command palette and the light bulb. */
 function registerCommands(
   controller: DiagnosticsController,
-  cleanupChannel: vscode.OutputChannel,
   panel: SidePanel,
   analyzer: ProjectAnalyzer,
 ): vscode.Disposable[] {
@@ -275,10 +273,7 @@ function registerCommands(
     vscode.commands.registerCommand("humanreadable.analyzeFile", () => analyzeActiveFile(controller)),
     vscode.commands.registerCommand("humanreadable.showReport", () => showProjectReport(analyzer, readUserSettings())),
     vscode.commands.registerCommand("humanreadable.fixFile", (uri?: vscode.Uri, quiet?: boolean) => fixFile(controller, uri, quiet)),
-    vscode.commands.registerCommand("humanreadable.cleanProject", async () => {
-      await cleanProject(cleanupChannel);
-      panel.refresh();
-    }),
+    vscode.commands.registerCommand("humanreadable.cleanProject", () => panel.showCleanup()),
     vscode.commands.registerCommand("humanreadable.refreshPanel", () => panel.refresh()),
     // VS Code creates the focus command itself, from the id of the view in package.json.
     vscode.commands.registerCommand("humanreadable.openPanel", () => vscode.commands.executeCommand("humanreadable.panel.focus")),
@@ -320,15 +315,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const analyzer = new ProjectAnalyzer({ wasmFolder, cacheFile: path.join(storage.fsPath, "analysis-cache.json") });
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
-  const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");
   const panel = new SidePanel(context.extensionUri, controller, analyzer, readUserSettings, path.join(storage.fsPath, "score-history.json"));
   context.subscriptions.push(
     controller,
-    cleanupChannel,
     panel,
     analyzer,
     ...watchProjectConfigs(configs, controller),
-    ...registerCommands(controller, cleanupChannel, panel, analyzer),
+    ...registerCommands(controller, panel, analyzer),
     vscode.workspace.onDidOpenTextDocument((document) => void controller.refresh(document)),
     vscode.workspace.onDidChangeTextDocument((event) => controller.scheduleRefresh(event.document)),
     vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),

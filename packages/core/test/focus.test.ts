@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   acceptedFrom,
   acceptInProject,
+  addFolderTo,
   analyzeProject,
   commonCauses,
   compareWithRevision,
@@ -49,6 +50,25 @@ describe("common causes", () => {
     expect(config.allowedNames).toEqual(["df"]);
     expect(config.allowedNumbers).toContain(45);
     expect(config.allowedNumbers).toContain(100);
+  });
+});
+
+describe("a setting changed by mistake", () => {
+  it("is taken back, unless the file changed since", async () => {
+    const root = newFolder();
+    const settings = path.join(root, ".humanreadable.json");
+    const undoFirst = await addFolderTo("ignore", root, "old");
+    expect(await undoFirst()).toBe(true);
+    expect(existsSync(settings)).toBe(false);
+    writeFileSync(settings, '{"maxFileLines": 300}');
+    const undo = await acceptInProject(root, "df");
+    expect(readFileSync(settings, "utf8")).toContain("df");
+    expect(await undo()).toBe(true);
+    expect(readFileSync(settings, "utf8")).toBe('{"maxFileLines": 300}');
+    const undoLate = await acceptInProject(root, "df");
+    writeFileSync(settings, "{}");
+    expect(await undoLate()).toBe(false);
+    expect(readFileSync(settings, "utf8")).toBe("{}");
   });
 });
 

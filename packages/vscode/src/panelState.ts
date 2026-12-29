@@ -3,6 +3,8 @@ import * as path from "node:path";
 import {
   analyzeSource,
   acceptedFrom,
+  canBeRemoved,
+  cleanupKey,
   applyEdits,
   commonCauses,
   filePriority,
@@ -53,8 +55,8 @@ const RULES: Record<string, { title: string; advice: string }> = {
 };
 
 const CLEANUP_GROUPS: Record<Confidence, { label: string; explanation: string }> = {
-  safe: { label: "Safe to remove", explanation: "Nothing uses them. One click removes them all, in one git commit you can undo." },
-  probable: { label: "Probably unused", explanation: "Look at them first, then remove them by hand." },
+  safe: { label: "Safe to remove", explanation: "Nothing uses them." },
+  probable: { label: "Probably unused", explanation: "Look at each one before you check it." },
   check: { label: "To check", explanation: "HumanReadable cannot be sure. Nothing here is ever removed for you." },
 };
 
@@ -123,7 +125,9 @@ export interface ProjectView {
 export interface CleanupView {
   total: number;
   safeCount: number;
-  groups: { label: string; explanation: string; total: number; entries: { name: string; kind: string; path: string; line?: number; reason: string }[] }[];
+  /** The safe items, shown or not, to check them all at once. */
+  safeKeys: string[];
+  groups: { label: string; explanation: string; total: number; entries: { key: string; canBeRemoved: boolean; name: string; kind: string; path: string; line?: number; reason: string }[] }[];
 }
 
 function withoutCommonIndent(lines: readonly string[]): string[] {
@@ -258,6 +262,8 @@ export function cleanupView(root: string, plan: readonly CleanupItem[]): Cleanup
       ...CLEANUP_GROUPS[confidence],
       total: found.length,
       entries: found.slice(0, MAX_SHOWN_CLEANUP).map((unused) => ({
+        key: cleanupKey(root, unused),
+        canBeRemoved: canBeRemoved(unused),
         name: unused.name ?? path.basename(unused.fileName),
         kind: unused.kind,
         path: relativePath(root, unused.fileName),
@@ -266,5 +272,6 @@ export function cleanupView(root: string, plan: readonly CleanupItem[]): Cleanup
       })),
     };
   });
-  return { total: plan.length, safeCount: groups[0]?.total ?? 0, groups: groups.filter((group) => group.total > 0) };
+  const safeKeys = plan.filter((unused) => unused.confidence === "safe" && canBeRemoved(unused)).map((unused) => cleanupKey(root, unused));
+  return { total: plan.length, safeCount: groups[0]?.total ?? 0, safeKeys, groups: groups.filter((group) => group.total > 0) };
 }

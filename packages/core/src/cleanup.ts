@@ -323,6 +323,22 @@ export interface CleanupResult {
   updatedFiles: Map<string, string>;
 }
 
+/** What tells an item of a plan from the others, even after the plan was computed again. */
+export function cleanupKey(root: string, { kind, fileName, name = "" }: CleanupItem): string {
+  return [kind, path.relative(root, fileName).split(path.sep).join("/"), name].join(" ");
+}
+
+/** True for what can be removed once a person has looked at it. Copies, data and doubtful items never are. */
+export function canBeRemoved(item: CleanupItem): boolean {
+  return item.confidence !== "check" && (item.kind === "file" || (item.kind === "function" && item.removal !== undefined));
+}
+
+/** The items that a person checked one by one, now safe to remove. */
+export function chosenItems(root: string, plan: readonly CleanupItem[], keys: readonly string[]): CleanupItem[] {
+  const chosen = new Set(keys);
+  return plan.filter((item) => canBeRemoved(item) && chosen.has(cleanupKey(root, item))).map((item) => ({ ...item, confidence: "safe" }));
+}
+
 /** Computes the changes for the "safe" unused of a plan. Nothing is written: the caller decides. */
 export function cleanupChanges(plan: readonly CleanupItem[], sourceFiles: readonly SourceFile[]): CleanupResult {
   const safe = plan.filter((item) => item.confidence === "safe");

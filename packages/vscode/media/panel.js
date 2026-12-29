@@ -19,7 +19,7 @@ const MIN_BAR_PERCENT = 3;
 const MOUTHS = { good: "M48 68 Q60 79 72 68", fair: "M50 71 L70 71", poor: "M49 75 Q60 66 71 75" };
 
 const page = document.getElementById("page");
-const state = { tab: "file", folder: [], rule: undefined, shownFiles: FILES_PER_PAGE, scope: "all", ...vscode.getState() };
+const state = { tab: "file", folder: [], rule: undefined, shownFiles: FILES_PER_PAGE, scope: "all", checked: [], ...vscode.getState() };
 
 function send(type, details = {}) {
   vscode.postMessage({ type, ...details });
@@ -429,8 +429,17 @@ function projectTab() {
 
 /* ---------- Cleanup ---------- */
 
+/** Nothing is checked at first: removing is always a choice. */
+function toggleChecked(key) {
+  const isChecked = state.checked.includes(key);
+  update({ checked: isChecked ? state.checked.filter((other) => other !== key) : [...state.checked, key] });
+}
+
 function cleanupRow(entry) {
-  return createTag("article", { class: "card" },
+  const isChecked = state.checked.includes(entry.key);
+  const box = entry.canBeRemoved && createTag("input", { type: "checkbox", "aria-label": `Remove ${entry.name}`, checked: isChecked ? "" : undefined, onchange: () => toggleChecked(entry.key) });
+  return createTag("article", { class: box ? "card choice" : "card" },
+    box,
     createTag("button", { class: "where", onclick: () => send("openFile", { path: entry.path, line: entry.line }) },
       createTag("span", { class: "message" }, createTag("b", {}, entry.name), createTag("span", { class: "quiet" }, ` ${entry.kind}`)),
     ),
@@ -443,8 +452,9 @@ function cleanupTab() {
   if (!cleanup) {
     return [waiting("Looking for unused code", state.cleanupStatus)];
   }
-  const detail = cleanup.total === 0 ? "Every file and function is used." : `${cleanup.total.toLocaleString("en")} things nothing seems to use`;
+  const detail = cleanup.total === 0 ? "Every file and function is used." : cleanup.total === 1 ? "1 thing nothing seems to use" : `${cleanup.total.toLocaleString("en")} things nothing seems to use`;
   const subject = cleanup.safeCount > 0 ? `${cleanup.safeCount.toLocaleString("en")} safe to remove` : "Nothing to remove for sure";
+  const areSafeChecked = cleanup.safeKeys.every((key) => state.checked.includes(key));
   const groups = cleanup.groups.flatMap((group) => [
     createTag("h2", { class: "rule" }, group.label, createTag("span", { class: "count" }, group.total.toLocaleString("en"))),
     createTag("p", { class: "quiet" }, group.explanation),
@@ -453,9 +463,11 @@ function cleanupTab() {
   ]);
   return [
     hero({ subject, detail },
-      cleanup.safeCount > 0 && mainButton("Remove the safe ones", "1 commit", () => send("clean")),
+      state.checked.length > 0 && mainButton(`Remove the ${state.checked.length} checked`, "1 commit", () => send("clean", { keys: state.checked })),
+      cleanup.safeKeys.length > 0 && secondButton(areSafeChecked ? "Uncheck all" : "Check the safe ones", () => update({ checked: areSafeChecked ? [] : [...new Set([...state.checked, ...cleanup.safeKeys])] })),
       secondButton("Look again", () => send("scanCleanup")),
     ),
+    doneBanner(),
     ...groups,
   ];
 }
@@ -488,6 +500,11 @@ function update(change) {
 window.addEventListener("message", ({ data: change }) => {
   if (change.project) {
     change.project.files.forEach((file) => (file.parts = file.path.split("/")));
+  }
+  if (change.cleanup) {
+    // What is gone from the list cannot stay checked.
+    const removable = new Set([...change.cleanup.safeKeys, ...change.cleanup.groups.flatMap((group) => group.entries.map((entry) => entry.key))]);
+    change.checked = state.checked.filter((key) => removable.has(key));
   }
   update(change);
 });

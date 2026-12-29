@@ -69,6 +69,8 @@ p { margin: 0; }
 .card .where:hover .place { text-decoration: underline; }
 .place { flex: none; font-variant-numeric: tabular-nums; color: var(--vscode-textLink-foreground); }
 .card .message { flex: 1; }
+.card.choice { position: relative; padding-left: 26px; }
+.card.choice input { position: absolute; left: 10px; top: 11px; margin: 0; accent-color: var(--mint); }
 .snippet { margin: 0; padding: 7px 0; font-family: var(--code); font-size: 12px; line-height: 1.5; background: var(--vscode-textCodeBlock-background, var(--raised)); overflow-x: auto; }
 .snippet span { display: block; padding: 0 11px; white-space: pre; min-width: max-content; }
 .snippet .out { background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 90, 80, 0.16)); }

@@ -14,6 +14,7 @@ export {
   readConfig,
   validateConfig,
 } from "./config";
+export type { UndoSetting } from "./config";
 export type { LoadedConfig, ProjectConfig, StyleProfile } from "./config";
 export { analyzableSource, erbToRuby } from "./template";
 export { DEFAULT_MIN_DUPLICATE_LINES, DUPLICATE_CODE_RULE_ID, duplicateIssues, findDuplicateFunctions, functionFingerprints } from "./duplicates";
@@ -29,7 +30,7 @@ export { fileScore, PERFECT_SCORE, projectScore } from "./score";
 export { applyEdits, compatibleFixes } from "./fixes/edits";
 export { fixSource } from "./fixes/fixSource";
 export { agentPrompt, agentReport, toAgentTasks } from "./agent";
-export { cleanupChanges, planCleanup } from "./cleanup";
+export { canBeRemoved, chosenItems, cleanupChanges, cleanupKey, planCleanup } from "./cleanup";
 export { applySafeCleanup, CLEANUP_COMMIT_MESSAGE, readOtherFiles } from "./cleanupApply";
 export type { AppliedCleanup } from "./cleanupApply";
 export { changedFiles, gitIgnoredFiles, gitNotReady } from "./git";
