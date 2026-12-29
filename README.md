@@ -1,36 +1,75 @@
-<p align="center"><img src="assets/logo.png" alt="HumanReadable logo" width="128"></p>
+<p align="center"><img src="assets/logo.png" alt="HumanReadable logo: a friendly face made of code" width="128"></p>
 
-# HumanReadable
+<h1 align="center">HumanReadable: the readability linter for AI-generated code</h1>
 
-> Checks that code — especially AI-generated code — stays readable and consistent for humans, and fixes what can be fixed safely.
+<p align="center"><strong>Find the AI-generated code that is hard to read, fix what is safe in one click, and let your AI agent correct the rest.</strong><br>
+VS Code extension, command line and MCP server. Free, open source, offline.</p>
 
-[Français](README.fr.md)
+<p align="center">
+<a href="https://github.com/MortalHammer92/HumanReadable/actions/workflows/tests.yml"><img src="https://github.com/MortalHammer92/HumanReadable/actions/workflows/tests.yml/badge.svg" alt="Tests on Windows, macOS and Linux"></a>
+<img src="https://img.shields.io/badge/VS%20Code-1.106%2B-10192C" alt="VS Code 1.106 or later">
+<img src="https://img.shields.io/badge/languages-14-5eebc1" alt="14 programming languages">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffc46b" alt="MIT license"></a>
+</p>
 
-![An AI-written file goes from 62 to 92 out of 100 in one click, then to 100 once the numbers have names](https://raw.githubusercontent.com/MortalHammer92/HumanReadable/main/assets/demo.gif)
+<p align="center"><a href="#install">Install</a> · <a href="#use-it-with-claude-code-codex-copilot-and-gemini">Use it with your AI</a> · <a href="#what-it-checks">What it checks</a> · <a href="#faq">FAQ</a> · <a href="README.fr.md">Lire en français</a></p>
 
-HumanReadable is a VS Code extension, a command-line tool, a language server and an MCP server for AI
-agents. Its rules are simple and predictable (no AI inside): every warning explains itself and gives the
-same result every time. It is **not** a tool to hide that code was written by an AI: its goal is code a
-person can read, understand and maintain.
+![HumanReadable in VS Code: a Python file written by an AI goes from 62 to 92 out of 100 in one click, then to 100 once the numbers have names](https://raw.githubusercontent.com/MortalHammer92/HumanReadable/main/assets/demo.gif)
 
-**Languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go, C, C++, MQL5, Rust, Kotlin, Swift.
-Every check works in all of them. The automatic fixes vary by language: HumanReadable only offers the ones it can check.
+**HumanReadable** checks that code stays **readable and consistent for people**, especially code written by AI
+assistants such as Claude Code, Codex, GitHub Copilot and Gemini. It gives each file a **readability score out of 100**,
+explains every issue in plain words, and fixes the ones that can be fixed without changing what the program does.
 
-## Your AIs keep the code clean by themselves
+## Why
 
-Click **Connect** in the *Project* tab, once. HumanReadable shows what it will add, then:
+AI assistants write code that works, quickly. They also leave functions of 200 lines, five levels of nested `if`,
+variables called `data` or `result2`, numbers nobody explains, and the same helper written three times. Tests stay
+green, and a few weeks later nobody dares to touch the file.
 
-- **a simple message is enough:** "Look at what HumanReadable says and give me your diagnosis." The agent tells you what matters
-  and what to leave alone, without changing anything. You choose; it corrects, checks and reports, a few files at a time;
-- **they know where to look:** `.humanreadable/diagnosis.md` says which files, why and how to fix them. A short note in
-  `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` points to it;
-- **they check their own changes:** after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues
-  *this edit added*, once. No nagging about old code. This needs Node.js.
+HumanReadable catches this **technical debt while it is fresh**, before the code review.
 
-Nothing of it goes into your commits except the note, and *Disconnect* removes everything. Codex asks you to approve
-the check the first time (`/hooks`).
+## Features
 
-## Rules
+- **A readability score** for each file and for the whole project, with a map of where the problems are.
+- **Safe automatic fixes.** The program is compared before and after each fix, and a fix that cannot be proven is refused.
+- **What to improve first:** files that are hard to read, long *and* often changed come at the top.
+- **Your AI does the rest.** Claude Code, Codex, Copilot and Gemini read the diagnosis and check their own changes.
+- **Dead code cleanup** (Python, JavaScript, TypeScript): unused files and functions, removed in one git commit that you can revert.
+- **No AI inside the checks.** Simple rules, the same result every time, and your code stays on your computer.
+- **Made for large projects:** the analysis runs in the background and only reads again the files that changed.
+
+## Who is it for?
+
+- **Developers who code with an AI** and want to understand, six months later, what it wrote.
+- **Teams** that review pull requests full of generated code.
+- **Beginners and "vibe coders"** who want to learn what makes code clear, with an explanation for each issue.
+
+## Install
+
+You need [Node.js](https://nodejs.org) 20 or later and VS Code 1.106 or later. Until the extension is on the VS Code
+Marketplace, build it in a minute:
+
+```bash
+git clone https://github.com/MortalHammer92/HumanReadable.git
+cd HumanReadable
+npm install
+npm run package
+code --install-extension packages/vscode/humanreadable-vscode-1.0.0.vsix
+```
+
+Reload VS Code, then click the HumanReadable icon at the top right of the editor. The panel opens next to your AI agent.
+
+## Use it with Claude Code, Codex, Copilot and Gemini
+
+1. In the *Project* tab of the panel, click **Connect**. HumanReadable shows what it will add, and asks first.
+2. Tell your AI: **"Look at what HumanReadable says and give me your diagnosis."**
+3. It answers without changing any file: what matters, what to leave alone, and where to start.
+4. **You choose.** It corrects, checks its work, and reports, a few files at a time.
+
+Agents also check themselves: after each edit, they hear only about the issues *this edit added*, once. No nagging about
+old code. **Disconnect** removes everything. Details, MCP server and manual setup: [HumanReadable for AI coding agents](docs/ai-agents.md).
+
+## What it checks
 
 | Rule | What it flags |
 |---|---|
@@ -44,74 +83,42 @@ the check the first time (`/hooks`).
 | `HR103 duplicate-code` | Functions with the same code as another one of the project, under other names |
 | `HR104 duplicate-markup` | HTML blocks repeated across ERB views, which a partial should hold once |
 
+**Supported languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go, C, C++, MQL5, Rust,
+Kotlin and Swift. Every check works in all of them, except HR104, made for ERB views. Automatic fixes vary by language: HumanReadable only offers the ones
+it can check.
+
 ## In VS Code
 
-- Issues are underlined as you type; the status bar shows the score of the file out of 100.
-- The light bulb offers each fix; **Fix All Safe Issues in File** applies them all; the setting
-  `humanreadable.fixOnSave` applies them on every save.
-- **Show Project Report**: score of the project and the files to look at first.
-- **Clean Project**: unused files and functions, removed in one git commit after confirmation.
-- Refactorings with preview: put a number in a named constant, extract repeated HTML into a partial,
-  harmonize names.
+- Issues are underlined as you type, and the light bulb offers each fix.
+- **File** tab: the score now and after the fixes, the code before and after, and **Undo**.
+- **Project** tab: the map of the folders, the files to start with, and **Changed files** for what was just written.
+- **Cleanup** tab: unused files and functions, from "safe to remove" to "to check".
+- **Let Claude fix** sends what rules cannot fix to Claude Code. **Copy for another AI** does it for the others.
+- `humanreadable.fixOnSave` applies the safe fixes each time you save (off by default).
 
-### The panel
+## Command line and CI
 
-It opens on the right, next to your AI agent. Click the HumanReadable icon at the top right of the editor.
-
-- **File**: the score of the open file and the score it gets after one click on **Fix**. Each issue shows the code
-  before and after. **Undo** is one click away.
-- **Let Claude fix**: what rules cannot fix (a good name, a function to split) goes straight to Claude Code, which
-  starts working in a terminal. Without the `claude` command, the message is written in its chat panel and you press
-  Enter. **Copy for another AI** gives the same instructions to paste in Codex, Gemini or Copilot.
-- **Project**: a map of the folders, where size is the amount of code and red is hard to read, then the files to start
-  with: hard to read, long and often changed. Folders of copies are found and left out in one click. Switch to
-  **Changed files** to see and fix only what was just written.
-- **Cleanup**: unused files and functions, from safe to remove to to check.
-
-Large projects stay smooth: the project analysis runs in a background thread, keeps the results of every
-file between sessions and only analyzes again the files that changed. Generated, minified and very large
-files are left out.
-
-## On the command line
+The command-line tool is not on npm yet. After the steps of [Install](#install), run it from the project folder:
 
 ```bash
-humanreadable scan [path]            # every issue (exit code 1 if any) --format text|json|sarif|agent
-humanreadable fix [path]             # safe fixes; --dry-run --diff to preview them
-humanreadable report [path]          # score out of 100 and the files to look at first
-humanreadable clean [path]           # unused code and data; --apply removes the safe part in one git commit
-humanreadable init [path]            # learn the project's naming style and language into .humanreadable.json
-humanreadable lsp                    # language server for Neovim, Helix, Zed, Sublime…
-humanreadable mcp                    # MCP server for Claude Code, Codex, Gemini CLI, Copilot
+node packages/cli/dist/index.js scan path/to/project
 ```
 
-### Safe fixes
+| Command | What it does |
+|---|---|
+| `scan` | Lists every issue, exit code 1 if there are any. `--format text`, `json`, `sarif` or `agent` |
+| `fix` | Applies the safe fixes. `--dry-run --diff` shows them first |
+| `report` | Score out of 100 and the files to look at first |
+| `clean` | Finds unused code and data. `--apply` removes the safe part in one git commit |
+| `init` | Learns the naming style and the language of the project |
+| `lsp` | Language server for Neovim, Helix, Zed, Sublime Text and others |
+| `mcp` | MCP server for Claude Code, Codex, Gemini CLI and Copilot |
 
-Like RuboCop's `-a`, `fix` only applies changes that keep the program's behavior exactly, checks that
-every file still parses afterwards, and never removes a comment: remove a comment that repeats the code
-(HR005), rename a local variable to the expected style (HR101), flatten deep code by merging two nested
-`if` or skipping early in a loop (HR002).
+With `--format sarif`, issues show up in **GitHub pull requests**: see the [ready-to-use workflow](docs/github-workflow.yml).
 
-### Cleaning a project
+## Settings
 
-`clean` sorts what the project no longer uses by how sure it is: **safe** (nothing imports the file, the
-function's name appears nowhere else — removed by `--apply`), **probable** (its name appears in a setting,
-or it is public — shown only), **check** (files a framework loads by convention, decorated functions,
-copies, data files nothing mentions — data is never deleted). `--apply` refuses to start when the
-repository has uncommitted changes, and records everything in one commit (`git revert` undoes it).
-
-### With AI coding agents
-
-The agent writes, HumanReadable finds what is hard to read and fixes what is safe, the agent rewrites the
-rest and checks again. Setup for Claude Code, Codex, Gemini CLI and Copilot: [docs/ai-agents.md](docs/ai-agents.md).
-
-### In GitHub pull requests
-
-`scan --format sarif` is read by GitHub code scanning: issues show up on the changed lines of pull
-requests. A ready-to-use workflow: [docs/github-workflow.yml](docs/github-workflow.yml).
-
-## Project settings
-
-A `.humanreadable.json` at the root of a project is shared by everyone (VS Code suggests the settings):
+A `.humanreadable.json` file at the root of the project is shared by the whole team, and VS Code completes it as you type:
 
 ```json
 {
@@ -123,24 +130,47 @@ A `.humanreadable.json` at the root of a project is shared by everyone (VS Code 
 }
 ```
 
-Command-line options win over this file; this file wins over personal VS Code settings.
+## FAQ
+
+**How is it different from ESLint, Ruff, RuboCop or SonarQube?**
+Those tools look for bugs and apply the conventions of one language. HumanReadable asks one question, in 14 languages: can
+a person read this? It works well next to them.
+
+**Does it detect whether code was written by an AI?**
+No. It does not guess who wrote the code, and it is not a tool to hide it. It checks whether people can read it.
+
+**Can a fix break my program?**
+Automatic fixes only remove comments that repeat the code, rename local variables and flatten nested conditions. The
+program is compared before and after, and when there is a doubt, nothing is changed. The fixes were tried on the standard
+libraries of Python and Go, and on thousands of small random programs. C# fixes follow the same checks but have not been
+run. Keep your tests: they are the best proof.
+
+**Does my code leave my computer?**
+Not with HumanReadable: it works offline and collects nothing. If you ask an AI agent to correct the code, that agent
+works with its own service, as usual.
+
+**Can I turn a rule off, or leave a folder out?**
+Yes: `"rules": { "HR004": "off" }` and `"ignore": ["legacy/"]` in the settings, or **Leave this folder out** on the map.
 
 ## Development
 
-Requirements: Node.js 20 or newer.
-
 ```bash
 npm install
-npm run build
-npm test
+npm test                                        # builds, then runs the tests
 node packages/cli/dist/index.js scan packages   # HumanReadable checks its own code: 0 issues
-npm run package                                 # builds the .vsix in packages/vscode
 ```
 
 Open the folder in VS Code and press **F5** to try the extension on the `examples` folder.
-`packages/core` is the rule engine (Tree-sitter, no VS Code dependency), `packages/cli` the command line
-and the servers, `packages/vscode` the extension. See [AGENTS.md](AGENTS.md) to contribute.
+
+| Folder | What it holds |
+|---|---|
+| `packages/core` | The rule engine, built on [Tree-sitter](https://tree-sitter.github.io) |
+| `packages/cli` | The command line, the language server and the MCP server |
+| `packages/vscode` | The VS Code extension |
+
+Ideas and bug reports are welcome in the [issues](https://github.com/MortalHammer92/HumanReadable/issues). A false alarm is a bug: please report it with the code
+that caused it. To contribute, read [AGENTS.md](AGENTS.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT
+[MIT](LICENSE)

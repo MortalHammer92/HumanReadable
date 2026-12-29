@@ -1,7 +1,7 @@
 {
   "name": "humanreadable",
   "version": "1.0.0",
-  "description": "Command-line tool that finds code that is hard for humans to read.",
+  "description": "Readability linter for AI-generated code: command line, language server and MCP server for AI coding agents.",
   "license": "MIT",
   "bin": {
     "humanreadable": "dist/index.js"
@@ -20,10 +20,15 @@
   },
   "keywords": [
     "readability",
-    "clean code",
     "linter",
-    "ai",
-    "code quality",
-    "tree-sitter"
+    "ai-generated-code",
+    "code-quality",
+    "clean-code",
+    "mcp-server",
+    "claude-code",
+    "codex",
+    "tree-sitter",
+    "refactoring",
+    "dead-code"
   ]
 }

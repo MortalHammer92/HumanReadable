@@ -1,7 +1,7 @@
 {
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
-  "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
+  "description": "Readability linter for AI-generated code: a score out of 100, safe fixes in one click, and a diagnosis that Claude Code, Codex, Copilot and Gemini can act on.",
   "version": "1.0.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
@@ -14,14 +14,26 @@
     "vscode": "^1.106.0"
   },
   "categories": [
-    "Linters"
+    "Linters",
+    "AI"
   ],
   "keywords": [
+    "ai",
+    "ai-generated code",
+    "claude",
+    "codex",
+    "copilot",
     "readability",
     "clean code",
-    "ai",
+    "code quality",
+    "code review",
     "linter",
-    "code quality"
+    "technical debt",
+    "refactoring",
+    "dead code",
+    "python",
+    "javascript",
+    "typescript"
   ],
   "activationEvents": [
     "workspaceContains:.humanreadable/diagnosis.md",
