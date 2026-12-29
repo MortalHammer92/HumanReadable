@@ -125,8 +125,8 @@ function reviewCard() {
   const claude = state.hasClaude && createTag("button", { class: "pill", onclick: () => send("reviewWithClaude"), title: "Starts a new session of Claude Code, which only reads and says what to correct" }, "Ask Claude");
   return createTag("section", { class: "agents" },
     createTag("div", {}, createTag("b", {}, "Does it still do the same thing?"),
-      createTag("span", { class: "quiet" }, "Compares the code before and after: texts, numbers, calls and conditions that changed. Then a fresh AI reads the result.")),
-    claude, copy);
+      createTag("span", { class: "quiet" }, "Compares the code before and after: texts, numbers, calls and conditions that changed. Then a fresh AI reads the result."),
+      createTag("div", { class: "choices" }, claude, copy)));
 }
 
 /** While Claude works: how many issues it was given and how many are left, and a way to its terminal. */
