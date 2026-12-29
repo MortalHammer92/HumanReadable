@@ -10,7 +10,7 @@ const MAX_SUMMARY_LENGTH = 180;
 const MIN_SUMMARY_WORDS = 3;
 const MAX_NAMES = 6;
 // Legal notices, instructions for tools and separators say nothing about the role of a file.
-const NOT_A_SUMMARY = /^-\*-|copyright|licen[sc]e|spdx|all rights reserved|coding[:=]|eslint|prettier|@ts-|frozen_string|^!|use strict|generated|pylint|noqa|<reference|^[\W_]*$/i;
+const NOT_A_SUMMARY = /^-\*-|^\$\w+:|copyright|licen[sc]e|spdx|all rights reserved|coding[:=]|eslint|prettier|@ts-|frozen_string|^!|use strict|generated|pylint|noqa|<reference|^[\W_]*$/i;
 // Lines that open a file: what is written above them is about the whole file.
 const FILE_START = /import|package|include|require|use_|using|namespace|expression_statement|extern|mod_item/;
 const COMMENT_SIGNS = /^\s*(\/\*+|\*+\/|\*|\/\/+!?|#+!?|--|<!--)\s?|\s*(\*+\/|-->)\s*$/g;

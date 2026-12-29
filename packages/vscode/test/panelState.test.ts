@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeProject, analyzeSource, languageFromFileName } from "@humanreadable/core";
+import { withToday } from "../src/projectHistory";
 import { cleanupView, fileView, fixPreview, projectView } from "../src/panelState";
 
 const SOURCE = [
@@ -51,9 +52,28 @@ describe("the project and cleanup tabs", () => {
     expect(view.files[0]!.rules).toEqual({ HR002: 1, HR004: 1, HR005: 1 });
   });
 
+  it("starts with a short goal and what comes back the most", async () => {
+    const files = [1, 2, 3].map((position) => ({ fileName: `/shop/price_${position}.py`, source: `${SOURCE}\n\ndef tax(amount):\n    return amount * 1.35\n`, language }));
+    const report = await analyzeProject(files);
+    const view = projectView("/shop", report, report.files);
+    expect(view.steps[0]!.title).toBe("Deep nesting");
+    expect([view.steps[0]!.path, view.steps[0]!.line]).toEqual(["price_1.py", 6]);
+    expect(view.causes).toEqual([
+      { subject: "1.35", title: "Magic numbers", count: 6, fileCount: 3, path: "price_1.py", line: 13, accept: 1.35 },
+    ]);
+  });
+
   it("groups the cleanup plan and leaves out empty groups", () => {
     const view = cleanupView("/shop", [{ confidence: "safe", kind: "file", fileName: "/shop/old.py", reason: "no file imports it" }]);
     expect(view.safeCount).toBe(1);
     expect(view.groups.map((group) => group.label)).toEqual(["Safe to remove"]);
+  });
+});
+
+describe("the curve of the score", () => {
+  it("keeps one point per day, and only compares scores counted the same way", () => {
+    const point = (day: string, score: number, measure = "a") => ({ day, score, issueTotal: 1, measure });
+    const saved = [point("2026-12-01", 60), point("2026-12-02", 70), point("2026-12-02", 40, "b")];
+    expect(withToday(saved, point("2026-12-02", 75)).map(({ score }) => score)).toEqual([60, 40, 75]);
   });
 });

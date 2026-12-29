@@ -1,21 +1,34 @@
 // The web page of the side panel: loads media/panel.js and passes messages in both directions.
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
+import type { ProjectGuide } from "@humanreadable/core";
 import type { CleanupView, FileView, ProjectView } from "./panelState";
+import type { ScorePoint } from "./projectHistory";
 
 // Size of the random token that lets only our own script run in the page.
 const NONCE_BYTES = 16;
+// In this order: the last one draws the page with what the others define.
+const SCRIPTS = ["guide.js", "focus.js", "panel.js"];
 
-export type PanelTab = "file" | "project" | "cleanup";
+export type PanelTab = "file" | "project" | "guide" | "cleanup";
+
+/** What the project tab judges: everything, the files changed since the last commit, or what was added since the picture. */
+export type ProjectScope = "all" | "changed" | "new";
 
 /** Everything the page draws. A missing part is shown as "not ready yet". */
 export interface PanelState {
   file?: FileView;
   project?: ProjectView;
   projectStatus?: { done?: number; total?: number; failure?: string };
+  guide?: ProjectGuide;
+  guideStatus?: { done?: number; total?: number; failure?: string };
+  /** The score of the project, day after day. */
+  history?: ScorePoint[];
+  /** Day of the picture of the project, when there is one. */
+  pictureDay?: string;
   cleanup?: CleanupView;
   cleanupStatus?: { failure?: string };
-  changedOnly: boolean;
+  scope: ProjectScope;
   /** Whether the AI agents of this project are told where the diagnosis is. */
   agentsConnected?: boolean;
   /** Names of the agents that check each of their changes. */
@@ -36,19 +49,19 @@ function messageFor(change: Partial<PanelState>): Record<string, unknown> {
 /** What the user can do in the page. */
 export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
-  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" }
+  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" | "readGuide" | "takePicture" | "acceptLanguages" }
   | { type: "connectAgents"; connected: boolean }
   | { type: "leaveOut" | "protect"; folder: string }
-  | { type: "acceptLanguages" }
+  | { type: "accept"; accepted: string | number }
   | { type: "fixIssue"; position: number; version: number }
   | { type: "openIssue"; line: number }
   | { type: "openFile"; path: string; line?: number }
-  | { type: "scope"; changedOnly: boolean }
+  | { type: "scope"; scope: ProjectScope }
   | { type: "copyForAI" | "giveToClaude"; scope: "file" | "project" };
 
 export class PanelPage implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
-  private state: PanelState = { changedOnly: false, hasClaude: false };
+  private state: PanelState = { scope: "all", hasClaude: false };
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -93,6 +106,6 @@ export class PanelPage implements vscode.WebviewViewProvider {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${address("panel.css")}"></head>
-<body><main id="page"></main><script nonce="${nonce}" src="${address("panel.js")}"></script></body></html>`;
+<body><main id="page"></main>${SCRIPTS.map((name) => `<script nonce="${nonce}" src="${address(name)}"></script>`).join("")}</body></html>`;
   }
 }

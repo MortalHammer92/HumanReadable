@@ -2,10 +2,15 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   agentPrompt,
-  byPriority,
+  acceptInProject,
   addFolderTo,
+  BASELINE_FILE,
   isProvenFix,
+  nextSteps,
+  onlyNewIssues,
   pathKey,
+  readBaseline,
+  saveBaseline,
   turnRuleOff,
   changedFiles,
   languageFromFileName,
@@ -17,8 +22,9 @@ import {
 } from "@humanreadable/core";
 import { connectWithConsent, disconnect, readConnection } from "./agents";
 import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS } from "./claudeCode";
-import { PanelPage, type PanelRequest, type PanelTab } from "./panelPage";
-import { cleanupView, fileView, hasSafeFix, LANGUAGE_RULE_ID, projectView } from "./panelState";
+import { PanelPage, type PanelRequest, type PanelTab, type ProjectScope } from "./panelPage";
+import { measureOf, recordScore } from "./projectHistory";
+import { cleanupView, fileView, GOAL_STEPS, hasSafeFix, LANGUAGE_RULE_ID, projectView } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { fixChangedFiles, fixProject } from "./projectFixes";
 import { listWorkspaceFiles, supportedFilesPattern } from "./report";
@@ -27,8 +33,8 @@ import { listWorkspaceFiles, supportedFilesPattern } from "./report";
 const SAVE_REFRESH_DELAY_MS = 1500;
 // In the background, the analysis of a large project must not keep the computer busy: it rests longer than it works.
 const REST_PER_WORK = 5;
-// An agent works better on a few files at a time than on a list of hundreds.
-const MAX_PROMPT_FILES = 10;
+// Length of the day in an ISO date.
+const DAY_LENGTH = 10;
 
 /** What the panel needs from the diagnostics: the issues and settings of each analyzed file. */
 export interface IssueSource {
@@ -85,11 +91,15 @@ export class SidePanel implements vscode.Disposable {
   private readonly cleanup = new Refresher(() => this.readCleanup(), (failure) => this.page.update({ cleanup: undefined, cleanupStatus: { failure } }));
   /** The last code file shown. It stays on screen when the user moves to a chat or a terminal. */
   private document?: vscode.TextDocument;
+  private readonly guide = new Refresher(() => this.readGuide(), (failure) => this.page.update({ guide: undefined, guideStatus: { failure } }));
+  /** The whole project, as last analyzed. */
+  private report?: ProjectReport;
   private projectFiles: FileReport[] = [];
   private tab: PanelTab = "file";
   private projectOutdated = true;
   private cleanupOutdated = true;
-  private changedOnly = false;
+  private guideOutdated = true;
+  private scope: ProjectScope = "all";
   /** Whether the AI agents of this project read the diagnosis: it is then kept up to date even when the panel is hidden. */
   private agentsConnected = false;
   private lastAnalysisMs = 0;
@@ -102,6 +112,7 @@ export class SidePanel implements vscode.Disposable {
     private readonly source: IssueSource,
     private readonly analyzer: ProjectAnalyzer,
     private readonly userSettings: () => AnalyzeOptions,
+    private readonly historyFile: string,
   ) {
     this.page = new PanelPage(extensionUri, (request) => void this.answer(request), () => this.showCurrentTab());
     const projectChanged = (): void => this.scheduleProjectRefresh();
@@ -139,6 +150,7 @@ export class SidePanel implements vscode.Disposable {
   refresh(): void {
     this.projectOutdated = true;
     this.cleanupOutdated = true;
+    this.guideOutdated = true;
     this.showCurrentTab();
   }
 
@@ -165,6 +177,8 @@ export class SidePanel implements vscode.Disposable {
       void this.showFile();
     } else if (this.tab === "project" && this.projectOutdated) {
       void this.project.run();
+    } else if (this.tab === "guide" && this.guideOutdated) {
+      void this.guide.run();
     } else if (this.tab === "cleanup" && this.cleanupOutdated) {
       void this.cleanup.run();
     }
@@ -195,19 +209,35 @@ export class SidePanel implements vscode.Disposable {
     const root = folder.uri.fsPath;
     this.projectOutdated = false;
     const startedAt = Date.now();
-    const { fileNames, options } = await listWorkspaceFiles(folder, this.userSettings());
+    const { fileNames, options, settings } = await listWorkspaceFiles(folder, this.userSettings());
     const report = await this.analyzer.analyze(root, fileNames, options, (done, total) => this.page.update({ projectStatus: { done, total } }));
     this.lastAnalysisMs = Date.now() - startedAt;
+    this.report = report;
+    // The curve is a comfort: failing to save it must not hide the report.
+    const history = await recordScore(this.historyFile, report, measureOf(settings), new Date()).catch(() => undefined);
+    this.page.update({ history });
     await this.showProject(root, report);
   }
 
   private async showProject(root: string, report: ProjectReport): Promise<void> {
-    const changedOnly = this.changedOnly;
-    const changed = changedOnly ? new Set((await changedFiles(root)).map(pathKey)) : undefined;
-    this.projectFiles = report.files.filter((file) => !changed || changed.has(pathKey(file.fileName)));
-    if (changedOnly === this.changedOnly) {
-      this.page.update({ project: projectView(root, report, this.projectFiles), projectStatus: undefined });
+    const scope = this.scope;
+    const changed = scope === "changed" ? new Set((await changedFiles(root)).map(pathKey)) : undefined;
+    const baseline = await readBaseline(root);
+    const shown = scope === "new" && baseline ? onlyNewIssues(root, report, baseline) : report;
+    if (scope === this.scope) {
+      this.projectFiles = shown.files.filter((file) => !changed || changed.has(pathKey(file.fileName)));
+      const pictureDay = baseline?.takenAt.slice(0, DAY_LENGTH);
+      this.page.update({ project: projectView(root, shown, this.projectFiles), projectStatus: undefined, pictureDay });
     }
+  }
+
+  private async readGuide(): Promise<void> {
+    const folder = workspaceFolder();
+    this.guideOutdated = false;
+    this.page.update({ guide: undefined, guideStatus: undefined });
+    const { fileNames } = await listWorkspaceFiles(folder, {});
+    const guide = await this.analyzer.guide(folder.uri.fsPath, fileNames, (done, total) => this.page.update({ guideStatus: { done, total } }));
+    this.page.update({ guide, guideStatus: undefined });
   }
 
   private async readCleanup(): Promise<void> {
@@ -228,52 +258,62 @@ export class SidePanel implements vscode.Disposable {
   }
 
   private async run(request: PanelRequest): Promise<void> {
-    switch (request.type) {
-      case "ready":
-      case "tab":
-        this.tab = request.tab;
-        this.page.update({ hasClaude: claudeHandover() !== undefined });
-        return this.showCurrentTab();
-      case "fixFile":
-        return this.fixOpenFile();
-      case "fixIssue":
-        return this.fixIssue(request.position, request.version);
-      case "undo":
-        return this.undo();
-      case "openIssue":
-        return this.document && this.open(this.document.uri, request.line);
-      case "openFile":
-        return this.open(vscode.Uri.joinPath(workspaceFolder().uri, request.path), request.line ?? 1);
-      case "scope":
-        return this.changeScope(request.changedOnly);
-      case "fixProject":
-        return this.fixManyFiles();
-      case "connectAgents":
-        return this.connect(request.connected);
-      case "leaveOut":
-      case "protect":
-        return this.changeFolder(request.type, request.folder);
-      case "acceptLanguages":
-        return this.acceptLanguages();
-      case "copyForAI":
-        return this.copyForAI(request.scope);
-      case "giveToClaude":
-        return this.giveToClaude(request.scope);
-      case "showClaude":
-        return this.claudeTerminal?.show();
-      case "clean":
-        await vscode.commands.executeCommand("humanreadable.cleanProject");
-        return undefined;
-      case "scanCleanup":
-        return this.cleanup.run();
-    }
+    // Each request goes to the handler of its own type, which TypeScript cannot follow through the table.
+    await (this.handlers[request.type] as (asked: PanelRequest) => unknown)(request);
+  }
+
+  private readonly handlers: { [Type in PanelRequest["type"]]: (request: Extract<PanelRequest, { type: Type }>) => unknown } = {
+    ready: ({ tab }) => this.openTab(tab),
+    tab: ({ tab }) => this.openTab(tab),
+    fixFile: () => this.fixOpenFile(),
+    fixIssue: ({ position, version }) => this.fixIssue(position, version),
+    undo: () => this.undo(),
+    openIssue: ({ line }) => this.document && this.open(this.document.uri, line),
+    openFile: (request) => this.open(vscode.Uri.joinPath(workspaceFolder().uri, request.path), request.line ?? 1),
+    scope: ({ scope }) => this.changeScope(scope),
+    fixProject: () => this.fixManyFiles(),
+    connectAgents: ({ connected }) => this.connect(connected),
+    leaveOut: ({ folder }) => this.changeFolder("leaveOut", folder),
+    protect: ({ folder }) => this.changeFolder("protect", folder),
+    accept: ({ accepted }) => this.accept(accepted),
+    acceptLanguages: () => this.acceptLanguages(),
+    takePicture: () => this.takePicture(),
+    readGuide: () => this.guide.run(),
+    copyForAI: ({ scope }) => this.copyForAI(scope),
+    giveToClaude: ({ scope }) => this.giveToClaude(scope),
+    showClaude: () => this.claudeTerminal?.show(),
+    clean: () => vscode.commands.executeCommand("humanreadable.cleanProject"),
+    scanCleanup: () => this.cleanup.run(),
+  };
+
+  private openTab(tab: PanelTab): void {
+    this.tab = tab;
+    this.page.update({ hasClaude: claudeHandover() !== undefined });
+    this.showCurrentTab();
   }
 
   private async changeFolder(change: "leaveOut" | "protect", folder: string): Promise<void> {
     const setting = change === "protect" ? "protected" : "ignore";
     await addFolderTo(setting, workspaceFolder().uri.fsPath, folder);
-    const result = change === "protect" ? "is protected from now on: checked, never changed" : "is left out from now on";
-    this.showSettingChange(`${folder} ${result} (setting "${setting}" in .humanreadable.json)`);
+    const effect = change === "protect" ? "is protected from now on: checked, never changed" : "is left out from now on";
+    this.showSettingChange(`${folder} ${effect} (setting "${setting}" in .humanreadable.json)`);
+  }
+
+  private async accept(accepted: string | number): Promise<void> {
+    await acceptInProject(workspaceFolder().uri.fsPath, accepted);
+    const setting = typeof accepted === "number" ? "allowedNumbers" : "allowedNames";
+    this.showSettingChange(`${accepted} is accepted everywhere from now on (setting "${setting}" in .humanreadable.json)`);
+  }
+
+  /** From now on, "New issues" only shows what was not there today. */
+  private async takePicture(): Promise<void> {
+    if (!this.report) {
+      return;
+    }
+    const root = workspaceFolder().uri.fsPath;
+    await saveBaseline(root, this.report, new Date());
+    this.page.update({ done: { text: `Picture taken (${BASELINE_FILE}). Commit it to share it with your team.`, canUndo: false } });
+    await this.showProject(root, this.report);
   }
 
   private async acceptLanguages(): Promise<void> {
@@ -344,15 +384,15 @@ export class SidePanel implements vscode.Disposable {
     }
   }
 
-  private changeScope(changedOnly: boolean): Promise<void> {
-    this.changedOnly = changedOnly;
-    this.page.update({ changedOnly, project: undefined, projectStatus: undefined });
+  private changeScope(scope: ProjectScope): Promise<void> {
+    this.scope = scope;
+    this.page.update({ scope, project: undefined, projectStatus: undefined });
     return this.project.run();
   }
 
   private async fixManyFiles(): Promise<void> {
     const fixable = this.projectFiles.filter((file) => file.issues.some(hasSafeFix)).sort(byScore);
-    const text = this.changedOnly
+    const text = this.scope === "changed"
       ? await fixChangedFiles(fixable.map((file) => file.fileName), (document) => this.source.optionsFor(document))
       : await fixProject(workspaceFolder(), this.analyzer, this.userSettings());
     if (text) {
@@ -361,13 +401,13 @@ export class SidePanel implements vscode.Disposable {
     }
   }
 
-  /** Instructions for the issues that rules cannot fix, in the open file or in the worst files of the project. */
+  /** Instructions for the issues that rules cannot fix, in the open file or among the corrections that help the project most. */
   private promptFor(scope: "file" | "project"): string {
     const document = this.document;
-    const reports = scope === "project" ? this.projectFiles.filter((file) => !file.isProtected).sort(byPriority).slice(0, MAX_PROMPT_FILES) : [];
-    const chosen = document && scope === "file" ? [{ fileName: document.fileName, issues: this.source.issuesOf(document) }] : reports;
+    const goal = scope === "project" ? nextSteps(this.projectFiles, GOAL_STEPS).map(({ file, issue }) => ({ fileName: file.fileName, issues: [issue] })) : [];
+    const chosen = document && scope === "file" ? [{ fileName: document.fileName, issues: this.source.issuesOf(document) }] : goal;
     const tasks = chosen.flatMap((file) =>
-      toAgentTasks(vscode.workspace.asRelativePath(file.fileName), file.issues.filter((issue) => !hasSafeFix(issue))),
+      toAgentTasks(vscode.workspace.asRelativePath(file.fileName), file.issues.filter((issue) => scope === "project" || !hasSafeFix(issue))),
     );
     return agentPrompt(tasks, MAX_PROMPT_CHARACTERS);
   }

@@ -1,12 +1,10 @@
 # Copy this file to .github/workflows/humanreadable.yml in your repository.
-# On every pull request, HumanReadable checks the code and GitHub shows each issue on the line it
-# concerns ("Files changed" tab), thanks to the SARIF upload.
+# On every pull request, HumanReadable sums up what the change adds, and GitHub shows each issue on the
+# line it concerns ("Files changed" tab). Only new issues count: an old project is not blocked by its past.
 name: HumanReadable
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 jobs:
   readability:
@@ -14,16 +12,30 @@ jobs:
     permissions:
       contents: read
       security-events: write # needed to upload the SARIF report
+    env:
+      SINCE: origin/${{ github.base_ref }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the comparison needs the history of both branches
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      # The command-line tool is not on npm yet: it is built from its source, outside of your code.
+      - name: Install HumanReadable
+        run: |
+          git clone --depth 1 https://github.com/MortalHammer92/HumanReadable.git "$RUNNER_TEMP/humanreadable"
+          cd "$RUNNER_TEMP/humanreadable"
+          npm ci
+          npm run build
+          echo "HUMANREADABLE=$RUNNER_TEMP/humanreadable/packages/cli/dist/index.js" >> "$GITHUB_ENV"
+      - name: Sum up the change
+        run: node "$HUMANREADABLE" report . --since "$SINCE" >> "$GITHUB_STEP_SUMMARY"
       # `|| true` keeps the job going so the report is uploaded even when issues are found.
-      - run: npx --yes humanreadable scan . --format sarif > humanreadable.sarif || true
-      - uses: github/codeql-action/upload-sarif@v3
+      - run: node "$HUMANREADABLE" scan . --since "$SINCE" --format sarif > "$RUNNER_TEMP/humanreadable.sarif" || true
+      - uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: humanreadable.sarif
+          sarif_file: ${{ runner.temp }}/humanreadable.sarif
           category: humanreadable
-      # Remove this last step if issues should be shown without failing the build.
-      - run: npx --yes humanreadable scan .
+      # Remove this last step if new issues should be shown without failing the check.
+      - run: node "$HUMANREADABLE" scan . --since "$SINCE"

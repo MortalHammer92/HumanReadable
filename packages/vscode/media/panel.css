@@ -19,7 +19,7 @@ h2 { margin: 20px 0 8px; font-size: 13px; font-weight: 600; }
 p { margin: 0; }
 [hidden] { display: none !important; }
 
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 9px; background: var(--raised); margin-bottom: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 3px; border-radius: 9px; background: var(--raised); margin-bottom: 10px; }
 .tab { padding: 5px 4px; border-radius: 7px; text-align: center; color: var(--soft); }
 .tab[aria-selected="true"] { background: var(--navy-raised); color: var(--cream); font-weight: 600; }
 
@@ -104,6 +104,24 @@ p { margin: 0; }
 .file .names { min-width: 0; }
 .file .names b, .file .names span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file .names b { font-weight: 500; }
+.step { grid-template-columns: 22px 1fr; align-items: start; }
+.step .number { font-weight: 700; color: color-mix(in srgb, var(--mint) 75%, var(--vscode-foreground)); font-variant-numeric: tabular-nums; }
+.file.step .names b { white-space: normal; overflow-wrap: anywhere; }
+.file.guide { grid-template-columns: 1fr auto; align-items: start; }
+.file.guide .about { white-space: normal; }
+.folder { padding: 9px 11px; }
+.folder p { margin-top: 3px; }
+.folder-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.folder-top b { overflow-wrap: anywhere; }
+.cause { display: flex; align-items: center; gap: 10px; padding: 5px 8px; }
+.cause .names { flex: 1; min-width: 0; }
+.cause code { font-family: var(--code); font-weight: 600; overflow-wrap: anywhere; }
+.cause .quiet { display: block; }
+.link { text-decoration: underline; }
+.progress-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted-on-navy); font-size: 12px; }
+.curve { flex: none; width: 120px; height: 28px; }
+.curve polyline { fill: none; stroke: var(--mint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.curve circle { fill: var(--mint); }
 .quiet { color: var(--soft); font-size: 12px; }
 p.quiet { margin: 6px 0; }
 .more { width: 100%; margin-top: 4px; padding: 7px; border-radius: 8px; text-align: center; background: var(--raised); }

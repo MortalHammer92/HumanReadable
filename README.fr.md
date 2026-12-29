@@ -32,7 +32,9 @@ HumanReadable repère cette **dette technique tant qu'elle est fraîche**, avant
 
 - **Une note de lisibilité** par fichier et pour tout le projet, avec une carte qui montre où sont les problèmes.
 - **Des corrections automatiques sûres.** Le programme est comparé avant et après ; au moindre doute, la correction est refusée.
-- **Quoi améliorer d'abord :** les fichiers difficiles à lire, longs *et* souvent modifiés passent en premier.
+- **Un objectif court, pas un mur d'alertes :** les 10 corrections qui aident le plus, et les noms qui reviennent partout, réglés en une décision.
+- **Ne juger que le nouveau code :** prenez une photo d'un vieux projet aujourd'hui, et ne voyez que ce qui s'ajoute ensuite.
+- **Un guide de lecture du projet :** où il commence, sur quels fichiers repose le reste, à quoi sert chaque dossier.
 - **Votre IA fait le reste.** Claude Code, Codex, Copilot et Gemini lisent le diagnostic et vérifient leurs changements.
 - **Nettoyage du code mort** (Python, JavaScript, TypeScript) : fichiers et fonctions inutilisés, supprimés en un seul commit git, annulable.
 - **Aucune IA dans les vérifications.** Des règles simples, toujours le même résultat, et votre code reste chez vous.
@@ -79,6 +81,10 @@ par cette modification*, une seule fois. Vos fichiers `AGENTS.md` et `CLAUDE.md`
 | `HR005 redundant-comment` | Commentaires qui répètent le code (`# increment i`). Ceux qui expliquent *pourquoi* restent |
 | `HR006 unused-name` | Imports et variables locales que rien n'utilise (Python, JavaScript, TypeScript, Java) |
 | `HR007 long-file` | Fichiers de plus de 500 lignes de code. Les tests et les tables de valeurs sont laissés tranquilles |
+| `HR008 complex-condition` | Conditions de plus de 4 parties qui mélangent « et » et « ou », ou de plus de 7 parties |
+| `HR009 many-parameters` | Fonctions qui demandent plus de 6 valeurs dans le bon ordre. Valeurs par défaut et arguments nommés ne comptent pas |
+| `HR010 commented-code` | Trois lignes de code ou plus transformées en commentaires |
+| `HR011 silent-error` | Erreurs attrapées et ignorées sans un mot : `catch {}`, `except Exception: pass`. Un commentaire qui dit pourquoi suffit |
 | `HR101 naming-style` | Un style de nom que le langage ou le projet n'utilise pas (`userName` en Python, `get_userName`) |
 | `HR102 mixed-language` | Noms en français dans du code en anglais, ou l'inverse, et noms qui mélangent les deux (`get_prix`) |
 | `HR103 duplicate-code` | Fonctions identiques à une autre fonction du projet, sous d'autres noms |
@@ -92,7 +98,9 @@ HumanReadable ne propose que celles qu'il sait vérifier.
 
 - Les problèmes sont soulignés pendant la frappe, et l'ampoule propose chaque correction.
 - Onglet **File** : la note actuelle et celle après correction, le code avant et après, et **Undo**.
-- Onglet **Project** : la carte des dossiers, les fichiers par lesquels commencer, et **Changed files** pour ce qui vient d'être écrit.
+- Onglet **Project** : 10 corrections pour commencer, ce qui revient le plus, la carte des dossiers et la courbe de la note.
+  **Changed files** montre ce qui vient d'être écrit, **New issues** ce qui s'est ajouté depuis la photo du projet.
+- Onglet **Guide** : comment lire le projet, dans quel ordre, et à quoi sert chaque dossier.
 - Onglet **Cleanup** : fichiers et fonctions inutilisés, du plus sûr au plus incertain.
 - **Let Claude fix** envoie à Claude Code ce que des règles ne savent pas corriger. **Copy for another AI** le fait pour les autres.
 - `humanreadable.fixOnSave` applique les corrections sûres à chaque enregistrement (désactivé par défaut).
@@ -113,13 +121,16 @@ node packages/cli/dist/index.js scan chemin/du/projet
 |---|---|
 | `scan` | Liste tous les problèmes, code de sortie 1 s'il y en a. `--format text`, `json`, `sarif` ou `agent` |
 | `fix` | Applique les corrections sûres. `--dry-run --diff` les montre d'abord |
-| `report` | Note sur 100 et fichiers à revoir en premier |
+| `report` | Note sur 100, corrections pour commencer et ce qui revient le plus |
+| `guide` | Comment lire un projet : points de départ, fichiers centraux, dossiers |
+| `baseline` | Prend une photo du projet. Ensuite, `scan --new` ne montre que ce qui s'est ajouté |
 | `clean` | Trouve le code et les données inutilisés. `--apply` supprime la partie sûre en un commit git |
 | `init` | Apprend le style de noms et la langue du projet |
 | `lsp` | Serveur de langage pour Neovim, Helix, Zed, Sublime Text et d'autres |
 | `mcp` | Serveur MCP pour Claude Code, Codex, Gemini CLI et Copilot |
 
-Avec `--format sarif`, les problèmes apparaissent dans les **pull requests GitHub** : voir le [workflow prêt à l'emploi](docs/github-workflow.yml).
+`scan --since main` et `report --since main` ne montrent que ce qu'une branche ajoute : un court résumé pour chaque **pull
+request**. Avec `--format sarif`, les problèmes apparaissent dans les **pull requests GitHub** : voir le [workflow prêt à l'emploi](docs/github-workflow.yml).
 
 ## Réglages
 
@@ -132,11 +143,19 @@ Un fichier `.humanreadable.json` à la racine du projet est partagé par toute l
   "rules": { "HR004": "off" },
   "allowedNames": ["df"],
   "ignore": ["legacy/", "*.min.js"],
+  "protected": ["vendor/", "audited.py"],
   "style": { "naming": { "javascript": "camelCase" }, "naturalLanguage": "french" }
 }
 ```
 
+`ignore` écarte des fichiers. Les fichiers `protected` sont toujours vérifiés, mais aucune correction ne les modifie, et les IA
+connectées ont pour consigne de ne pas y toucher.
+
 ## Questions fréquentes
+
+**Mon projet a déjà des milliers de problèmes. Par où commencer ?**
+Dans l'onglet *Project*, choisissez **New issues** et prenez une photo du projet : seul ce qui s'ajoute ensuite est montré. Quand
+vous avez un moment, les 10 corrections de **All files** sont celles qui aident le plus.
 
 **Quelle différence avec ESLint, Ruff, RuboCop ou SonarQube ?**
 Ces outils couvrent bien plus : bugs, sécurité, conventions de chaque langage. HumanReadable pose une seule question, avec les

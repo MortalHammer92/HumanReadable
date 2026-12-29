@@ -4,12 +4,16 @@ import * as path from "node:path";
 import { analyzeSource, type AnalyzeOptions } from "./analyze";
 import { configToAnalyzeOptions, findConfig, isIgnored, isProtected } from "./config";
 import { firstStatement } from "./diagnosis";
+import type { SourceFile } from "./duplicates";
+import { findAllFiles } from "./files";
+import { gitIgnoredFiles } from "./git";
+import { buildGuide, guideMarkdown } from "./guide";
 import { fixSource } from "./fixes/fixSource";
 import { skipReason } from "./handwritten";
 import { languageFromFileName } from "./languages";
 import type { LanguageSpec } from "./types";
 
-const USAGE = "Usage: node .humanreadable/run.cjs fix|scan <file> [<file>...]";
+const USAGE = "Usage: node .humanreadable/run.cjs fix|scan <file> [<file>...], or node .humanreadable/run.cjs guide";
 
 export interface ReadableFile {
   source: string;
@@ -47,8 +51,26 @@ async function scanFile(file: ReadableFile): Promise<string[]> {
   return [issues.length === 0 ? "no issue left" : `issues: ${issues.length}`, ...lines];
 }
 
-/** Runs `fix` or `scan` on files of the project, and gives back the text to print. */
+/** The code of the project, one file at a time, without what its settings or git leave out. */
+async function* readProjectFiles(root: string): AsyncGenerator<SourceFile> {
+  const fileNames: string[] = [];
+  for await (const fileName of findAllFiles(root)) {
+    fileNames.push(fileName);
+  }
+  const ignored = await gitIgnoredFiles(root, fileNames);
+  for (const fileName of fileNames.filter((name) => !ignored.has(name))) {
+    const file = await readForAnalysis(fileName);
+    if (file) {
+      yield { fileName, source: file.source, language: file.language };
+    }
+  }
+}
+
+/** Runs `fix` or `scan` on files of the project, or writes its `guide`, and gives back the text to print. */
 export async function runAgentCommand(root: string, [command, ...names]: readonly string[]): Promise<string> {
+  if (command === "guide") {
+    return guideMarkdown(await buildGuide(root, readProjectFiles(root)));
+  }
   if ((command !== "fix" && command !== "scan") || names.length === 0) {
     return USAGE;
   }

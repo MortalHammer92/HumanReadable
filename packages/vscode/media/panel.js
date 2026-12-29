@@ -19,7 +19,7 @@ const MIN_BAR_PERCENT = 3;
 const MOUTHS = { good: "M48 68 Q60 79 72 68", fair: "M50 71 L70 71", poor: "M49 75 Q60 66 71 75" };
 
 const page = document.getElementById("page");
-const state = { tab: "file", folder: [], rule: undefined, shownFiles: FILES_PER_PAGE, changedOnly: false, ...vscode.getState() };
+const state = { tab: "file", folder: [], rule: undefined, shownFiles: FILES_PER_PAGE, scope: "all", ...vscode.getState() };
 
 function send(type, details = {}) {
   vscode.postMessage({ type, ...details });
@@ -237,9 +237,9 @@ function fileTab() {
 /* ---------- Project ---------- */
 
 function scopeChips() {
-  const chip = (label, changedOnly) =>
-    createTag("button", { class: "chip", "aria-pressed": String(state.changedOnly === changedOnly), onclick: () => send("scope", { changedOnly }) }, label);
-  return createTag("div", { class: "scope" }, chip("All files", false), chip("Changed files", true));
+  const chip = (label, scope) =>
+    createTag("button", { class: "chip", "aria-pressed": String(state.scope === scope), onclick: () => send("scope", { scope }) }, label);
+  return createTag("div", { class: "scope" }, chip("All files", "all"), chip("Changed files", "changed"), chip("New issues", "new"));
 }
 
 function isInFolder(file) {
@@ -356,7 +356,7 @@ function fileList(files, titles) {
   if (listed.length === 0) {
     return [];
   }
-  const title = state.rule ? `Files with: ${(titles[state.rule] ?? state.rule).toLowerCase()}` : "Start here: hard to read and often changed";
+  const title = state.rule ? `Files with: ${(titles[state.rule] ?? state.rule).toLowerCase()}` : "Files: hard to read and often changed first";
   const more = listed.length > state.shownFiles && createTag("button", { class: "more", onclick: () => update({ shownFiles: state.shownFiles + FILES_PER_PAGE }) }, `Show more (${listed.length - state.shownFiles} left)`);
   return [createTag("h2", {}, title), ...listed.slice(0, state.shownFiles).map(fileRow), more];
 }
@@ -371,29 +371,37 @@ function waiting(subject, status) {
 
 function projectActions(project) {
   const isEmpty = project.issueTotal === 0;
-  const label = state.changedOnly ? "Fix the changed files" : "Fix the project";
+  const label = state.scope === "changed" ? "Fix the changed files" : "Fix the project";
   return [
-    project.quickFixes > 0 && mainButton(label, counted(project.quickFixes, "quick fix").replace(/fixs$/, "fixes"), () => send("fixProject")),
-    ...(isEmpty ? [] : aiButtons("the worst files", "project")),
+    state.scope !== "new" && project.quickFixes > 0 && mainButton(label, counted(project.quickFixes, "quick fix").replace(/fixs$/, "fixes"), () => send("fixProject")),
+    ...(isEmpty ? [] : aiButtons(project.steps.length === 1 ? "the first one" : `the first ${project.steps.length}`, "project")),
   ];
 }
+
+const SCOPE_TITLES = { changed: "Changed since the last commit", new: "Added since the picture" };
 
 function projectTab() {
   const project = state.project;
   if (!project) {
     return [scopeChips(), waiting("Reading your project", state.projectStatus)];
   }
+  if (state.scope === "new" && !state.pictureDay) {
+    return [scopeChips(), pictureCard(), doneBanner()];
+  }
   const inFolder = project.files.filter(isInFolder);
   const skipped = project.skippedCount > 0 ? `, ${project.skippedCount.toLocaleString("en")} generated or very large left out` : "";
-  const detail = `${counted(project.files.length, "file")}, ${project.issueTotal.toLocaleString("en")} issues${skipped}`;
-  const subject = state.changedOnly ? "Changed since the last commit" : project.name;
+  const detail = `${counted(project.files.length, "file")}, ${project.issueTotal.toLocaleString("en")} ${state.scope === "new" ? "new " : ""}issues${skipped}`;
+  const subject = SCOPE_TITLES[state.scope] ?? project.name;
   if (project.files.length === 0) {
-    return [scopeChips(), createTag("p", { class: "empty" }, state.changedOnly ? "No code file changed since the last commit." : "No code file that HumanReadable can read in this folder.")];
+    return [scopeChips(), createTag("p", { class: "empty" }, state.scope === "changed" ? "No code file changed since the last commit." : "No code file that HumanReadable can read in this folder.")];
   }
   return [
     scopeChips(),
-    hero({ score: project.score, subject, detail }, ...projectActions(project)),
+    hero({ score: project.score, subject, detail }, state.scope === "all" && scoreCurve(state.history), ...projectActions(project)),
     doneBanner(),
+    state.scope === "new" && pictureNote(),
+    ...goalSection(project.steps),
+    ...causeSection(project.causes),
     agentsCard(),
     ...tipCards(project.tips),
     ...projectMap(project.files),
@@ -437,7 +445,7 @@ function cleanupTab() {
 
 /* ---------- Page ---------- */
 
-const TABS = { file: ["File", fileTab], project: ["Project", projectTab], cleanup: ["Cleanup", cleanupTab] };
+const TABS = { file: ["File", fileTab], project: ["Project", projectTab], guide: ["Guide", guideTab], cleanup: ["Cleanup", cleanupTab] };
 
 function showTab(tab) {
   update({ tab });

@@ -2,6 +2,8 @@
 import * as path from "node:path";
 import { instructionFor } from "./agent";
 import type { FileReport, ProjectReport } from "./project";
+import { commonCauses } from "./causes";
+import { nextSteps } from "./nextSteps";
 import { byPriority } from "./priority";
 import { projectScore } from "./score";
 import type { Issue } from "./types";
@@ -17,6 +19,8 @@ const ISSUES_PER_FILE = 15;
 // Given to agents at the start of each session: long enough to choose where to look, short enough to be free.
 const BRIEF_FILES = 8;
 const LISTED_FOLDERS = 20;
+const LISTED_STEPS = 10;
+const LISTED_CAUSES = 12;
 const LISTED_PROTECTED_FILES = 40;
 // About 8 MB: still quick to search.
 const MAX_LISTED_ISSUES = 50_000;
@@ -26,6 +30,7 @@ updated each time the project is analyzed. It gives opinions on readability, not
 
 - Every issue is in \`${DIAGNOSIS_FOLDER}/${ISSUE_LIST_FILE}\`, one per line: file, line, rule, "automatic" when HumanReadable
   can fix it by itself, and the problem. Search it for a path to see what concerns one file.
+- \`node ${DIAGNOSIS_FOLDER}/run.cjs guide\` says how to read the project: where it starts, what the rest relies on, what each folder is for.
 - What a program does must stay exactly the same. The project's tests are the proof; without tests, small steps are safer.
 - Names used outside a file, texts shown to users and stored data are not only a matter of style: changing them can break something.
 - Some issues are choices of the project (generated code, archives, expected values in tests). The person can leave folders
@@ -100,6 +105,21 @@ function folderSection(root: string, files: readonly FileReport[]): string {
   return ["## Folders, most issues first", "", "| Folder | Score | Files | Issues |", "|---|---|---|---|", ...lines].join("\n");
 }
 
+/** A goal that fits in one sitting, before the long lists. */
+function stepSection(root: string, report: ProjectReport): string {
+  const steps = nextSteps(report.files, LISTED_STEPS);
+  const lines = steps.map(({ file, issue }, position) => `${position + 1}. ${relativePath(root, file.fileName)}:${issue.start.row + 1}, ${issue.ruleId}: ${firstStatement(issue.message)}`);
+  return [`## The ${steps.length} corrections that would help readers the most`, "", ...lines].join("\n");
+}
+
+/** One decision of the person settles many issues at once. */
+function causeSection(report: ProjectReport): string {
+  const causes = commonCauses(report.files, LISTED_CAUSES);
+  const lines = causes.map(({ ruleId, subject, count, fileCount }) => `- \`${subject}\`: ${count} times in ${fileCount} files (${ruleId})`);
+  const advice = "Ask the person whether each one is clear for them. If it is, add it to `allowedNames` or `allowedNumbers` in `.humanreadable.json`; if not, rename it.";
+  return ["## Names and numbers that come back the most", "", ...(lines.length > 0 ? [advice, "", ...lines] : ["None."])].join("\n");
+}
+
 function issueLine(issue: Issue): string {
   return `- Line ${issue.start.row + 1}, ${issue.ruleId}: ${firstStatement(issue.message)}`;
 }
@@ -168,6 +188,8 @@ export function buildDiagnosis(root: string, report: ProjectReport, updatedAt: D
     CORRECTION_GUIDE,
     ...copyNote(report),
     ...protectedNote(root, report),
+    stepSection(root, report),
+    causeSection(report),
     ruleSection(report.files),
     folderSection(root, report.files),
     "## Files to improve first (hard to read, long, and often changed)",

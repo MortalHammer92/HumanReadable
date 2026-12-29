@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+- A short goal instead of thousands of issues: the 10 corrections that would help readers the most, in the panel, in `report`
+  and for your AI ("Let Claude fix the first 10").
+- What comes back the most: names and numbers repeated everywhere, accepted once for the whole project.
+- "New issues": take a picture of the project (`.humanreadable-baseline.json`), then only see what was added since. On the command
+  line: `baseline`, then `scan --new`.
+- `scan --since main` and `report --since main`: what a branch or a pull request adds, with the score before and after.
+- Guide tab and `guide` command: where to start reading a project, which files the rest relies on, what each folder is for.
+- Protected files (`"protected"` in the settings): checked, never changed by a fix, a cleanup or a connected agent.
+- New rules: HR008 complex-condition, HR009 many-parameters, HR010 commented-code, HR011 silent-error.
+- The curve of the score, day after day, in the Project tab.
+- TypeScript files imported as `./file.js`, and packages that import themselves by name, are no longer seen as unused.
+
 ## 1.1.0
 - New rule HR006 unused-name: imports and local variables that nothing uses, in Python, JavaScript, TypeScript and Java.
   A mention in a comment, a text or a type counts as a use, and imports kept for other files are left alone.

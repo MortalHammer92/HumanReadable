@@ -6,6 +6,7 @@ import {
   analyzeProject,
   applySafeFixesInCommit,
   buildDiagnosis,
+  buildGuide,
   findConfig,
   gitIgnoredFiles,
   isIgnored,
@@ -95,6 +96,10 @@ export class ProjectTasks {
     if (request.task === "fix") {
       const files = readSourceFiles(await ownFiles(request.root, request.fileNames));
       return { id: request.id, fixes: await applySafeFixesInCommit(request.root, files, request.options) };
+    }
+    if (request.task === "guide") {
+      const files = readSourceFiles(await ownFiles(request.root, request.fileNames), reportProgress);
+      return { id: request.id, guide: await buildGuide(request.root, files) };
     }
     return { id: request.id, plan: await this.planCleanup(request.root, request.fileNames) };
   }

@@ -25,7 +25,7 @@ import { comparisonMarkdown, describeComparison, reportFor } from "./compare";
 import { loadProject } from "./project";
 import { toSarif } from "./sarif";
 
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;

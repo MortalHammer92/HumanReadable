@@ -15,6 +15,7 @@ import {
   DEFAULT_ALLOWED_NUMBERS,
   DEFAULT_MAX_FILE_LINES,
   DEFAULT_MAX_FUNCTION_LINES,
+  DEFAULT_MAX_PARAMETERS,
   DEFAULT_MAX_NESTING_DEPTH,
   fileScore,
   fixSource,
@@ -52,6 +53,7 @@ function readUserSettings(): AnalyzeOptions {
   return {
     maxFunctionLines: settings.get<number>("maxFunctionLines", DEFAULT_MAX_FUNCTION_LINES),
     maxFileLines: settings.get<number>("maxFileLines", DEFAULT_MAX_FILE_LINES),
+    maxParameters: settings.get<number>("maxParameters", DEFAULT_MAX_PARAMETERS),
     maxNestingDepth: settings.get<number>("maxNestingDepth", DEFAULT_MAX_NESTING_DEPTH),
     allowedNames: settings.get<string[]>("allowedNames", []),
     allowedNumbers: settings.get<number[]>("allowedNumbers", [...DEFAULT_ALLOWED_NUMBERS]),
@@ -319,7 +321,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
   const cleanupChannel = vscode.window.createOutputChannel("HumanReadable cleanup");
-  const panel = new SidePanel(context.extensionUri, controller, analyzer, readUserSettings);
+  const panel = new SidePanel(context.extensionUri, controller, analyzer, readUserSettings, path.join(storage.fsPath, "score-history.json"));
   context.subscriptions.push(
     controller,
     cleanupChannel,

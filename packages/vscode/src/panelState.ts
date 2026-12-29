@@ -2,11 +2,14 @@
 import * as path from "node:path";
 import {
   analyzeSource,
+  acceptedFrom,
   applyEdits,
+  commonCauses,
   filePriority,
   fileScore,
   firstStatement,
   fixSource,
+  nextSteps,
   projectScore,
   type AnalyzeOptions,
   type CleanupItem,
@@ -21,6 +24,9 @@ import {
 // Longer lists would be slow to draw and nobody would read them to the end.
 const MAX_SHOWN_ISSUES = 150;
 const MAX_SHOWN_CLEANUP = 100;
+// What fits in a short sitting: a goal, not a list of everything.
+export const GOAL_STEPS = 10;
+const SHOWN_CAUSES = 8;
 // A preview shows the start of a change; the editor shows the rest.
 const MAX_PREVIEW_LINES = 6;
 
@@ -79,6 +85,25 @@ export type ProjectTip =
   | { kind: "copies"; folder: string; fileCount: number; copiedPercent: number }
   | { kind: "languages"; count: number };
 
+/** One of the corrections to make first. */
+export interface PanelStep {
+  path: string;
+  line: number;
+  title: string;
+  summary: string;
+}
+
+/** A name or a number behind many issues, and what to add to the settings to accept it. */
+export interface PanelCause {
+  subject: string;
+  title: string;
+  count: number;
+  fileCount: number;
+  path: string;
+  line: number;
+  accept?: string | number;
+}
+
 export interface ProjectView {
   name: string;
   score: number;
@@ -87,6 +112,8 @@ export interface ProjectView {
   skippedCount: number;
   titles: Record<string, string>;
   tips: ProjectTip[];
+  steps: PanelStep[];
+  causes: PanelCause[];
   files: { path: string; score: number; lines: number; issues: number; changes: number; priority: number; rules: Record<string, number> }[];
 }
 
@@ -194,6 +221,21 @@ export function projectView(root: string, report: ProjectReport, files: readonly
     skippedCount: report.skipped.length,
     titles: Object.fromEntries(Object.entries(RULES).map(([ruleId, rule]) => [ruleId, rule.title])),
     tips: tipsFor(report, issues),
+    steps: nextSteps(files, GOAL_STEPS).map(({ file, issue }) => ({
+      path: relativePath(root, file.fileName),
+      line: issue.start.row + 1,
+      title: RULES[issue.ruleId]?.title ?? issue.ruleName,
+      summary: firstStatement(issue.message),
+    })),
+    causes: commonCauses(files, SHOWN_CAUSES).map(({ ruleId, subject, count, fileCount, example }) => ({
+      subject,
+      title: RULES[ruleId]?.title ?? ruleId,
+      count,
+      fileCount,
+      path: relativePath(root, example.fileName),
+      line: example.line,
+      accept: acceptedFrom({ ruleId, subject }),
+    })),
     files: files.map((file) => ({
       path: relativePath(root, file.fileName),
       score: file.score,

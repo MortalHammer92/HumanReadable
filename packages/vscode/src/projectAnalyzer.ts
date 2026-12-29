@@ -1,7 +1,7 @@
 import * as inspector from "node:inspector";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { areAgentsConnected, type AnalyzeOptions, type AppliedProjectFixes, type CleanupItem, type ProjectReport } from "@humanreadable/core";
+import { areAgentsConnected, type AnalyzeOptions, type AppliedProjectFixes, type CleanupItem, type ProjectGuide, type ProjectReport } from "@humanreadable/core";
 import { ProjectTasks, type ReportProgress } from "./projectTasks";
 
 // Node gives a worker less memory than the main program: large projects need more. It is a limit, not a reservation.
@@ -15,13 +15,14 @@ export interface WorkerSetup {
 
 export type WorkerRequest =
   | { id: number; task: "project"; root: string; fileNames: string[]; options: AnalyzeOptions; saveDiagnosis: boolean }
-  | { id: number; task: "cleanup"; root: string; fileNames: string[] }
+  | { id: number; task: "cleanup" | "guide"; root: string; fileNames: string[] }
   | { id: number; task: "fix"; root: string; fileNames: string[]; options: AnalyzeOptions };
 
 export interface WorkerReply {
   id: number;
   report?: ProjectReport;
   plan?: CleanupItem[];
+  guide?: ProjectGuide;
   fixes?: AppliedProjectFixes;
   /** Sent several times before the result, during a long analysis. */
   progress?: { done: number; total: number };
@@ -59,6 +60,15 @@ export class ProjectAnalyzer {
   async planCleanup(root: string, fileNames: string[]): Promise<CleanupItem[]> {
     const reply = await this.send({ id: this.nextId++, task: "cleanup", root, fileNames });
     return reply.plan ?? [];
+  }
+
+  /** How to read the project: where it starts, and what the rest relies on. */
+  async guide(root: string, fileNames: string[], reportProgress?: ReportProgress): Promise<ProjectGuide> {
+    const { guide } = await this.send({ id: this.nextId++, task: "guide", root, fileNames }, reportProgress);
+    if (!guide) {
+      throw new Error("the worker sent no guide");
+    }
+    return guide;
   }
 
   /** Applies every safe fix of the project in one git commit. */

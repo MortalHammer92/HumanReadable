@@ -17,6 +17,9 @@ project by themselves, and check each change they make. What it adds, all remove
 Your own instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are never changed, and the files created are hidden from git.
 Codex asks you to approve the hooks of a project once: until then, tell it to read `.humanreadable/diagnosis.md`.
 
+Files listed in `"protected"` (`.humanreadable.json`) are off limits: the diagnosis says so, no fix changes them, and an agent that
+changes one is asked to undo it. `node .humanreadable/run.cjs guide` tells an agent how to read an unknown project.
+
 The check runs on the changed file only, with Node.js, and stays silent when the change added no issue.
 
 The rest of this page is for other editors, continuous integration, or finer control.
