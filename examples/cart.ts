@@ -1,5 +1,6 @@
-// Example: HumanReadable should flag `checkout` with HR001 long-function,
-// and leave the short `itemTotal` function alone.
+// Example: HumanReadable should flag `checkout` with HR001 long-function, its parameter `items`
+// with HR003 vague-name, and the numbers 0.1, 50, 4.9, 20 and 0.2 with HR004 magic-number.
+// It should leave the short `itemTotal` function alone.
 
 interface CartItem {
   name: string;

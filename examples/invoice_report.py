@@ -1,6 +1,7 @@
 """Example: a typical AI-generated function that does too many things at once.
 
-HumanReadable should flag `build_invoice_report` with HR001 long-function.
+HumanReadable should flag `build_invoice_report` with HR001 long-function,
+and the numbers 40 (twice) and 3 with HR004 magic-number.
 """
 
 
