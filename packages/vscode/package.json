@@ -3,7 +3,7 @@
   "displayName": "HumanReadable",
   "description": "Readability linter for AI-generated code: a score out of 100, safe fixes in one click, and a diagnosis that Claude Code, Codex, Copilot and Gemini can act on.",
   "version": "1.1.0",
-  "publisher": "mortalhammer92",
+  "publisher": "mortalHammer92",
   "license": "MIT",
   "icon": "images/icon.png",
   "galleryBanner": {

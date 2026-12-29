@@ -49,10 +49,10 @@ HumanReadable catches this **technical debt while it is fresh**, before the code
 In VS Code, open the Extensions view (`Ctrl+Shift+X`), search for **HumanReadable** and click **Install**. Or from a terminal:
 
 ```bash
-code --install-extension mortalhammer92.humanreadable-vscode
+code --install-extension mortalHammer92.humanreadable-vscode
 ```
 
-It is also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mortalhammer92.humanreadable-vscode). HumanReadable needs VS Code 1.106 or later, and
+It is also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mortalHammer92.humanreadable-vscode). HumanReadable needs VS Code 1.106 or later, and
 [Node.js](https://nodejs.org) 20 or later on the computer for AI agents and the command line.
 
 Then click the HumanReadable icon at the top right of the editor: the panel opens next to your AI agent.

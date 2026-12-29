@@ -49,10 +49,10 @@ HumanReadable repère cette **dette technique tant qu'elle est fraîche**, avant
 Dans VS Code, ouvrez la vue Extensions (`Ctrl+Maj+X`), cherchez **HumanReadable** et cliquez sur **Installer**. Ou depuis un terminal :
 
 ```bash
-code --install-extension mortalhammer92.humanreadable-vscode
+code --install-extension mortalHammer92.humanreadable-vscode
 ```
 
-L'extension est aussi sur le [Marketplace de VS Code](https://marketplace.visualstudio.com/items?itemName=mortalhammer92.humanreadable-vscode). Il faut VS Code 1.106 ou plus récent, et
+L'extension est aussi sur le [Marketplace de VS Code](https://marketplace.visualstudio.com/items?itemName=mortalHammer92.humanreadable-vscode). Il faut VS Code 1.106 ou plus récent, et
 [Node.js](https://nodejs.org) 20 ou plus récent sur l'ordinateur pour les agents IA et la ligne de commande.
 
 Cliquez ensuite sur l'icône HumanReadable en haut à droite de l'éditeur : le panneau s'ouvre à côté de votre IA.
