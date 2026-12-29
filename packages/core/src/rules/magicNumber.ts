@@ -59,13 +59,22 @@ const OCTAL = /^0o?[0-7]{3,4}$/i;
 const HTTP_STATUS = /^[1-5]\d\d$/;
 const COMPARISON = /comparison_operator|^binary/;
 
-/** True for data: `[27, 91, 49]`, `{404: "Not found"}`. Naming each value of a table would hide the table. */
-function isTableValue(node: CodeNode): boolean {
-  let current = node;
-  while (current.parent && COLLECTION_PART.test(current.parent.type)) {
-    current = current.parent;
+/**
+ * The numbers of the code, without the ones of tables: `[27, 91, 49]`, `{404: "Not found"}`. Naming each value
+ * would hide the table. Going down from the table, instead of up from each number, keeps huge tables quick to read.
+ */
+function* numbersOutsideTables(node: CodeNode, language: LanguageSpec, isInTable = false): Generator<CodeNode> {
+  if (language.numberTypes.includes(node.type)) {
+    if (!isInTable) {
+      yield node;
+    }
+    return;
   }
-  return current.parent !== null && COLLECTION.test(current.parent.type) && current.parent.namedChildren.length > 1;
+  const children = node.namedChildren;
+  const holdsValues = COLLECTION.test(node.type) ? children.length > 1 : isInTable && COLLECTION_PART.test(node.type);
+  for (const child of children) {
+    yield* numbersOutsideTables(child, language, holdsValues);
+  }
 }
 
 function holdsOnlyNumbers(node: CodeNode, language: LanguageSpec): boolean {
@@ -113,17 +122,14 @@ export function createMagicNumberRule(allowedNumbers: readonly number[] = DEFAUL
         // Numbers in tests are sample data: naming each of them would make tests harder to read.
         return issues;
       }
-      for (const node of walk(root)) {
-        if (!language.numberTypes.includes(node.type)) {
-          continue;
-        }
+      for (const node of numbersOutsideTables(root, language)) {
         const placed = outermostWrapper(node, language);
         const written = writtenNumber(node, language);
         const signedNumber = readSignedNumber(node, written);
         if (allowed.has(signedNumber) || isNamedOnTheSpot(placed, language) || isInside(node, language.typeContextTypes)) {
           continue;
         }
-        if (isTableValue(node) || isInNamedCalculation(node, language) || isClearFromOperator(node)) {
+        if (isInNamedCalculation(node, language) || isClearFromOperator(node)) {
           continue;
         }
         const shown = written.text;

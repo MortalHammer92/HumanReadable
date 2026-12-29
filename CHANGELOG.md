@@ -11,6 +11,7 @@
 - Protected files (`"protected"` in the settings): checked, never changed by a fix, a cleanup or a connected agent.
 - New rules: HR008 complex-condition, HR009 many-parameters, HR010 commented-code, HR011 silent-error.
 - The curve of the score, day after day, in the Project tab.
+- Files that hold large tables of numbers are read up to 100 times faster.
 - TypeScript files imported as `./file.js`, and packages that import themselves by name, are no longer seen as unused.
 
 ## 1.1.0
