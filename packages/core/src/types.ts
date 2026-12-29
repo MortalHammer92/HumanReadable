@@ -146,6 +146,8 @@ export interface RuleContext {
   language: LanguageSpec;
   /** True for test files, where numbers are test data and `describe`/`it` blocks are long by design. */
   isTestFile: boolean;
+  /** Path of the file, when it is known. */
+  fileName?: string;
 }
 
 export interface Rule {

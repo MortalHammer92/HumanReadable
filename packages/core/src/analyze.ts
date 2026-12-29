@@ -2,11 +2,13 @@ import { isTestFile } from "./languages";
 import { withSyntaxTree } from "./parser";
 import { analyzableSource } from "./template";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
+import { createLongFileRule, DEFAULT_MAX_FILE_LINES } from "./rules/longFile";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
 import { createMixedLanguageRule } from "./rules/mixedLanguage";
 import { createNamingStyleRule } from "./rules/namingStyle";
 import { createRedundantCommentRule } from "./rules/redundantComment";
+import { createUnusedNameRule } from "./rules/unusedName";
 import { createVagueNameRule } from "./rules/vagueName";
 import type { StyleProfile } from "./config";
 import type { Issue, LanguageSpec, Rule } from "./types";
@@ -16,6 +18,8 @@ export interface AnalyzeOptions {
   fileName?: string;
   /** Maximum number of lines in a function before HR001 flags it. */
   maxFunctionLines?: number;
+  /** Maximum number of lines of code in a file before HR007 flags it. */
+  maxFileLines?: number;
   /** Maximum nesting depth inside a function before HR002 flags it. */
   maxNestingDepth?: number;
   /** Names that HR003 must accept in this project, e.g. ["df"] in a data-science project. */
@@ -40,6 +44,8 @@ function createAllRules(options: AnalyzeOptions): Rule[] {
     createVagueNameRule(options.allowedNames ?? []),
     createMagicNumberRule(options.allowedNumbers ?? DEFAULT_ALLOWED_NUMBERS),
     createRedundantCommentRule(),
+    createUnusedNameRule(),
+    createLongFileRule(options.maxFileLines ?? DEFAULT_MAX_FILE_LINES),
     createNamingStyleRule(options.style),
     createMixedLanguageRule(options.style),
   ];
@@ -56,7 +62,7 @@ export async function analyzeSource(
   options: AnalyzeOptions = {},
 ): Promise<Issue[]> {
   const rules = createRules(options);
-  const context = { language, isTestFile: options.fileName ? isTestFile(options.fileName) : false };
+  const context = { language, isTestFile: options.fileName ? isTestFile(options.fileName) : false, fileName: options.fileName };
   return withSyntaxTree(analyzableSource(source, language), language, (root) =>
     rules.flatMap((rule) => rule.check(root, context)).sort(byPosition),
   );

@@ -11,6 +11,7 @@
       "additionalProperties": { "enum": ["on", "off"] }
     },
     "maxFunctionLines": { "description": "Longest allowed function, in lines (HR001). Default: 40.", "type": "integer", "minimum": 1 },
+    "maxFileLines": { "description": "Longest allowed file, in lines of code (HR007). Default: 500.", "type": "integer", "minimum": 1 },
     "maxNestingDepth": { "description": "Deepest allowed nesting inside a function (HR002). Default: 3.", "type": "integer", "minimum": 1 },
     "allowedNames": { "description": "Names HR003 must accept, e.g. \"df\".", "type": "array", "items": { "type": "string" } },
     "allowedNumbers": { "description": "Numbers HR004 accepts without a name. Default: -1, 0, 1, 2, 10, 100.", "type": "array", "items": { "type": "number" } },

@@ -7,6 +7,8 @@ const INSTRUCTIONS: Record<string, string> = {
   HR003: "Rename this to a name that says what it holds or does, based on how it is used. Update every use of the name.",
   HR004: "Move this number into a constant with a name that says what it stands for, declared near the top of the file, and use the constant.",
   HR005: "Delete this comment, or replace it with the reason behind the code (why, not what).",
+  HR006: "Remove this import or variable. If its value comes from a call that does something (saves, sends, starts…), keep the call without the variable.",
+  HR007: "Move the functions that belong together into new files, named after their subject, and update the imports. Keep the behavior identical.",
   HR101: "Rename this to the style the message gives, and update every use of the name.",
   HR102: "Rename this so that every name in the file uses the same human language as the rest of the code.",
   HR103: "Keep a single version of this function in a shared place and call it from every place that had a copy.",

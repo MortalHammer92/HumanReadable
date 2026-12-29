@@ -51,6 +51,8 @@ export {
   DEFAULT_MAX_FUNCTION_LINES,
   LONG_FUNCTION_RULE_ID,
 } from "./rules/longFunction";
+export { createLongFileRule, DEFAULT_MAX_FILE_LINES, LONG_FILE_RULE_ID } from "./rules/longFile";
+export { createUnusedNameRule, UNUSED_NAME_RULE_ID } from "./rules/unusedName";
 export { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS, MAGIC_NUMBER_RULE_ID } from "./rules/magicNumber";
 export { convertName, createNamingStyleRule, NAMING_STYLE_RULE_ID, nameStyle } from "./rules/namingStyle";
 export { createMixedLanguageRule, MIXED_LANGUAGE_RULE_ID, nameLanguage } from "./rules/mixedLanguage";

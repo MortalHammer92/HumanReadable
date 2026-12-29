@@ -31,6 +31,8 @@ const RULES: Record<string, { title: string; advice: string }> = {
   HR003: { title: "Vague names", advice: "Name it after what it holds or does." },
   HR004: { title: "Magic numbers", advice: "Put it in a constant with a clear name." },
   HR005: { title: "Comments that repeat the code", advice: "Delete it, or say why instead of what." },
+  HR006: { title: "Unused names", advice: "Remove it." },
+  HR007: { title: "Long files", advice: "Move what belongs together into a new file." },
   HR101: { title: "Naming style", advice: "Rename it like the rest of the code." },
   HR102: { title: "Names in two languages", advice: "Keep a single human language in the names." },
   HR103: { title: "Duplicate code", advice: "Keep one version and call it everywhere." },

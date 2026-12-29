@@ -100,8 +100,9 @@ function docstring(functionNode: CodeNode): CodeNode | undefined {
 /**
  * The lines a reader has to follow in a function: not the blank ones, the comments or the
  * documentation, and not the functions with a name defined inside it, which are read on their own.
+ * With `withFunctions`, those count too: that is the length of a whole file.
  */
-export function codeLineCount(functionNode: CodeNode, language: LanguageSpec): number {
+export function codeLineCount(functionNode: CodeNode, language: LanguageSpec, withFunctions = false): number {
   const firstRow = functionNode.startPosition.row;
   const lines = functionNode.text.split("\n");
   const skipped = new Set(lines.flatMap((line, position) => (line.trim() === "" ? [firstRow + position] : [])));
@@ -115,7 +116,7 @@ export function codeLineCount(functionNode: CodeNode, language: LanguageSpec): n
       const isAloneOnItsLines = (lines[child.startPosition.row - firstRow] ?? "").trim().startsWith(child.text.split("\n")[0]?.trim() ?? "");
       if (language.commentTypes.includes(child.type) && isAloneOnItsLines) {
         skip(child.startPosition.row, child.endPosition.row);
-      } else if (language.functionTypes.includes(child.type) && functionNameNode(child)) {
+      } else if (!withFunctions && language.functionTypes.includes(child.type) && functionNameNode(child)) {
         // Its first line stays: it says that the function exists.
         skip(child.startPosition.row + 1, child.endPosition.row);
       } else {

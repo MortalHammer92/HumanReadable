@@ -38,6 +38,14 @@ export const ANALYSIS_OPTIONS: OptionSpec[] = [
     },
   },
   {
+    flag: "--max-file-lines",
+    valueLabel: "<number>",
+    help: "longest allowed file, in lines of code (default: 500)",
+    apply: (options, text) => {
+      options.maxFileLines = parsePositiveInteger("--max-file-lines", text);
+    },
+  },
+  {
     flag: "--max-nesting-depth",
     valueLabel: "<number>",
     help: "deepest allowed nesting inside a function (default: 3)",

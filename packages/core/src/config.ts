@@ -18,6 +18,7 @@ export interface ProjectConfig {
   /** Turns rules off, by id or by name: `{ "HR004": "off", "vague-name": "off" }`. */
   rules?: Record<string, "on" | "off">;
   maxFunctionLines?: number;
+  maxFileLines?: number;
   maxNestingDepth?: number;
   allowedNames?: string[];
   allowedNumbers?: number[];
@@ -39,6 +40,7 @@ export class ConfigError extends Error {}
 const KNOWN_KEYS = new Set([
   "rules",
   "maxFunctionLines",
+  "maxFileLines",
   "maxNestingDepth",
   "allowedNames",
   "allowedNumbers",
@@ -57,7 +59,7 @@ export function validateConfig(parsed: unknown, filePath: string): ProjectConfig
     throw new ConfigError(`${filePath}: unknown setting "${unknownKey}". Known settings: ${[...KNOWN_KEYS].join(", ")}.`);
   }
   const config = parsed as ProjectConfig;
-  for (const key of ["maxFunctionLines", "maxNestingDepth"] as const) {
+  for (const key of ["maxFunctionLines", "maxFileLines", "maxNestingDepth"] as const) {
     const limit = config[key];
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
       throw new ConfigError(`${filePath}: "${key}" must be a whole number greater than 0.`);
@@ -126,6 +128,7 @@ export function configToAnalyzeOptions(config: ProjectConfig): AnalyzeOptions {
     .map(([rule]) => rule);
   return {
     maxFunctionLines: config.maxFunctionLines,
+    maxFileLines: config.maxFileLines,
     maxNestingDepth: config.maxNestingDepth,
     allowedNames: config.allowedNames,
     allowedNumbers: config.allowedNumbers,
