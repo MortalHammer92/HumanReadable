@@ -1,6 +1,8 @@
-# When a version tag (v1.0.0…) is pushed: test, build the .vsix and attach it to a GitHub release.
-# Publishing to the VS Code Marketplace, Open VSX and npm happens only when the matching secret is set
-# in the repository settings (Settings > Secrets and variables > Actions): VSCE_PAT, OVSX_PAT, NPM_TOKEN.
+# When a version tag (v1.1.0…) is pushed: test, build the .vsix and attach it to a GitHub release.
+# VS Code Marketplace: upload the .vsix of the release on https://marketplace.visualstudio.com/manage. The access
+# tokens that workflows used for this were retired in December 2026.
+# Publishing to Open VSX and npm happens only when the matching secret is set in the repository settings
+# (Settings > Secrets and variables > Actions): OVSX_PAT, NPM_TOKEN.
 name: Release
 
 on:
@@ -14,7 +16,6 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
@@ -32,10 +33,6 @@ jobs:
         with:
           files: packages/vscode/*.vsix
           generate_release_notes: true
-      - name: Publish to the VS Code Marketplace
-        if: env.VSCE_PAT != ''
-        working-directory: packages/vscode
-        run: npx @vscode/vsce publish --no-dependencies --packagePath *.vsix
       - name: Publish to Open VSX (VSCodium, Cursor, Windsurf)
         if: env.OVSX_PAT != ''
         working-directory: packages/vscode

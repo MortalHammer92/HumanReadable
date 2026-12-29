@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+- New rule HR006 unused-name: imports and local variables that nothing uses, in Python, JavaScript, TypeScript and Java.
+  A mention in a comment, a text or a type counts as a use, and imports kept for other files are left alone.
+- New rule HR007 long-file: files of more than 500 lines of code (`maxFileLines` changes the limit).
 - A panel on the right side of the window (VS Code 1.106 or later), next to the AI agents: score before and after
   the fixes, code before and after for each issue, a map of the project by folder, and the cleanup plan.
 - "Let Claude fix": the issues that rules cannot fix go to Claude Code, which starts on its own. The same

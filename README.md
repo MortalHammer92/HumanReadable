@@ -46,18 +46,16 @@ HumanReadable catches this **technical debt while it is fresh**, before the code
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20 or later and VS Code 1.106 or later. Until the extension is on the VS Code
-Marketplace, build it in a minute:
+In VS Code, open the Extensions view (`Ctrl+Shift+X`), search for **HumanReadable** and click **Install**. Or from a terminal:
 
 ```bash
-git clone https://github.com/MortalHammer92/HumanReadable.git
-cd HumanReadable
-npm install
-npm run package
-code --install-extension packages/vscode/humanreadable-vscode-1.0.0.vsix
+code --install-extension mortalhammer92.humanreadable-vscode
 ```
 
-Reload VS Code, then click the HumanReadable icon at the top right of the editor. The panel opens next to your AI agent.
+It is also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mortalhammer92.humanreadable-vscode). HumanReadable needs VS Code 1.106 or later, and
+[Node.js](https://nodejs.org) 20 or later on the computer for AI agents and the command line.
+
+Then click the HumanReadable icon at the top right of the editor: the panel opens next to your AI agent.
 
 ## Use it with Claude Code, Codex, Copilot and Gemini
 
@@ -78,14 +76,16 @@ old code. **Disconnect** removes everything. Details, MCP server and manual setu
 | `HR003 vague-name` | Names that say nothing: `data`, `result`, `tmp`, `result2`, `df`, `processData`. Well-known short names (`i`, `x`, `e`, `id`) are accepted |
 | `HR004 magic-number` | Numbers written straight into the logic (`subtotal * 0.2`). Numbers named where they appear (`VAT_RATE = 0.2`), tables of values, bit masks and HTTP statuses are accepted |
 | `HR005 redundant-comment` | Comments that only repeat the code (`# increment i`). Comments explaining *why* are kept |
+| `HR006 unused-name` | Imports and local variables that nothing uses (Python, JavaScript, TypeScript, Java) |
+| `HR007 long-file` | Files of more than 500 lines of code. Tests and tables of values are left alone |
 | `HR101 naming-style` | A style the language or the project does not use (`userName` in Python, `get_userName`) |
 | `HR102 mixed-language` | French names in English code or the other way round, and names mixing both (`get_prix`) |
 | `HR103 duplicate-code` | Functions with the same code as another one of the project, under other names |
 | `HR104 duplicate-markup` | HTML blocks repeated across ERB views, which a partial should hold once |
 
 **Supported languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go, C, C++, MQL5, Rust,
-Kotlin and Swift. Every check works in all of them, except HR104, made for ERB views. Automatic fixes vary by language: HumanReadable only offers the ones
-it can check.
+Kotlin and Swift. Every check works in all of them, except HR006 (see above) and HR104 (ERB
+views only). Automatic fixes vary by language: HumanReadable only offers the ones it can check.
 
 ## In VS Code
 
@@ -98,9 +98,13 @@ it can check.
 
 ## Command line and CI
 
-The command-line tool is not on npm yet. After the steps of [Install](#install), run it from the project folder:
+The command-line tool is not on npm yet. Build it from the source:
 
 ```bash
+git clone https://github.com/MortalHammer92/HumanReadable.git
+cd HumanReadable
+npm install
+npm run build
 node packages/cli/dist/index.js scan path/to/project
 ```
 
@@ -123,6 +127,7 @@ A `.humanreadable.json` file at the root of the project is shared by the whole t
 ```json
 {
   "maxFunctionLines": 50,
+  "maxFileLines": 600,
   "rules": { "HR004": "off" },
   "allowedNames": ["df"],
   "ignore": ["legacy/", "*.min.js"],
@@ -133,8 +138,8 @@ A `.humanreadable.json` file at the root of the project is shared by the whole t
 ## FAQ
 
 **How is it different from ESLint, Ruff, RuboCop or SonarQube?**
-Those tools look for bugs and apply the conventions of one language. HumanReadable asks one question, in 14 languages: can
-a person read this? It works well next to them.
+Those tools cover much more: bugs, security, the conventions of each language. HumanReadable asks one question, with the same
+rules in 14 languages: can a person read this? It works well next to them.
 
 **Does it detect whether code was written by an AI?**
 No. It does not guess who wrote the code, and it is not a tool to hide it. It checks whether people can read it.
@@ -160,7 +165,8 @@ npm test                                        # builds, then runs the tests
 node packages/cli/dist/index.js scan packages   # HumanReadable checks its own code: 0 issues
 ```
 
-Open the folder in VS Code and press **F5** to try the extension on the `examples` folder.
+Open the folder in VS Code and press **F5** to try the extension on the `examples` folder. `npm run package` builds the
+`.vsix` file of the extension, in `packages/vscode`.
 
 | Folder | What it holds |
 |---|---|

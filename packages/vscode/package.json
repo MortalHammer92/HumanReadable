@@ -2,7 +2,7 @@
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
   "description": "Readability linter for AI-generated code: a score out of 100, safe fixes in one click, and a diagnosis that Claude Code, Codex, Copilot and Gemini can act on.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "mortalhammer92",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -117,6 +117,12 @@
           "minimum": 5,
           "description": "Maximum number of lines in a function before HumanReadable flags it (rule HR001)."
         },
+        "humanreadable.maxFileLines": {
+          "type": "number",
+          "default": 500,
+          "minimum": 50,
+          "description": "Maximum number of lines of code in a file before HumanReadable flags it (rule HR007)."
+        },
         "humanreadable.maxNestingDepth": {
           "type": "number",
           "default": 3,
@@ -219,7 +225,7 @@
     }
   },
   "dependencies": {
-    "@humanreadable/core": "1.0.0"
+    "@humanreadable/core": "1.1.0"
   },
   "devDependencies": {
     "@types/vscode": "1.90.0",

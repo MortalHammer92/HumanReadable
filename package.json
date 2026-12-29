@@ -1,6 +1,6 @@
 {
   "name": "humanreadable-monorepo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Checks that code, especially AI-generated code, stays readable and consistent for humans.",
   "license": "MIT",

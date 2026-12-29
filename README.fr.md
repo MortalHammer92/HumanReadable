@@ -46,18 +46,16 @@ HumanReadable repère cette **dette technique tant qu'elle est fraîche**, avant
 
 ## Installer
 
-Il faut [Node.js](https://nodejs.org) 20 ou plus récent et VS Code 1.106 ou plus récent. En attendant l'arrivée de
-l'extension sur le Marketplace de VS Code, fabriquez-la en une minute :
+Dans VS Code, ouvrez la vue Extensions (`Ctrl+Maj+X`), cherchez **HumanReadable** et cliquez sur **Installer**. Ou depuis un terminal :
 
 ```bash
-git clone https://github.com/MortalHammer92/HumanReadable.git
-cd HumanReadable
-npm install
-npm run package
-code --install-extension packages/vscode/humanreadable-vscode-1.0.0.vsix
+code --install-extension mortalhammer92.humanreadable-vscode
 ```
 
-Rechargez VS Code, puis cliquez sur l'icône HumanReadable en haut à droite de l'éditeur. Le panneau s'ouvre à côté de votre IA.
+L'extension est aussi sur le [Marketplace de VS Code](https://marketplace.visualstudio.com/items?itemName=mortalhammer92.humanreadable-vscode). Il faut VS Code 1.106 ou plus récent, et
+[Node.js](https://nodejs.org) 20 ou plus récent sur l'ordinateur pour les agents IA et la ligne de commande.
+
+Cliquez ensuite sur l'icône HumanReadable en haut à droite de l'éditeur : le panneau s'ouvre à côté de votre IA.
 
 ## Avec Claude Code, Codex, Copilot et Gemini
 
@@ -79,13 +77,15 @@ par cette modification*, une seule fois. **Disconnect** retire tout. Détails, s
 | `HR003 vague-name` | Noms qui ne disent rien : `data`, `result`, `tmp`, `result2`, `df`, `processData`. Les noms courts connus (`i`, `x`, `e`, `id`) passent |
 | `HR004 magic-number` | Nombres écrits en dur dans la logique (`subtotal * 0.2`). Un nombre nommé sur place (`VAT_RATE = 0.2`), un tableau de valeurs, un masque de bits ou un code HTTP passe |
 | `HR005 redundant-comment` | Commentaires qui répètent le code (`# increment i`). Ceux qui expliquent *pourquoi* restent |
+| `HR006 unused-name` | Imports et variables locales que rien n'utilise (Python, JavaScript, TypeScript, Java) |
+| `HR007 long-file` | Fichiers de plus de 500 lignes de code. Les tests et les tables de valeurs sont laissés tranquilles |
 | `HR101 naming-style` | Un style de nom que le langage ou le projet n'utilise pas (`userName` en Python, `get_userName`) |
 | `HR102 mixed-language` | Noms en français dans du code en anglais, ou l'inverse, et noms qui mélangent les deux (`get_prix`) |
 | `HR103 duplicate-code` | Fonctions identiques à une autre fonction du projet, sous d'autres noms |
 | `HR104 duplicate-markup` | Blocs HTML répétés dans plusieurs vues ERB, à mettre dans un partiel |
 
 **Langages pris en charge :** Python, JavaScript, TypeScript, Ruby (et vues ERB), Java, C#, PHP, Go, C, C++, MQL5, Rust,
-Kotlin et Swift. Toutes les vérifications marchent partout, sauf HR104, faite pour les vues ERB. Les corrections automatiques varient selon le langage :
+Kotlin et Swift. Toutes les vérifications marchent partout, sauf HR006 et HR104 (celle-ci est faite pour les vues ERB). Les corrections automatiques varient selon le langage :
 HumanReadable ne propose que celles qu'il sait vérifier.
 
 ## Dans VS Code
@@ -99,9 +99,13 @@ HumanReadable ne propose que celles qu'il sait vérifier.
 
 ## Ligne de commande et intégration continue
 
-L'outil en ligne de commande n'est pas encore sur npm. Après les étapes d'[installation](#installer), lancez-le depuis le dossier du projet :
+L'outil en ligne de commande n'est pas encore sur npm. Fabriquez-le à partir des sources :
 
 ```bash
+git clone https://github.com/MortalHammer92/HumanReadable.git
+cd HumanReadable
+npm install
+npm run build
 node packages/cli/dist/index.js scan chemin/du/projet
 ```
 
@@ -124,6 +128,7 @@ Un fichier `.humanreadable.json` à la racine du projet est partagé par toute l
 ```json
 {
   "maxFunctionLines": 50,
+  "maxFileLines": 600,
   "rules": { "HR004": "off" },
   "allowedNames": ["df"],
   "ignore": ["legacy/", "*.min.js"],
@@ -134,8 +139,8 @@ Un fichier `.humanreadable.json` à la racine du projet est partagé par toute l
 ## Questions fréquentes
 
 **Quelle différence avec ESLint, Ruff, RuboCop ou SonarQube ?**
-Ces outils cherchent des bugs et appliquent les conventions d'un langage. HumanReadable pose une seule question, dans 14
-langages : est-ce qu'une personne peut lire ce code ? Il se marie bien avec eux.
+Ces outils couvrent bien plus : bugs, sécurité, conventions de chaque langage. HumanReadable pose une seule question, avec les
+mêmes règles dans 14 langages : est-ce qu'une personne peut lire ce code ? Il se marie bien avec eux.
 
 **Est-ce qu'il détecte si un code a été écrit par une IA ?**
 Non. Il ne devine pas qui a écrit le code, et ce n'est pas un outil pour le cacher. Il vérifie qu'on peut le lire.
@@ -161,7 +166,8 @@ npm test                                        # compile, puis lance les tests
 node packages/cli/dist/index.js scan packages   # HumanReadable vérifie son propre code : 0 problème
 ```
 
-Ouvrez le dossier dans VS Code et appuyez sur **F5** pour essayer l'extension sur le dossier `examples`.
+Ouvrez le dossier dans VS Code et appuyez sur **F5** pour essayer l'extension sur le dossier `examples`. `npm run package` fabrique
+le fichier `.vsix` de l'extension, dans `packages/vscode`.
 
 Les idées et les bugs sont les bienvenus dans les [issues](https://github.com/MortalHammer92/HumanReadable/issues). Une fausse alerte est un bug : signalez-la avec le
 code qui l'a provoquée. Ce qui a changé à chaque version : [CHANGELOG.md](CHANGELOG.md) (en anglais).
