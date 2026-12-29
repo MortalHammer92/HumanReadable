@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { balancedBlock } from "./markupBalance";
 import { addToList, listOthers, type SourceFile } from "./duplicates";
 import type { Issue, TextEdit } from "./types";
 
@@ -26,6 +27,12 @@ function sameBlock(first: MarkupCopy, second: MarkupCopy): boolean {
 /** True when `inner` lies inside `outer` in the same file. */
 function isInside(inner: MarkupCopy, outer: MarkupCopy): boolean {
   return inner.fileName === outer.fileName && inner.firstRow >= outer.firstRow && inner.lastRow <= outer.lastRow && !sameBlock(inner, outer);
+}
+
+/** Keeps only the blocks that are not part of a longer repeated block. */
+function withoutInnerBlocks(groups: readonly MarkupCopy[][]): MarkupCopy[][] {
+  const all = groups.flat();
+  return groups.filter((group) => !group.some((copy) => all.some((other) => isInside(copy, other))));
 }
 
 /**
@@ -59,10 +66,14 @@ export function findRepeatedMarkup(views: readonly SourceFile[]): MarkupCopy[][]
     }
     groups.push(starts.map((start) => ({ fileName: start.fileName, firstRow: start.row, lastRow: start.row + length - 1 })));
   }
-  // Keep only blocks that are not part of a longer repeated block.
-  const all = groups.flat();
-  return groups
-    .filter((group) => !group.some((copy) => all.some((other) => isInside(copy, other))))
+  // Two copies of the end of a page share only closing tags: what is left must stand on its own in a partial.
+  const whole = withoutInnerBlocks(groups).flatMap((group) => {
+    const [first] = group as [MarkupCopy];
+    const block = balancedBlock((linesByFile.get(first.fileName) ?? []).slice(first.firstRow, first.lastRow + 1), MIN_PARTIAL_LINES);
+    return block ? [group.map((copy) => ({ ...copy, firstRow: copy.firstRow + block.first, lastRow: copy.firstRow + block.last }))] : [];
+  });
+  const distinct = new Map(whole.map((group) => [group.map((copy) => `${copy.fileName}:${copy.firstRow}`).join("|"), group]));
+  return withoutInnerBlocks([...distinct.values()])
     .sort((first, second) => (second[0]!.lastRow - second[0]!.firstRow) - (first[0]!.lastRow - first[0]!.firstRow));
 }
 

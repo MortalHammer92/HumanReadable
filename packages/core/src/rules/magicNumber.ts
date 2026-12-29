@@ -49,6 +49,15 @@ const COLLECTION = /^(list|tuple|set|dictionary|array|array_expression|array_lit
 // What can stand between a number and its list: a pair, a sign, Go's or PHP's wrapping of each element.
 const COLLECTION_PART = /^(pair|keyed_element|literal_element|array_element_initializer|unary_.*|unary|initializer_pair)$/;
 const CALCULATION = /^(binary_operator|binary_expression|binary|conditional_expression|ternary_expression|conditional|parenthesized_expression|parenthesized_statements|unary_.*|unary|prefix_expression|.*(multiplicative|additive|infix)_expression)$/;
+// The number is one of two values, or a limit, of something that has a name: `limit = is_admin ? 50 : 20`, `length = 6..128`.
+const CHOICE = /^(conditional|conditional_expression|ternary_expression|range|range_expression)$/;
+const DURATION_OR_SIZE = /^(second|minute|hour|day|week|month|year|kilobyte|megabyte|gigabyte)s?$/;
+// `ENV.fetch("PORT", 3000)`, `os.getenv("PORT", 3000)`: the first argument names the second one.
+const READS_SETTING = /(^|[.:>])(fetch|get|getenv|getOrDefault|get_or_default|dig|env)$/i;
+const ARGUMENTS = /^(argument_list|arguments)$/;
+const NAME_AS_TEXT = /^(string|string_literal|simple_symbol|interpreted_string_literal|encapsed_string)$/;
+const IS_CIRCLE = /^(180|360)(\.0+)?$/;
+const CONFIG_FOLDER = /(^|[\\/])config[\\/]/;
 const CONSTANT_NAME = /^[A-Z][A-Z0-9_]+$/;
 const CONSTANT_DECLARATION = /^const_(spec|item|element)$/;
 const SHIFT = /^>>>?$|^<<$/;
@@ -104,6 +113,44 @@ function isClearFromOperator(node: CodeNode): boolean {
   return SHIFT.test(operator) || isMask || isStatus || OCTAL.test(node.text);
 }
 
+/** `30.minutes` as a whole, or the number alone when no unit follows it. */
+function withUnit(node: CodeNode): CodeNode {
+  const { parent } = node;
+  const isMeasured = parent?.type === "call" && sameNode(parent.childForFieldName("receiver"), node) && DURATION_OR_SIZE.test(parent.childForFieldName("method")?.text ?? "");
+  return isMeasured ? parent : node;
+}
+
+/** True for one of the values that a setting or a variable can take, right where it gets its name. */
+function isNamedChoice(node: CodeNode, language: LanguageSpec): boolean {
+  const measured = withUnit(node);
+  const { parent } = measured;
+  const isChoice = parent !== null && CHOICE.test(parent.type) && !sameNode(parent.childForFieldName("condition"), measured);
+  return isNamedOnTheSpot(isChoice ? parent : measured, language);
+}
+
+/** True when the call itself says what the number is: a default value read by name, or a line of a Ruby settings file, like `threads 3`. */
+function isNamedByCall(node: CodeNode, language: LanguageSpec, fileName: string): boolean {
+  const givenValues = node.parent;
+  const call = givenValues?.parent;
+  if (!givenValues || !call || !ARGUMENTS.test(givenValues.type)) {
+    return false;
+  }
+  const callee = call.childForFieldName("function")?.text ?? call.childForFieldName("method")?.text ?? call.childForFieldName("name")?.text ?? "";
+  const [first] = givenValues.namedChildren;
+  const isDefault = READS_SETTING.test(callee) && first !== undefined && NAME_AS_TEXT.test(first.type) && sameNode(givenValues.namedChildren[1], node);
+  const isSettingLine = language.id === "ruby" && CONFIG_FOLDER.test(fileName) && call.childForFieldName("receiver") === null;
+  return isDefault || isSettingLine;
+}
+
+/** The version of a Rails migration (`Migration[8.1]`), or the half turn that converts degrees. */
+function isConvention(node: CodeNode): boolean {
+  let calculation = node;
+  while (calculation.parent && CALCULATION.test(calculation.parent.type)) {
+    calculation = calculation.parent;
+  }
+  return isInside(node, ["superclass"]) || (IS_CIRCLE.test(node.text) && /\bpi\b/i.test(calculation.text));
+}
+
 /**
  * HR004 magic-number: flags numbers written straight into the logic, like `subtotal * 0.2` or
  * `if retries > 3`. A reader cannot tell what they stand for, and changing one means finding every
@@ -116,7 +163,7 @@ export function createMagicNumberRule(allowedNumbers: readonly number[] = DEFAUL
     id: MAGIC_NUMBER_RULE_ID,
     name: "magic-number",
     description: "Numbers in the logic should have a name that says what they stand for.",
-    check(root, { language, isTestFile }) {
+    check(root, { language, isTestFile, fileName = "" }) {
       const issues: Issue[] = [];
       if (isTestFile) {
         // Numbers in tests are sample data: naming each of them would make tests harder to read.
@@ -129,7 +176,7 @@ export function createMagicNumberRule(allowedNumbers: readonly number[] = DEFAUL
         if (allowed.has(signedNumber) || isNamedOnTheSpot(placed, language) || isInside(node, language.typeContextTypes)) {
           continue;
         }
-        if (isInNamedCalculation(node, language) || isClearFromOperator(node)) {
+        if (isInNamedCalculation(node, language) || isClearFromOperator(node) || isNamedChoice(written, language) || isNamedByCall(written, language, fileName) || isConvention(node)) {
           continue;
         }
         const shown = written.text;

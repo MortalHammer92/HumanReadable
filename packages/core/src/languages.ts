@@ -103,7 +103,8 @@ const RUBY_SPEC: Omit<LanguageSpec, "id" | "displayName" | "extensions"> = {
   namingStyle: "snake_case",
   // Constants can hold a class or a lambda.
   extraNamingStyles: { function: ["UPPER_CASE"], variable: ["PascalCase"] },
-  shortNames: ["f"],
+  // Rails: `create_table do |t|` and `form_with do |f|`.
+  shortNames: ["f", "t"],
   numberTypes: ["integer", "float"],
   numberWrapperTypes: ["unary", "parenthesized_statements"],
   namedValueSites: [

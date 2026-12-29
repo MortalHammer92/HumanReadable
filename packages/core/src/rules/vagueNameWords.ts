@@ -88,6 +88,8 @@ export const SHORT_ALLOWED = new Set([
   "dx",
   "dy",
   "dz",
+  "xs",
+  "ys",
   "x1",
   "x2",
   "y1",
