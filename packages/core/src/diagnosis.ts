@@ -30,9 +30,22 @@ updated each time the project is analyzed. It gives opinions on readability, not
 - Some issues are choices of the project (generated code, archives, expected values in tests). The person can leave folders
   out with \`"ignore": ["folder/"]\` in \`.humanreadable.json\`.`;
 
-const CORRECTION_GUIDE = `## When the person asks for the corrections
+const REVIEW_GUIDE = `## When the person asks what HumanReadable says, or for a diagnosis
 
-1. Take the files the person names, or else the first five of the list "Files to improve first". Leave copies alone.
+Change no file yet: the person reads the diagnosis first, then decides.
+
+1. Read this file, then open the first files of the list "Files to improve first" to judge by yourself. The tool counts;
+   you can tell what really makes this project hard to follow from what is only a detail or a choice.
+2. Answer in the language of the person, in plain words, without copying the tables:
+   - the state of the project in two or three sentences;
+   - what matters: three to five subjects at most, the most useful first. For each one, the files, why it slows a reader down,
+     what you would do, and what could break;
+   - what you would leave alone, and why: copies, tests, generated code, names that follow a custom.
+3. End with a choice: which subjects to correct, starting with the one you advise. Then wait for the answer.`;
+
+const CORRECTION_GUIDE = `## When the person decides to make the corrections
+
+1. Take what the person chose, or the files they name, or else the first five of the list "Files to improve first". Leave copies alone.
    If git shows changes that are not committed yet in these files, ask before touching them.
 2. \`node ${DIAGNOSIS_FOLDER}/run.cjs fix <files>\` applies the automatic fixes: comments, local names, nesting. Each one is
    checked to keep what the program does. (It needs Node.js; without it, make them by hand.)
@@ -125,7 +138,7 @@ function buildBrief(root: string, report: ProjectReport, ordered: readonly FileR
     `Details, with what to do about each issue: ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE}. One line per issue, to search by file: ${DIAGNOSIS_FOLDER}/${ISSUE_LIST_FILE}.`,
     ...copyNote(report),
     ...(files.length > 0 ? ["Files that would gain the most:", ...files] : []),
-    `When the person asks for HumanReadable's corrections, "When the person asks for the corrections" in ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE} says how to proceed. Otherwise this is only background information.`,
+    `When the person mentions HumanReadable, ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE} says how to answer: first a diagnosis without changing any file, then the corrections the person chooses. Otherwise this is only background information.`,
   ].join("\n");
 }
 
@@ -138,6 +151,7 @@ export function buildDiagnosis(root: string, report: ProjectReport, updatedAt: D
     `# Readability of ${path.basename(root)}: ${report.score}/100`,
     `Updated ${updatedAt.toISOString()}. ${report.files.length} files, ${report.issueTotal} issues, ${report.skipped.length} generated or very large files left out.${limit}`,
     GUIDE,
+    REVIEW_GUIDE,
     CORRECTION_GUIDE,
     ...copyNote(report),
     ruleSection(report.files),

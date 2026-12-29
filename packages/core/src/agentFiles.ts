@@ -12,8 +12,8 @@ const NOTE = `${START}
 ## Readability
 
 \`${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE}\` holds the current readability diagnosis of this project, kept up to date by HumanReadable: which
-files are hard to read, why, and what to do. Read it before changing code. When the person mentions HumanReadable or asks
-for its corrections, it also says how to make them, step by step. This folder is hidden from git, so searches may skip it:
+files are hard to read, why, and what to do. Read it before changing code. When the person mentions HumanReadable, it
+also says how to proceed: give your diagnosis first, without changing any file, then make the corrections they choose. This folder is hidden from git, so searches may skip it:
 open the file by its path. After changing a file, look for its path in
 \`${DIAGNOSIS_FOLDER}/${ISSUE_LIST_FILE}\` a few seconds later: new lines about it are issues that the change added.
 ${END}`;

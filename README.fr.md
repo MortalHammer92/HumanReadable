@@ -20,8 +20,8 @@ Toutes les vérifications marchent partout. Les corrections automatiques varient
 
 Cliquez une fois sur **Connect** dans l'onglet *Project*. HumanReadable montre ce qu'il va ajouter, puis :
 
-- **un simple message suffit :** « Regarde ce que dit HumanReadable et fais les corrections. » L'IA trouve les fichiers,
-  applique les corrections automatiques, fait les autres à la main, vérifie et vous raconte, quelques fichiers à la fois ;
+- **un simple message suffit :** « Regarde ce que dit HumanReadable et fais ton diagnostic. » L'IA dit ce qui compte et
+  ce qu'il vaut mieux laisser, sans rien modifier. Vous choisissez ; elle corrige, vérifie et raconte, quelques fichiers à la fois ;
 - **elles savent où regarder :** `.humanreadable/diagnosis.md` dit quels fichiers, pourquoi et comment les corriger. Une
   courte note dans `AGENTS.md`, `CLAUDE.md` et `GEMINI.md` y renvoie ;
 - **elles vérifient leurs propres changements :** après chaque modification, Claude Code, Codex, Copilot et Gemini

@@ -20,8 +20,8 @@ Every check works in all of them. The automatic fixes vary by language: HumanRea
 
 Click **Connect** in the *Project* tab, once. HumanReadable shows what it will add, then:
 
-- **a simple message is enough:** "Look at HumanReadable and make the corrections." Any agent finds the files, applies the
-  automatic fixes, makes the others by hand, checks the result and tells you, a few files at a time;
+- **a simple message is enough:** "Look at what HumanReadable says and give me your diagnosis." The agent tells you what matters
+  and what to leave alone, without changing anything. You choose; it corrects, checks and reports, a few files at a time;
 - **they know where to look:** `.humanreadable/diagnosis.md` says which files, why and how to fix them. A short note in
   `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` points to it;
 - **they check their own changes:** after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues

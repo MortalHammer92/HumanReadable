@@ -22,8 +22,8 @@
   ESLint and Puppeteer. Long functions count lines of code only; tables, calculations with a name, shifts, masks,
   permissions and HTTP statuses are not magic numbers; short names are fine in small functions and where the language
   has the custom (Go receivers); names imposed by a parent class or a visitor, and titles above a block, are left alone.
-- "Look at HumanReadable and make the corrections": this message is enough for any connected agent. The diagnosis says how to
-  proceed, and agents can run the automatic fixes and check the result by themselves.
+- "Look at what HumanReadable says and give me your diagnosis": this message is enough for any connected agent. It answers
+  without changing any file, then makes the corrections you choose, with the automatic fixes and the checks at hand.
 - Agents check their own changes: after each edit, Claude Code, Codex, Copilot and Gemini hear only about the issues
   that this edit added, once. "Connect" shows what it will add and asks first; "Disconnect" removes everything.
 - What to do first: files are ordered by how hard, long and often changed they are. Folders that only hold copies
