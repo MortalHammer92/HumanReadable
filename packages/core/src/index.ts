@@ -73,7 +73,7 @@ export type {
   Severity,
   TextEdit,
 } from "./types";
-export { areAgentsConnected, AGENT_FILES, connectAgents, disconnectAgents, saveDiagnosis } from "./agentFiles";
+export { areAgentsConnected, connectAgents, disconnectAgents, noteFiles, saveDiagnosis } from "./agentFiles";
 export { BRIEF_FILE, buildDiagnosis, DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, firstStatement, ISSUE_LIST_FILE } from "./diagnosis";
 export type { Diagnosis } from "./diagnosis";
 export { isProvenFix } from "./fixes/fixSource";

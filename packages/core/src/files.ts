@@ -40,3 +40,15 @@ export function pathKey(fileName: string): string {
   const normalized = path.normalize(fileName);
   return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
+
+/** Deletes a file that HumanReadable created, and the folders that hold nothing else. */
+export async function removeOwnFile(root: string, name: string): Promise<void> {
+  await fs.unlink(path.join(root, name));
+  for (let folder = path.dirname(name); folder !== "."; folder = path.dirname(folder)) {
+    // Refused when the folder still holds something, and its parents then do too.
+    const isRemoved = await fs.rmdir(path.join(root, folder)).then(() => true, () => false);
+    if (!isRemoved) {
+      return;
+    }
+  }
+}

@@ -65,7 +65,8 @@ Then click the HumanReadable icon at the top right of the editor: the panel open
 4. **You choose.** It corrects, checks its work, and reports, a few files at a time.
 
 Agents also check themselves: after each edit, they hear only about the issues *this edit added*, once. No nagging about
-old code. **Disconnect** removes everything. Details, MCP server and manual setup: [HumanReadable for AI coding agents](docs/ai-agents.md).
+old code. Your own `AGENTS.md` and `CLAUDE.md` are never changed, and **Disconnect** removes everything. Details, MCP
+server and manual setup: [HumanReadable for AI coding agents](docs/ai-agents.md).
 
 ## What it checks
 

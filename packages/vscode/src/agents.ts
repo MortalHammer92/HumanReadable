@@ -5,13 +5,13 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   addHooks,
-  AGENT_FILES,
   AGENT_NAMES,
   areAgentsConnected,
   connectAgents,
   disconnectAgents,
   hookedAgents,
   hookFile,
+  noteFiles,
   removeHooks,
   writeAgentPrograms,
   type AgentName,
@@ -57,15 +57,18 @@ export async function readConnection(root: string): Promise<AgentConnection> {
 
 /** Asks first: this adds files to the project, and commands that agents run by themselves. */
 export async function connectWithConsent(root: string): Promise<boolean> {
-  const agents = hasNode() ? AGENT_NAMES.filter(isInstalled) : [];
+  const installed = AGENT_NAMES.filter(isInstalled);
+  const agents = hasNode() ? installed : [];
+  const notes = noteFiles(installed);
   const checks = agents.length > 0
     ? `\n\nAfter each change, ${agents.map((agent) => LABELS[agent]).join(", ")} will also run HumanReadable on the changed file, and hear only about the issues this change added (settings in ${agents.map(hookFile).join(", ")}).`
     : "";
-  const detail = `A short note goes in ${AGENT_FILES.join(", ")}, and the diagnosis in .humanreadable/ (hidden from git).${checks}\n\n"Disconnect" removes all of it.`;
+  const noteText = notes.length > 0 ? ` A short note tells your AI about it, in ${notes.join(", ")}.` : "";
+  const detail = `The diagnosis goes in .humanreadable/.${noteText}${checks}\n\nYour own instructions (AGENTS.md, CLAUDE.md, GEMINI.md) are not changed, and the new files are hidden from git. "Disconnect" removes all of it.`;
   if ((await vscode.window.showInformationMessage("Connect the AI agents of this project?", { modal: true, detail }, "Connect")) !== "Connect") {
     return false;
   }
-  await connectAgents(root);
+  await connectAgents(root, installed);
   await writeAgentPrograms(root, enginePath());
   const refused = await addHooks(root, agents);
   if (refused.length > 0) {
@@ -75,6 +78,7 @@ export async function connectWithConsent(root: string): Promise<boolean> {
 }
 
 export async function disconnect(root: string): Promise<void> {
-  await disconnectAgents(root);
+  // The hooks first: they start a program of the folder that goes away with the rest.
   await removeHooks(root);
+  await disconnectAgents(root);
 }

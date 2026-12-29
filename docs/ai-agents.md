@@ -10,9 +10,12 @@ project by themselves, and check each change they make. What it adds, all remove
 
 | Where | What for |
 |---|---|
-| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | A short note saying where the diagnosis is |
+| `.claude/rules/humanreadable.md`, `.github/instructions/humanreadable.instructions.md` | A short note for Claude Code and Copilot, saying where the diagnosis is |
 | `.humanreadable/` (hidden from git) | The diagnosis, and the program that checks a change |
-| `.claude/settings.local.json`, `.codex/hooks.json`, `.github/copilot/settings.local.json`, `.gemini/settings.json` | Hooks that run this program, only for the agents found on the computer. Files created for this are hidden from git |
+| `.claude/settings.local.json`, `.codex/hooks.json`, `.github/copilot/settings.local.json`, `.gemini/settings.json` | Hooks that run this program, only for the agents found on the computer. Codex and Gemini also learn about the diagnosis this way, at the start of each session |
+
+Your own instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are never changed, and the files created are hidden from git.
+Codex asks you to approve the hooks of a project once: until then, tell it to read `.humanreadable/diagnosis.md`.
 
 The check runs on the changed file only, with Node.js, and stays silent when the change added no issue.
 

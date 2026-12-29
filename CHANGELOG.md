@@ -15,8 +15,8 @@
   out by `.gitignore` are skipped, and the panel shows how far the first analysis is.
 - Safe fixes are proven before they are applied: the program is compared word for word before and after, and a fix
   that cannot be proven is refused. Checked on the Python and Go standard libraries, and on programs written to break it.
-- Your AIs read the diagnosis by themselves: "Connect" adds a note to AGENTS.md, CLAUDE.md and GEMINI.md, and
-  `.humanreadable/diagnosis.md` says which files, why and how to fix them, always up to date.
+- Your AIs read the diagnosis by themselves: after "Connect", `.humanreadable/diagnosis.md` says which files, why and how
+  to fix them, always up to date. Your own AGENTS.md, CLAUDE.md and GEMINI.md are never changed.
 - C, C++, MQL5, Rust, Kotlin and Swift. Nesting is fixed automatically in C, C++, MQL5 and Rust; in Kotlin and
   Swift only redundant comments are, until the other fixes can be tested there.
 - The cleanup plan no longer calls a file "safe to remove" in languages whose files are used without being imported

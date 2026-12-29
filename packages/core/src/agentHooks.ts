@@ -2,6 +2,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { DIAGNOSIS_FOLDER } from "./diagnosis";
+import { removeOwnFile } from "./files";
 import { setLocallyIgnored } from "./git";
 
 export type AgentName = "claude" | "codex" | "copilot" | "gemini";
@@ -140,7 +141,7 @@ export async function removeHooks(root: string): Promise<void> {
       await writeSettings(fileName, cleaned);
       continue;
     }
-    await fs.unlink(fileName);
+    await removeOwnFile(root, hookFile(agent));
     await setLocallyIgnored(root, hookFile(agent), false);
   }
 }

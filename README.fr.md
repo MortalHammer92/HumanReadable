@@ -65,7 +65,7 @@ Cliquez ensuite sur l'icône HumanReadable en haut à droite de l'éditeur : le 
 4. **Vous choisissez.** Elle corrige, vérifie son travail et vous raconte, quelques fichiers à la fois.
 
 Les IA se contrôlent aussi toutes seules : après chaque modification, elles n'entendent parler que des problèmes *ajoutés
-par cette modification*, une seule fois. **Disconnect** retire tout. Détails, serveur MCP et installation à la main :
+par cette modification*, une seule fois. Vos fichiers `AGENTS.md` et `CLAUDE.md` ne sont jamais modifiés, et **Disconnect** retire tout. Détails, serveur MCP et installation à la main :
 [HumanReadable pour les agents IA](docs/ai-agents.md) (en anglais).
 
 ## Ce qu'il vérifie

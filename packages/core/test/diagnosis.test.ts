@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -50,21 +50,45 @@ describe("diagnosis", () => {
 });
 
 describe("agent files", () => {
-  it("adds the note once and gives the files back as they were", async () => {
+  it("never change the instructions of the person, and leave nothing behind", async () => {
     const root = newFolder();
-    const claudeFile = path.join(root, "CLAUDE.md");
-    writeFileSync(claudeFile, "# My rules\n\nWrite tests.\n");
+    writeFileSync(path.join(root, "CLAUDE.md"), "# My rules\r\n");
+    mkdirSync(path.join(root, ".claude"));
+    writeFileSync(path.join(root, ".claude", "settings.json"), "{}");
     expect(await areAgentsConnected(root)).toBe(false);
-    await connectAgents(root);
-    await connectAgents(root);
-    const text = readFileSync(claudeFile, "utf8");
-    expect(text.startsWith("# My rules\n\nWrite tests.\n\n")).toBe(true);
-    expect(text.split("humanreadable:start").length).toBe(2);
-    expect(existsSync(path.join(root, "AGENTS.md"))).toBe(true);
+    await connectAgents(root, ["claude", "codex", "copilot", "gemini"]);
+    await connectAgents(root, ["claude", "codex", "copilot", "gemini"]);
+    await saveDiagnosis(root, { summary: "summary\n", issueList: "list\n", brief: "brief" });
+    expect(await areAgentsConnected(root)).toBe(true);
+    expect(readdirSync(root).sort()).toEqual([".claude", ".github", ".humanreadable", "CLAUDE.md"]);
+    expect(readFileSync(path.join(root, ".claude", "rules", "humanreadable.md"), "utf8")).toContain(".humanreadable/diagnosis.md");
+    await disconnectAgents(root);
+    expect(await areAgentsConnected(root)).toBe(false);
+    expect(readdirSync(root).sort()).toEqual([".claude", "CLAUDE.md"]);
+    expect(readdirSync(path.join(root, ".claude"))).toEqual(["settings.json"]);
+    expect(readFileSync(path.join(root, "CLAUDE.md"), "utf8")).toBe("# My rules\r\n");
+  });
+
+  it("keep a note that the person rewrote", async () => {
+    const root = newFolder();
+    await connectAgents(root, ["claude"]);
+    const note = path.join(root, ".claude", "rules", "humanreadable.md");
+    writeFileSync(note, "My own words.\n");
+    await disconnectAgents(root);
+    expect(readFileSync(note, "utf8")).toBe("My own words.\n");
+  });
+
+  it("take out the notes of version 1.0, with the line endings of each file", async () => {
+    const root = newFolder();
+    const note = "<!-- humanreadable:start -->\n## Readability\n<!-- humanreadable:end -->\n";
+    writeFileSync(path.join(root, "AGENTS.md"), `# Rules\r\n\r\nWrite tests.\n\n${note}`);
+    writeFileSync(path.join(root, "CLAUDE.md"), `# Rules\n\n${note}\nAdded later.\n`);
+    writeFileSync(path.join(root, "GEMINI.md"), note);
     expect(await areAgentsConnected(root)).toBe(true);
     await disconnectAgents(root);
-    expect(readFileSync(claudeFile, "utf8")).toBe("# My rules\n\nWrite tests.\n");
-    expect(existsSync(path.join(root, "AGENTS.md"))).toBe(false);
+    expect(readFileSync(path.join(root, "AGENTS.md"), "utf8")).toBe("# Rules\r\n\r\nWrite tests.\r\n");
+    expect(readFileSync(path.join(root, "CLAUDE.md"), "utf8")).toBe("# Rules\n\nAdded later.\n");
+    expect(existsSync(path.join(root, "GEMINI.md"))).toBe(false);
   });
 });
 
