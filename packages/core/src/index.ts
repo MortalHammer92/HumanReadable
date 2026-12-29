@@ -75,7 +75,7 @@ export { areAgentsConnected, AGENT_FILES, connectAgents, disconnectAgents, saveD
 export { BRIEF_FILE, buildDiagnosis, DIAGNOSIS_FILE, DIAGNOSIS_FOLDER, firstStatement, ISSUE_LIST_FILE } from "./diagnosis";
 export type { Diagnosis } from "./diagnosis";
 export { isProvenFix } from "./fixes/fixSource";
-export { addHooks, AGENT_NAMES, hookedAgents, hookFile, removeHooks, writeCheckProgram } from "./agentHooks";
+export { addHooks, AGENT_NAMES, hookedAgents, hookFile, removeHooks, writeAgentPrograms } from "./agentHooks";
 export type { AgentName } from "./agentHooks";
 export { findCopyFolders } from "./copyFolders";
 export type { CopyFolder } from "./copyFolders";
@@ -84,3 +84,4 @@ export type { ToolReport } from "./editCheck";
 export { recentChanges } from "./git";
 export { byPriority, filePriority, withChangeCounts } from "./priority";
 export { pathKey } from "./files";
+export { runAgentCommand } from "./agentCommands";

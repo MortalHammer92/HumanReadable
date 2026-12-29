@@ -1,7 +1,7 @@
-// Started by the hooks of an AI agent (see agentHooks.ts in the core): reads what the agent did, answers in JSON.
+// Started by AI agents (see agentHooks.ts in the core): by their hooks after a change, or to fix and check files on request.
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { BRIEF_FILE, checkEdit, DIAGNOSIS_FOLDER, useBundledWasm, type ToolReport } from "@humanreadable/core";
+import { BRIEF_FILE, checkEdit, DIAGNOSIS_FOLDER, runAgentCommand, useBundledWasm, type ToolReport } from "@humanreadable/core";
 
 async function readInput(): Promise<string> {
   const parts: Buffer[] = [];
@@ -32,4 +32,10 @@ export async function runAgentCheck(root: string): Promise<void> {
   } catch (error) {
     process.stderr.write(`HumanReadable: ${error instanceof Error ? error.message : String(error)}\n`);
   }
+}
+
+/** `node .humanreadable/run.cjs fix cart.py`: prints what was done. Errors are shown, since the agent asked. */
+export async function runCommand(root: string, args: string[]): Promise<void> {
+  useBundledWasm(path.join(__dirname, "wasm"));
+  console.log(await runAgentCommand(root, args));
 }

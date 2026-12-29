@@ -2,12 +2,10 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { instructionFor } from "./agent";
+import { readForAnalysis } from "./agentCommands";
 import { analyzeSource } from "./analyze";
-import { configToAnalyzeOptions, findConfig, isIgnored } from "./config";
 import { DIAGNOSIS_FOLDER, firstStatement } from "./diagnosis";
 import { committedText } from "./git";
-import { skipReason } from "./handwritten";
-import { languageFromFileName } from "./languages";
 import type { Issue } from "./types";
 
 /** What agents send after a tool ran. Each one names things its own way, so every field is optional. */
@@ -84,14 +82,11 @@ async function notToldYet(root: string, session: string, fileName: string, issue
 }
 
 async function issuesAddedTo(fileName: string, report: ToolReport, root: string): Promise<Issue[]> {
-  const language = languageFromFileName(fileName);
-  const current = language && (await fs.readFile(fileName, "utf8").catch(() => undefined));
-  const config = await findConfig(fileName);
-  const isLeftOut = config !== undefined && isIgnored(fileName, config.directory, config.config.ignore ?? []);
-  if (!language || current === undefined || isLeftOut || skipReason(fileName, current)) {
+  const file = await readForAnalysis(fileName);
+  if (!file) {
     return [];
   }
-  const options = { ...(config ? configToAnalyzeOptions(config.config) : {}), fileName };
+  const { source: current, language, options } = file;
   const before = textBefore(report, current, fileName);
   const isNewFile = before === undefined && textOf(report.tool_input ?? {}, "old_string") === undefined;
   if (before === undefined && !isNewFile) {

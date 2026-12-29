@@ -13,7 +13,7 @@ import {
   hookedAgents,
   hookFile,
   removeHooks,
-  writeCheckProgram,
+  writeAgentPrograms,
   type AgentName,
 } from "@humanreadable/core";
 
@@ -48,10 +48,11 @@ function enginePath(): string {
 /** How the agents of this project are connected. Also points their checks to this version of the extension. */
 export async function readConnection(root: string): Promise<AgentConnection> {
   const hooked = await hookedAgents(root);
-  if (hooked.length > 0) {
-    await writeCheckProgram(root, enginePath());
+  const connected = await areAgentsConnected(root);
+  if (connected || hooked.length > 0) {
+    await writeAgentPrograms(root, enginePath());
   }
-  return { connected: await areAgentsConnected(root), checkedBy: hooked.map((agent) => LABELS[agent]) };
+  return { connected, checkedBy: hooked.map((agent) => LABELS[agent]) };
 }
 
 /** Asks first: this adds files to the project, and commands that agents run by themselves. */
@@ -65,7 +66,7 @@ export async function connectWithConsent(root: string): Promise<boolean> {
     return false;
   }
   await connectAgents(root);
-  await writeCheckProgram(root, enginePath());
+  await writeAgentPrograms(root, enginePath());
   const refused = await addHooks(root, agents);
   if (refused.length > 0) {
     void vscode.window.showWarningMessage(`HumanReadable could not read ${refused.map(hookFile).join(", ")}, and left it as it is. The agent still reads the diagnosis.`);

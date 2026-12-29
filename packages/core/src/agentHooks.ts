@@ -7,6 +7,7 @@ import { setLocallyIgnored } from "./git";
 export type AgentName = "claude" | "codex" | "copilot" | "gemini";
 
 const CHECK_FILE = "check.cjs";
+const RUN_FILE = "run.cjs";
 const CHECK_PATH = `${DIAGNOSIS_FOLDER}/${CHECK_FILE}`;
 const TIMEOUT_SECONDS = 30;
 const MILLISECONDS = 1000;
@@ -150,11 +151,16 @@ export async function hookedAgents(root: string): Promise<AgentName[]> {
   return AGENT_NAMES.filter((_, position) => Object.values(settings[position]?.hooks ?? {}).flat().some(isOurs));
 }
 
-/** Writes the small program that the hooks start. It only says where HumanReadable is on this computer. */
-export async function writeCheckProgram(root: string, enginePath: string): Promise<void> {
+/**
+ * Writes the small programs that agents start: one for the hooks, one to fix or check files on request.
+ * They only say where HumanReadable is on this computer.
+ */
+export async function writeAgentPrograms(root: string, enginePath: string): Promise<void> {
   const folder = path.join(root, DIAGNOSIS_FOLDER);
   await fs.mkdir(folder, { recursive: true });
   await fs.writeFile(path.join(folder, ".gitignore"), "*\n");
-  const program = `// Written by HumanReadable, and updated each time VS Code opens this project.\nrequire(${JSON.stringify(enginePath)}).runAgentCheck(require("node:path").dirname(__dirname));\n`;
-  await fs.writeFile(path.join(folder, CHECK_FILE), program);
+  const program = (call: string): string =>
+    `// Written by HumanReadable, and updated each time VS Code opens this project.\nconst root = require("node:path").dirname(__dirname);\nrequire(${JSON.stringify(enginePath)}).${call};\n`;
+  await fs.writeFile(path.join(folder, CHECK_FILE), program("runAgentCheck(root)"));
+  await fs.writeFile(path.join(folder, RUN_FILE), program("runCommand(root, process.argv.slice(2))"));
 }

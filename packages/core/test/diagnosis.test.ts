@@ -34,6 +34,8 @@ describe("diagnosis", () => {
     expect(summary).toContain("### orders/cart.py");
     expect(summary).toContain("- Line 2, HR004:");
     expect(summary).toContain("Move this number into a constant");
+    expect(summary).toContain("## When the person asks for the corrections");
+    expect(summary).toContain("node .humanreadable/run.cjs fix <files>");
     expect(issueList).toContain("orders/cart.py\t2\tHR004 magic-number\t");
     expect(issueList).not.toContain("clean.py");
   });

@@ -142,8 +142,8 @@ function agentsCard() {
   const title = connected ? "Your AIs read this diagnosis" : "Your AIs cannot see this yet";
   const checks = checkers.length > 0 ? ` ${checkers.join(", ")} also ${checkers.length === 1 ? "checks" : "check"} each change.` : "";
   const detail = connected
-    ? `They find it in .humanreadable/diagnosis.md, updated while VS Code is open.${checks}`
-    : "Connect them once: they will know which files, why and how, and check their own changes.";
+    ? `Just tell any of them: “Look at HumanReadable and make the corrections.”${checks}`
+    : "Connect them once. Then a simple message is enough: “Look at HumanReadable and make the corrections.”";
   const toggle = () => send("connectAgents", { connected: !connected });
   return createTag("section", { class: connected ? "agents connected" : "agents" },
     createTag("div", {}, createTag("b", {}, title), createTag("span", { class: "quiet" }, detail)),

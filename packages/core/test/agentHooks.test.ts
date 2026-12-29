@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { addHooks, checkEdit, editedFiles, hookedAgents, hookFile, pathKey, recentChanges, removeHooks, writeCheckProgram } from "../src";
+import { addHooks, checkEdit, editedFiles, hookedAgents, hookFile, pathKey, recentChanges, removeHooks, runAgentCommand, writeAgentPrograms } from "../src";
 
 function newRepository(): string {
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "humanreadable-")));
@@ -60,7 +60,7 @@ describe("agent hooks", () => {
       execFileSync(codex.command, { cwd: root, encoding: "utf8", shell: true } as never).toString().trim(),
     ];
     expect(run()).toEqual(["", ""]);
-    await writeCheckProgram(root, engine);
+    await writeAgentPrograms(root, engine);
     expect(run()).toEqual([root, root]);
   });
 });
@@ -95,6 +95,19 @@ describe("the check after a change", () => {
     const command = "*** Begin Patch\n*** Update File: src/cart.py\n@@\n-a\n+b\n*** Add File: tax.py\n+c\n*** Update File: ../other/secret.py\n*** End Patch";
     expect(editedFiles({ tool_name: "apply_patch", tool_input: { command } }, root)).toEqual([path.join(root, "src", "cart.py"), path.join(root, "tax.py")]);
     expect(editedFiles({ tool_name: "Read", tool_input: { file_path: "cart.py" } }, root)).toEqual([]);
+  });
+});
+
+describe("the commands for agents", () => {
+  it("fix the files, say what is left, and stay inside the project", async () => {
+    const root = newRepository();
+    const lines = ["def total(rows):", "    totalAmount = 0", "    for row in rows:", "        totalAmount += row.price * 1.35", "    # return total amount", "    return totalAmount", ""];
+    writeFileSync(path.join(root, "cart.py"), lines.join("\n"));
+    expect(await runAgentCommand(root, ["fix", "cart.py"])).toContain("cart.py: automatic fixes applied: 2");
+    expect(readFileSync(path.join(root, "cart.py"), "utf8")).toContain("total_amount += row.price * 1.35\n    return total_amount");
+    expect(await runAgentCommand(root, ["scan", "cart.py"])).toBe("cart.py: issues: 1\n- Line 4, HR004: The number 1.35 has no name");
+    expect(await runAgentCommand(root, ["fix", "../secret.py"])).toContain("left out");
+    expect(await runAgentCommand(root, ["fix"])).toContain("Usage");
   });
 });
 
