@@ -91,6 +91,8 @@ export interface ParsedArguments {
   format: OutputFormat;
   /** Branch, tag or commit to compare with (`--since main`). */
   since?: string;
+  /** How many corrections a batch holds (`--count 5`). */
+  count?: number;
   /** Options without a value, like `--safe`. */
   switches: Set<string>;
 }
@@ -116,6 +118,9 @@ export function parseArguments(args: string[], allowedSwitches: readonly string[
       index += 1;
     } else if (argument === "--format") {
       parsed.format = parseFormat(args[index + 1] ?? "");
+      index += 1;
+    } else if (argument === "--count") {
+      parsed.count = parsePositiveInteger("--count", args[index + 1] ?? "");
       index += 1;
     } else if (argument === "--since") {
       parsed.since = args[index + 1];

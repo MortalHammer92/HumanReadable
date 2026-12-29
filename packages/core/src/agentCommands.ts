@@ -11,9 +11,10 @@ import { buildGuide, guideMarkdown } from "./guide";
 import { fixSource } from "./fixes/fixSource";
 import { skipReason } from "./handwritten";
 import { languageFromFileName } from "./languages";
+import { reviewChanges, reviewMarkdown } from "./review";
 import type { LanguageSpec } from "./types";
 
-const USAGE = "Usage: node .humanreadable/run.cjs fix|scan <file> [<file>...], or node .humanreadable/run.cjs guide";
+const USAGE = "Usage: node .humanreadable/run.cjs fix|scan <file> [<file>...], or node .humanreadable/run.cjs guide|review";
 
 export interface ReadableFile {
   source: string;
@@ -51,6 +52,17 @@ async function scanFile(file: ReadableFile): Promise<string[]> {
   return [issues.length === 0 ? "no issue left" : `issues: ${issues.length}`, ...lines];
 }
 
+/** What the changes that are not committed yet, or else the last commit, may have broken. */
+async function review(root: string): Promise<string> {
+  const config = await findConfig(root);
+  const files: SourceFile[] = [];
+  for await (const file of readProjectFiles(root)) {
+    files.push(file);
+  }
+  const options = config ? configToAnalyzeOptions(config) : {};
+  return reviewMarkdown(root, await reviewChanges({ root, files, options, testCommand: config?.config.testCommand }));
+}
+
 /** The code of the project, one file at a time, without what its settings or git leave out. */
 async function* readProjectFiles(root: string): AsyncGenerator<SourceFile> {
   const fileNames: string[] = [];
@@ -66,10 +78,13 @@ async function* readProjectFiles(root: string): AsyncGenerator<SourceFile> {
   }
 }
 
-/** Runs `fix` or `scan` on files of the project, or writes its `guide`, and gives back the text to print. */
+/** Runs `fix` or `scan` on files of the project, writes its `guide` or the `review` of the last changes, and gives back the text to print. */
 export async function runAgentCommand(root: string, [command, ...names]: readonly string[]): Promise<string> {
   if (command === "guide") {
     return guideMarkdown(await buildGuide(root, readProjectFiles(root)));
+  }
+  if (command === "review") {
+    return review(root);
   }
   if ((command !== "fix" && command !== "scan") || names.length === 0) {
     return USAGE;

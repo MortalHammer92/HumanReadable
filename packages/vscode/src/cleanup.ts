@@ -8,6 +8,7 @@ import {
   isProtected,
   planCleanup,
   readOtherFiles,
+  testRunner,
   type CleanupItem,
   type SourceFile,
 } from "@humanreadable/core";
@@ -43,6 +44,7 @@ export interface WorkspaceCleanupPlan {
   root: string;
   plan: CleanupItem[];
   sourceFiles: SourceFile[];
+  testCommand?: string;
 }
 
 /** Finds the unused files and functions of a workspace folder, without changing anything. */
@@ -52,7 +54,7 @@ export async function computeCleanupPlan(folder: vscode.WorkspaceFolder): Promis
   const { files, options } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config) : {});
   const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
   const otherFiles = await readOtherFiles(root, isSkipped);
-  return { root, plan: await planCleanup({ root, sourceFiles: files, otherFiles, isProtected: (fileName) => isProtected(fileName, options) }), sourceFiles: files };
+  return { root, testCommand: config?.config.testCommand, plan: await planCleanup({ root, sourceFiles: files, otherFiles, isProtected: (fileName) => isProtected(fileName, options) }), sourceFiles: files };
 }
 
 /** Shows the cleanup plan of the workspace and, after confirmation, removes the safe part in one git commit. */
@@ -62,7 +64,7 @@ export async function cleanProject(channel: vscode.OutputChannel): Promise<void>
     void vscode.window.showInformationMessage("HumanReadable: open a folder to clean it.");
     return;
   }
-  const { root, plan, sourceFiles } = await vscode.window.withProgress(
+  const { root, plan, sourceFiles, testCommand } = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "HumanReadable: looking for unused code…" },
     () => computeCleanupPlan(folder),
   );
@@ -74,13 +76,13 @@ export async function cleanProject(channel: vscode.OutputChannel): Promise<void>
   const apply = "Remove them in one git commit";
   const choice = await vscode.window.showWarningMessage(
     `HumanReadable found ${safeCount} safe item(s) to remove (see the Output panel). Remove them now? The commit can be undone with git revert.`,
-    { modal: true },
+    { modal: true, detail: testCommand && `This command of the project runs before and after, and everything is put back if it fails:\n${testCommand}` },
     apply,
   );
   if (choice !== apply) {
     return;
   }
-  const applied = await applySafeCleanup(root, plan, sourceFiles);
+  const applied = await applySafeCleanup(root, plan, sourceFiles, testCommand ? testRunner(root, testCommand) : undefined);
   const message = applied.refused ? `nothing was changed: ${applied.refused}.` : `removed in commit ${applied.commit} (undo: git revert ${applied.commit}).`;
   void vscode.window.showInformationMessage(`HumanReadable: ${message}`);
 }

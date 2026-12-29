@@ -18,6 +18,7 @@
     "allowedNumbers": { "description": "Numbers HR004 accepts without a name. Default: -1, 0, 1, 2, 10, 100.", "type": "array", "items": { "type": "number" } },
     "ignore": { "description": "Files and folders to skip, written like .gitignore lines: \"legacy/\", \"*.min.js\".", "type": "array", "items": { "type": "string" } },
     "protected": { "description": "Files and folders that are checked but never changed, written like .gitignore lines, e.g. \"vendor/\".", "type": "array", "items": { "type": "string" } },
+    "testCommand": { "description": "Command that runs the tests of the project, e.g. \"npm test\". It runs before and after \"Fix the project\" and the cleanup, after your confirmation: if a test breaks, everything is undone.", "type": "string" },
     "style": {
       "description": "The project's habits, written by `humanreadable init` and used by the consistency rules.",
       "type": "object",

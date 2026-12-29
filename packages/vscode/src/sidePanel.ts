@@ -5,6 +5,7 @@ import {
   acceptInProject,
   addFolderTo,
   BASELINE_FILE,
+  findConfig,
   isProvenFix,
   nextSteps,
   onlyNewIssues,
@@ -281,6 +282,8 @@ export class SidePanel implements vscode.Disposable {
     readGuide: () => this.guide.run(),
     copyForAI: ({ scope }) => this.copyForAI(scope),
     giveToClaude: ({ scope }) => this.giveToClaude(scope),
+    copyReview: () => this.copyReview(),
+    reviewWithClaude: () => this.reviewWithClaude(),
     showClaude: () => this.claudeTerminal?.show(),
     clean: () => vscode.commands.executeCommand("humanreadable.cleanProject"),
     scanCleanup: () => this.cleanup.run(),
@@ -402,14 +405,15 @@ export class SidePanel implements vscode.Disposable {
   }
 
   /** Instructions for the issues that rules cannot fix, in the open file or among the corrections that help the project most. */
-  private promptFor(scope: "file" | "project"): string {
+  private async promptFor(scope: "file" | "project"): Promise<string> {
     const document = this.document;
     const goal = scope === "project" ? nextSteps(this.projectFiles, GOAL_STEPS).map(({ file, issue }) => ({ fileName: file.fileName, issues: [issue] })) : [];
     const chosen = document && scope === "file" ? [{ fileName: document.fileName, issues: this.source.issuesOf(document) }] : goal;
     const tasks = chosen.flatMap((file) =>
       toAgentTasks(vscode.workspace.asRelativePath(file.fileName), file.issues.filter((issue) => scope === "project" || !hasSafeFix(issue))),
     );
-    return agentPrompt(tasks, MAX_PROMPT_CHARACTERS);
+    const config = await findConfig(workspaceFolder().uri.fsPath);
+    return agentPrompt(tasks, MAX_PROMPT_CHARACTERS, config?.config.testCommand);
   }
 
   /** Connects the AI agents of this project, after asking, or takes everything out again. */
@@ -427,12 +431,12 @@ export class SidePanel implements vscode.Disposable {
   }
 
   private async copyForAI(scope: "file" | "project"): Promise<void> {
-    await vscode.env.clipboard.writeText(this.promptFor(scope));
+    await vscode.env.clipboard.writeText(await this.promptFor(scope));
     this.page.update({ done: { text: "Copied. Paste it in Codex, Gemini, Copilot or any other AI.", canUndo: false } });
   }
 
   private async giveToClaude(scope: "file" | "project"): Promise<void> {
-    const prompt = this.promptFor(scope);
+    const prompt = await this.promptFor(scope);
     if (scope === "file" && this.document?.isDirty) {
       // Claude reads the files on the disk: it must see what is in the editor.
       await this.document.save();
@@ -446,6 +450,28 @@ export class SidePanel implements vscode.Disposable {
       const isFile = scope === "file" && this.document;
       const issuesAtStart = isFile ? this.source.issuesOf(isFile).length : this.projectFiles.reduce((sum, file) => sum + file.issues.length, 0);
       this.page.update({ done: undefined, claude: { scope, subject: isFile ? path.basename(isFile.fileName) : folder.name, issuesAtStart } });
+    }
+  }
+
+  /** What the last changes may have broken, to be read by an AI that did not write them. */
+  private async readReview(): Promise<string> {
+    const folder = workspaceFolder();
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "HumanReadable: comparing the code before and after…" }, async () => {
+      const { fileNames, options, testCommand } = await listWorkspaceFiles(folder, this.userSettings());
+      return this.analyzer.review(folder.uri.fsPath, fileNames, options, testCommand);
+    });
+  }
+
+  private async copyReview(): Promise<void> {
+    await vscode.env.clipboard.writeText(await this.readReview());
+    this.page.update({ done: { text: "Review copied. Paste it in a new session of your AI: it judges better what it did not write itself.", canUndo: false } });
+  }
+
+  private async reviewWithClaude(): Promise<void> {
+    const review = await this.readReview();
+    const given = await giveToClaude(review.slice(0, MAX_PROMPT_CHARACTERS), workspaceFolder().uri);
+    if (given?.handover === "prefilled") {
+      this.page.update({ done: { text: "Ready in Claude Code: press Enter there to start.", canUndo: false } });
     }
   }
 

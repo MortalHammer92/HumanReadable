@@ -4,6 +4,7 @@ import { agentReport, analyzeProject, applySafeCleanup, buildGuide, guideMarkdow
 import { cleanupPlanFor } from "./clean";
 import { applySafeFixes, displayPath } from "./commands";
 import { loadProject } from "./project";
+import { nextBatch, reviewText } from "./review";
 import { MethodNotFound, RpcConnection } from "./rpc";
 
 // The newest Model Context Protocol version this server was written for.
@@ -12,7 +13,8 @@ const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_INSTRUCTIONS =
   "HumanReadable checks that code is readable and consistent for humans. After writing or changing " +
   "code, call `humanreadable_fix` to apply the safe fixes, then `humanreadable_scan` and handle each " +
-  "task it returns, then scan again until no task is left.";
+  "task it returns, then scan again until no task is left. In an old project with many issues, work in small batches: `humanreadable_next`, " +
+  "correct, run the tests, `humanreadable_review`, then let the person decide.";
 
 const PATH_ARGUMENT = { type: "string", description: "File or folder to check, relative to the working directory. Default: ." };
 
@@ -46,13 +48,28 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
   },
   {
+    name: "humanreadable_next",
+    description: "The next small batch of corrections, the most useful first, with how to make them without breaking anything. For projects with too many issues to fix at once.",
+    inputSchema: { type: "object", properties: { path: PATH_ARGUMENT, count: { type: "number", description: "How many corrections. Default: 10" } } },
+  },
+  {
+    name: "humanreadable_review",
+    description:
+      "Review the last changes before they are accepted: texts, numbers, calls and comparisons that changed, names gone but still used, new issues, and the files to read first. " +
+      "It does not run the tests: run them yourself.",
+    inputSchema: {
+      type: "object",
+      properties: { path: PATH_ARGUMENT, since: { type: "string", description: "Branch, tag or commit to compare with. Default: what is not committed yet, or else the last commit." } },
+    },
+  },
+  {
     name: "humanreadable_guide",
     description: "How to read a project: where programs start, which files the rest relies on, and what each folder is for. Call it first in an unknown project.",
     inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
   },
 ];
 
-type ToolArguments = { path?: string; dryRun?: boolean; apply?: boolean };
+type ToolArguments = { path?: string; count?: number; since?: string; dryRun?: boolean; apply?: boolean };
 
 async function callTool(name: string, args: ToolArguments): Promise<unknown> {
   const target = args.path ?? ".";
@@ -79,6 +96,12 @@ async function callTool(name: string, args: ToolArguments): Promise<unknown> {
       .sort((first, second) => first.score - second.score)
       .map((file) => ({ file: displayPath(file.fileName), score: file.score, issues: file.issues.length }));
     return { score: report.score, issues: report.issueTotal, files };
+  }
+  if (name === "humanreadable_next") {
+    return nextBatch(target, args.count);
+  }
+  if (name === "humanreadable_review") {
+    return reviewText(await loadProject(target, {}), path.resolve(target), { since: args.since });
   }
   if (name === "humanreadable_guide") {
     const root = path.resolve(target);

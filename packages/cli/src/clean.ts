@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { applySafeCleanup, isIgnored, isProtected, planCleanup, readOtherFiles, type CleanupItem, type Confidence } from "@humanreadable/core";
 import { displayPath, plural } from "./commands";
+import { testsOf } from "./review";
 import { parseArguments } from "./options";
 import { loadProject } from "./project";
 
@@ -50,7 +51,7 @@ export async function runClean(args: string[]): Promise<number> {
   if (!switches.has("--apply")) {
     return 0;
   }
-  const applied = await applySafeCleanup(target, plan, project.files);
+  const applied = await applySafeCleanup(target, plan, project.files, testsOf(project));
   if (applied.refused) {
     console.error(`\nNothing was changed: ${applied.refused}.`);
     return 2;

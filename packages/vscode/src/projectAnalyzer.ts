@@ -16,7 +16,8 @@ export interface WorkerSetup {
 export type WorkerRequest =
   | { id: number; task: "project"; root: string; fileNames: string[]; options: AnalyzeOptions; saveDiagnosis: boolean }
   | { id: number; task: "cleanup" | "guide"; root: string; fileNames: string[] }
-  | { id: number; task: "fix"; root: string; fileNames: string[]; options: AnalyzeOptions };
+  | { id: number; task: "fix"; root: string; fileNames: string[]; options: AnalyzeOptions; testCommand?: string }
+  | { id: number; task: "review"; root: string; fileNames: string[]; options: AnalyzeOptions; testCommand?: string };
 
 export interface WorkerReply {
   id: number;
@@ -24,6 +25,8 @@ export interface WorkerReply {
   plan?: CleanupItem[];
   guide?: ProjectGuide;
   fixes?: AppliedProjectFixes;
+  /** The review of the last changes, as Markdown. */
+  review?: string;
   /** Sent several times before the result, during a long analysis. */
   progress?: { done: number; total: number };
   error?: string;
@@ -71,10 +74,19 @@ export class ProjectAnalyzer {
     return guide;
   }
 
-  /** Applies every safe fix of the project in one git commit. */
-  async fixProject(root: string, fileNames: string[], options: AnalyzeOptions): Promise<AppliedProjectFixes> {
-    const reply = await this.send({ id: this.nextId++, task: "fix", root, fileNames, options });
+  /** Applies every safe fix of the project in one git commit. With a test command, a failing test undoes them. */
+  async fixProject(root: string, fileNames: string[], options: AnalyzeOptions, testCommand?: string): Promise<AppliedProjectFixes> {
+    const reply = await this.send({ id: this.nextId++, task: "fix", root, fileNames, options, testCommand });
     return reply.fixes ?? { refused: "the worker sent no result", fixedFiles: [] };
+  }
+
+  /** What the last changes may have broken, for a person or an AI. */
+  async review(root: string, fileNames: string[], options: AnalyzeOptions, testCommand?: string): Promise<string> {
+    const { review } = await this.send({ id: this.nextId++, task: "review", root, fileNames, options, testCommand });
+    if (review === undefined) {
+      throw new Error("the worker sent no review");
+    }
+    return review;
   }
 
   private send(request: WorkerRequest, reportProgress?: ReportProgress): Promise<WorkerReply> {

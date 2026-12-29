@@ -23,15 +23,15 @@ export async function fixProject(folder: vscode.WorkspaceFolder, analyzer: Proje
     void vscode.window.showWarningMessage("HumanReadable: save your files first, so the fixes do not mix with unsaved work.");
     return undefined;
   }
-  if (!(await isConfirmed("Apply every safe fix of the project?", "Everything goes into one git commit, which `git revert` undoes.", "Fix in one git commit"))) {
+  const { fileNames, options, testCommand } = await listWorkspaceFiles(folder, userSettings);
+  // This command comes from a file of the project: the user reads it before it runs.
+  const tests = testCommand ? `\n\nThis command of the project runs before and after, and everything is put back if it fails:\n${testCommand}` : "";
+  if (!(await isConfirmed("Apply every safe fix of the project?", `Everything goes into one git commit, which \`git revert\` undoes.${tests}`, "Fix in one git commit"))) {
     return undefined;
   }
   const applied = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "HumanReadable: fixing the project…" },
-    async () => {
-      const { fileNames, options } = await listWorkspaceFiles(folder, userSettings);
-      return analyzer.fixProject(folder.uri.fsPath, fileNames, options);
-    },
+    () => analyzer.fixProject(folder.uri.fsPath, fileNames, options, testCommand),
   );
   if (applied.refused) {
     void vscode.window.showWarningMessage(`HumanReadable changed nothing: ${applied.refused}.`);

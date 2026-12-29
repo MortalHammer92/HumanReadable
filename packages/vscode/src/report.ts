@@ -31,7 +31,7 @@ export function supportedFilesPattern(): string {
 export async function listWorkspaceFiles(
   folder: vscode.WorkspaceFolder,
   userSettings: AnalyzeOptions,
-): Promise<{ fileNames: string[]; options: AnalyzeOptions; settings: unknown }> {
+): Promise<{ fileNames: string[]; options: AnalyzeOptions; settings: unknown; testCommand?: string }> {
   const config = await findConfig(folder.uri.fsPath);
   const options = mergeAnalyzeOptions(userSettings, config ? configToAnalyzeOptions(config) : {});
   const pattern = new vscode.RelativePattern(folder, supportedFilesPattern());
@@ -39,9 +39,9 @@ export async function listWorkspaceFiles(
     .map((uri) => uri.fsPath)
     .filter((fileName) => !(config && isIgnored(fileName, config.directory, config.config.ignore ?? [])))
     .sort();
-  // Protecting a file changes nothing to its score.
-  const { protected: _notCounted, ...projectSettings } = config?.config ?? {};
-  return { fileNames, options, settings: [userSettings, projectSettings] };
+  // Protecting a file changes nothing to its score, and neither do the tests.
+  const { protected: _notCounted, testCommand, ...projectSettings } = config?.config ?? {};
+  return { fileNames, options, settings: [userSettings, projectSettings], testCommand };
 }
 
 /** Reads every supported file of one workspace folder, and the folder's .humanreadable.json. */

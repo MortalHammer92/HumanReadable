@@ -2,7 +2,8 @@ import { promises as fs } from "node:fs";
 import { cleanupChanges, type CleanupItem, type OtherFile } from "./cleanup";
 import type { SourceFile } from "./duplicates";
 import { findAllFiles } from "./files";
-import { commitAll, gitNotReady } from "./git";
+import { applyChecked, type RunTests } from "./checkedChange";
+import { commitFiles, gitNotReady } from "./git";
 import { languageFromFileName } from "./languages";
 import { hasSyntaxError } from "./parser";
 
@@ -40,9 +41,10 @@ export interface AppliedCleanup {
 
 /**
  * Removes the "safe" items of a cleanup plan and records everything in one git commit. Refuses
- * when the repository has uncommitted changes, or when a file would no longer parse.
+ * when the repository has uncommitted changes, or when a file would no longer parse, and undoes
+ * everything when the tests of the project passed before and fail after.
  */
-export async function applySafeCleanup(root: string, plan: readonly CleanupItem[], sourceFiles: readonly SourceFile[]): Promise<AppliedCleanup> {
+export async function applySafeCleanup(root: string, plan: readonly CleanupItem[], sourceFiles: readonly SourceFile[], runTests?: RunTests): Promise<AppliedCleanup> {
   const nothing = { deletedFiles: [], updatedFiles: [] };
   const notReady = gitNotReady(root);
   if (notReady) {
@@ -58,11 +60,10 @@ export async function applySafeCleanup(root: string, plan: readonly CleanupItem[
       return { ...nothing, refused: `removing code from ${fileName} would break it` };
     }
   }
-  for (const [fileName, source] of changes.updatedFiles) {
-    await fs.writeFile(fileName, source, "utf8");
+  const undone = await applyChecked({ contents: changes.updatedFiles, deleted: changes.deletedFiles }, runTests);
+  if (undone) {
+    return { ...nothing, refused: undone };
   }
-  for (const fileName of changes.deletedFiles) {
-    await fs.unlink(fileName);
-  }
-  return { commit: commitAll(root, CLEANUP_COMMIT_MESSAGE), deletedFiles: changes.deletedFiles, updatedFiles: [...changes.updatedFiles.keys()] };
+  const updatedFiles = [...changes.updatedFiles.keys()];
+  return { commit: commitFiles(root, [...updatedFiles, ...changes.deletedFiles], CLEANUP_COMMIT_MESSAGE), deletedFiles: changes.deletedFiles, updatedFiles };
 }

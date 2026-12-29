@@ -28,6 +28,8 @@ export interface ProjectConfig {
   ignore?: string[];
   /** Files and folders that are checked but that nothing may change, written like `ignore`: vendored code, audited files… */
   protected?: string[];
+  /** Command that runs the tests of the project, before and after "Fix the project" and the cleanup: `npm test`. */
+  testCommand?: string;
   style?: StyleProfile;
 }
 
@@ -51,6 +53,7 @@ const KNOWN_KEYS = new Set([
   "allowedNumbers",
   "ignore",
   "protected",
+  "testCommand",
   "style",
   "$schema",
 ]);
@@ -70,6 +73,9 @@ export function validateConfig(parsed: unknown, filePath: string): ProjectConfig
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
       throw new ConfigError(`${filePath}: "${key}" must be a whole number greater than 0.`);
     }
+  }
+  if (config.testCommand !== undefined && (typeof config.testCommand !== "string" || config.testCommand.trim() === "")) {
+    throw new ConfigError(`${filePath}: "testCommand" must be a command, like "npm test".`);
   }
   return config;
 }

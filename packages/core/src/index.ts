@@ -33,6 +33,8 @@ export { cleanupChanges, planCleanup } from "./cleanup";
 export { applySafeCleanup, CLEANUP_COMMIT_MESSAGE, readOtherFiles } from "./cleanupApply";
 export type { AppliedCleanup } from "./cleanupApply";
 export { changedFiles, gitIgnoredFiles, gitNotReady } from "./git";
+export { testRunner } from "./checkedChange";
+export type { RunTests } from "./checkedChange";
 export { applySafeFixesInCommit, FIX_COMMIT_MESSAGE } from "./projectFix";
 export type { AppliedProjectFixes } from "./projectFix";
 export { findAllFiles, IGNORED_DIRECTORIES } from "./files";
@@ -56,6 +58,9 @@ export {
 export { createLongFileRule, DEFAULT_MAX_FILE_LINES, LONG_FILE_RULE_ID } from "./rules/longFile";
 export { COMMENTED_CODE_RULE_ID, createCommentedCodeRule } from "./rules/commentedCode";
 export { COMPLEX_CONDITION_RULE_ID, createComplexConditionRule } from "./rules/complexCondition";
+export { createEmptyTestRule, EMPTY_TEST_RULE_ID } from "./rules/emptyTest";
+export { createHistoryCommentRule, HISTORY_COMMENT_RULE_ID } from "./rules/historyComment";
+export { createPlaceholderCodeRule, PLACEHOLDER_CODE_RULE_ID } from "./rules/placeholderCode";
 export { createManyParametersRule, DEFAULT_MAX_PARAMETERS, MANY_PARAMETERS_RULE_ID } from "./rules/manyParameters";
 export { createSilentErrorRule, SILENT_ERROR_RULE_ID } from "./rules/silentError";
 export { createUnusedNameRule, UNUSED_NAME_RULE_ID } from "./rules/unusedName";
@@ -99,6 +104,8 @@ export { BASELINE_FILE, onlyNewIssues, readBaseline, saveBaseline } from "./base
 export type { Baseline } from "./baseline";
 export { compareWithRevision } from "./since";
 export type { RevisionComparison } from "./since";
+export { reviewChanges, reviewMarkdown } from "./review";
+export type { Review } from "./review";
 export { buildGuide, guideMarkdown } from "./guide";
 export type { GuideFile, GuideFolder, ProjectGuide, ReadingStep } from "./guide";
 export { byPriority, filePriority, withChangeCounts } from "./priority";

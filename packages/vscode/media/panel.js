@@ -119,6 +119,16 @@ function aiButtons(label, scope) {
   ];
 }
 
+/** After a batch of corrections: what changed is compared and given to an AI that did not write it. */
+function reviewCard() {
+  const copy = createTag("button", { class: "pill", onclick: () => send("copyReview") }, "Copy for an AI");
+  const claude = state.hasClaude && createTag("button", { class: "pill", onclick: () => send("reviewWithClaude"), title: "Starts a new session of Claude Code, which only reads and says what to correct" }, "Ask Claude");
+  return createTag("section", { class: "agents" },
+    createTag("div", {}, createTag("b", {}, "Does it still do the same thing?"),
+      createTag("span", { class: "quiet" }, "Compares the code before and after: texts, numbers, calls and conditions that changed. Then a fresh AI reads the result.")),
+    claude, copy);
+}
+
 /** While Claude works: how many issues it was given and how many are left, and a way to its terminal. */
 function claudeCard() {
   const claude = state.claude;
@@ -405,6 +415,7 @@ function projectTab() {
     scopeChips(),
     hero({ score: project.score, subject, detail }, state.scope === "all" && scoreCurve(state.history), ...projectActions(project)),
     doneBanner(),
+    state.scope === "changed" && reviewCard(),
     state.scope === "new" && pictureNote(),
     ...goalSection(project.steps),
     ...causeSection(project.causes),

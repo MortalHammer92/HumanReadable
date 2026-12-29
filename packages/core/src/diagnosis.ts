@@ -58,7 +58,9 @@ const CORRECTION_GUIDE = `## When the person decides to make the corrections
 3. Make the other corrections by hand, with the table "Kinds of issues". When a name, a number or a long function is clearer
    as it is, leave it: 100/100 is not the goal.
 4. \`node ${DIAGNOSIS_FOLDER}/run.cjs scan <files>\` says what is left. Then run the tests of the project.
-5. Say in a few words what changed, what was left and why, and ask before going on with the next files.`;
+5. \`node ${DIAGNOSIS_FOLDER}/run.cjs review\` lists the texts, numbers, calls and comparisons that changed, and the names that are gone
+   but still used. Explain each one, or undo it. Another session, or another AI, can review the batch from the same command.
+6. Say in a few words what changed, what was left and why, and ask before going on with the next files.`;
 
 /** The first statement of a message, enough to know what is wrong. */
 export function firstStatement(message: string): string {

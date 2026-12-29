@@ -31,9 +31,14 @@ export function gitNotReady(root: string): string | undefined {
   }
 }
 
-/** Records every change of the folder in one commit and returns its short id. */
-export function commitAll(root: string, message: string): string {
-  git(root, ["add", "-A"]);
+// Longer command lines are refused by Windows.
+const MAX_FILES_PER_ADD = 100;
+
+/** Records the changes of these files in one commit, and nothing else: running the tests can create files too. */
+export function commitFiles(root: string, fileNames: readonly string[], message: string): string {
+  for (let start = 0; start < fileNames.length; start += MAX_FILES_PER_ADD) {
+    git(root, ["add", "-A", "--", ...fileNames.slice(start, start + MAX_FILES_PER_ADD)]);
+  }
   git(root, ["commit", "-q", "-m", message]);
   return git(root, ["log", "-1", "--format=%h"]);
 }
@@ -161,6 +166,8 @@ export interface ChangesSince {
   base: string;
   /** For each changed or new file (see pathKey), its name in the repository then, or undefined when it is new. */
   oldNames: Map<string, string | undefined>;
+  /** The files that are gone, by their name in the repository then. */
+  deletedNames: string[];
 }
 
 /** The files that differ from a revision, uncommitted changes and new files included. Fails when the revision is unknown. */
@@ -176,6 +183,7 @@ export async function changedSince(root: string, revision: string): Promise<Chan
     throw new Error(`git does not know "${revision}" here, or its history was not downloaded (in GitHub Actions, use fetch-depth: 0)`);
   }
   const oldNames = new Map<string, string | undefined>();
+  const deletedNames: string[] = [];
   const fields = await gitFields(top, ["diff", "--name-status", "-M", "-z", base]);
   for (let position = 0; position < fields.length; position += 2) {
     const status = fields[position] ?? "";
@@ -184,12 +192,25 @@ export async function changedSince(root: string, revision: string): Promise<Chan
     const hasTwoNames = /^[RC]/.test(status);
     const name = hasTwoNames ? fields[position + 2] ?? "" : oldName;
     position += hasTwoNames ? 1 : 0;
-    if (status !== "D") {
+    if (status === "D") {
+      deletedNames.push(oldName);
+    } else {
       oldNames.set(pathKey(path.resolve(top, name)), status === "A" ? undefined : oldName);
     }
   }
   for (const name of await gitFields(top, ["ls-files", "--others", "--exclude-standard", "-z"])) {
     oldNames.set(pathKey(path.resolve(top, name)), undefined);
   }
-  return { base, oldNames };
+  return { base, oldNames, deletedNames };
+}
+
+/** How many lines each file won and lost since a commit, by path key (see pathKey). New files that git does not follow are not counted. */
+export async function lineChanges(root: string, base: string): Promise<Map<string, { addedLines: number; removedLines: number }>> {
+  const [top = root] = (await gitFields(root, ["rev-parse", "--show-toplevel"])).map((field) => field.trim());
+  const changes = new Map<string, { addedLines: number; removedLines: number }>();
+  for (const line of await gitFields(top, ["diff", "--numstat", "--no-renames", "-z", base])) {
+    const [added = "", removed = "", name = ""] = line.split("\t");
+    changes.set(pathKey(path.resolve(top, name)), { addedLines: Number(added) || 0, removedLines: Number(removed) || 0 });
+  }
+  return changes;
 }

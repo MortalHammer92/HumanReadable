@@ -93,8 +93,8 @@ describe("agentPrompt", () => {
   it("leaves out the last tasks when the text would be too long", async () => {
     const numbers = Array.from({ length: 40 }, (_unused, position) => `    price = amount * ${position + 3}.35`);
     const report = await analyzeProject([sourceFile("price.py", ["def price(amount):", ...numbers])]);
-    const prompt = agentPrompt(toAgentTasks("price.py", report.files[0]!.issues), 3000);
-    expect(prompt.length <= 3100).toBe(true);
+    const prompt = agentPrompt(toAgentTasks("price.py", report.files[0]!.issues), 3700);
+    expect(prompt.length <= 3800).toBe(true);
     expect(prompt).toContain("more issues are left for another time.");
   });
 });

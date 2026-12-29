@@ -64,7 +64,21 @@ export function agentReport(tasksByFile: readonly AgentTask[]): { instructions: 
 const TASK_WRAPPING_LENGTH = 50;
 const PROMPT_INTRODUCTION =
   "Make this code easy to read for a person, without changing what it does. " +
-  "Read each place first, then fix the issues below. Run the project's tests at the end, if there are any.";
+  "Read each place first, then fix the issues below, and nothing else: a small batch is easy to check. When you are not " +
+  "sure that a change keeps the behavior, leave the code as it is and say why.";
+
+/** What makes a batch end with code that works: tests before and after, then another look at the changes. */
+export function batchEnding(testCommand?: string): string {
+  const tests = testCommand ? `\`${testCommand}\`` : "the tests of the project (if there are any)";
+  return [
+    "## How to work",
+    `1. Run ${tests} before changing anything. If they already fail, stop and say so.`,
+    "2. Make the corrections above, one at a time.",
+    "3. Run the tests again. If one fails because of a correction, undo this correction instead of changing the test.",
+    "4. Read your own changes with `git diff`: every text, number, call and comparison that changed must have a reason.",
+    "5. Say what you corrected, what you left and why. Do not commit: the person reads the changes first.",
+  ].join("\n");
+}
 
 function promptSection(file: string, tasks: readonly AgentTask[]): string {
   const lines = tasks.map((task) => `- Line ${task.line}: ${task.problem} What to do: ${task.instruction}`);
@@ -75,8 +89,9 @@ function promptSection(file: string, tasks: readonly AgentTask[]): string {
  * The same tasks as plain text, ready for the chat of any AI coding agent. When the text would be
  * longer than `maxCharacters`, the last tasks are left out and the prompt says how many.
  */
-export function agentPrompt(tasks: readonly AgentTask[], maxCharacters = Infinity): string {
-  let length = PROMPT_INTRODUCTION.length;
+export function agentPrompt(tasks: readonly AgentTask[], maxCharacters = Infinity, testCommand?: string): string {
+  const ending = batchEnding(testCommand);
+  let length = PROMPT_INTRODUCTION.length + ending.length;
   const kept = tasks.filter((task) => {
     length += task.file.length + task.problem.length + task.instruction.length + TASK_WRAPPING_LENGTH;
     return length <= maxCharacters;
@@ -84,5 +99,5 @@ export function agentPrompt(tasks: readonly AgentTask[], maxCharacters = Infinit
   const files = [...new Set(kept.map((task) => task.file))];
   const sections = files.map((file) => promptSection(file, kept.filter((task) => task.file === file)));
   const left = tasks.length - kept.length;
-  return [PROMPT_INTRODUCTION, ...sections, ...(left > 0 ? [`${left} more issues are left for another time.`] : [])].join("\n\n");
+  return [PROMPT_INTRODUCTION, ...sections, ...(left > 0 ? [`${left} more issues are left for another time.`] : []), ending].join("\n\n");
 }

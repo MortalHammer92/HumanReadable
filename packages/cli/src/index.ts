@@ -6,6 +6,7 @@ import { runBaseline } from "./compare";
 import { runGuide } from "./guide";
 import { startLanguageServer } from "./lsp";
 import { startMcpServer } from "./mcp";
+import { runNext, runReview } from "./review";
 import { optionsHelp, UsageError } from "./options";
 
 const USAGE = `HumanReadable ${VERSION}
@@ -16,6 +17,10 @@ Usage:
   humanreadable guide [path]             where to start reading: entry points, central files, folders
   humanreadable baseline [path]          take a picture of the project; then \`scan --new\` and
                                          \`report --new\` only show what was added since
+  humanreadable next [path] [--count 10] the next small batch of corrections, as instructions for a person or an AI
+  humanreadable review [path] [--tests]  what the last changes may have broken: texts, numbers, calls and
+                                         comparisons that changed, names gone but still used; --tests also runs
+                                         the "testCommand" of .humanreadable.json (exit code 1 when it fails)
   humanreadable fix [path] [--dry-run] [--diff]
                                          apply every safe fix (comments, renames, nesting); --diff shows
                                          each change, --dry-run only previews
@@ -29,7 +34,8 @@ Usage:
 
 Options:
 ${optionsHelp()}
-  --since <revision>             scan and report only show what was added since a branch, a tag or a
+  --since <revision>             review compares with it (default: what is not committed yet, or else the
+                                 last commit); scan and report only show what was added since a branch, a tag or a
                                  commit; \`report --since main\` sums up a pull request
   --format text|json|sarif|agent output format (default: text). sarif is read by GitHub code scanning;
                                  agent gives each issue as a task an AI coding agent can follow
@@ -52,6 +58,8 @@ const COMMANDS: Record<string, (args: string[]) => Promise<number>> = {
   mcp: () => serve(() => startMcpServer(process.stdin, process.stdout, VERSION)),
   scan: runScan,
   guide: runGuide,
+  next: runNext,
+  review: runReview,
   baseline: runBaseline,
   report: runReport,
   init: runInit,

@@ -49,7 +49,7 @@ function messageFor(change: Partial<PanelState>): Record<string, unknown> {
 /** What the user can do in the page. */
 export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
-  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" | "readGuide" | "takePicture" | "acceptLanguages" }
+  | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" | "readGuide" | "takePicture" | "acceptLanguages" | "copyReview" | "reviewWithClaude" }
   | { type: "connectAgents"; connected: boolean }
   | { type: "leaveOut" | "protect"; folder: string }
   | { type: "accept"; accepted: string | number }
