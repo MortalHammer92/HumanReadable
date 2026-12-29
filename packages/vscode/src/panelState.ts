@@ -12,6 +12,7 @@ import {
   firstStatement,
   fixSource,
   nextSteps,
+  pathKey,
   projectScore,
   type AnalyzeOptions,
   type CleanupItem,
@@ -215,6 +216,27 @@ function tipsFor(report: ProjectReport, issues: readonly Issue[]): ProjectTip[] 
   const copies = (report.copyFolders ?? []).map((found): ProjectTip => ({ kind: "copies", ...found }));
   const count = issues.filter((issue) => issue.ruleId === LANGUAGE_RULE_ID).length;
   return count >= MIN_NAMES_FOR_TIP ? [...copies, { kind: "languages", count }] : copies;
+}
+
+// These rules compare files with each other: the open file alone does not say whether they are settled.
+const PROJECT_RULES = new Set(["HR103", "HR104"]);
+
+/** The report with the issues of a file as it is being written, or undefined when nothing changed. */
+export function withLiveFile(report: ProjectReport, fileName: string, issues: readonly Issue[], lineTotal: number): ProjectReport | undefined {
+  const key = pathKey(fileName);
+  const position = report.files.findIndex((file) => pathKey(file.fileName) === key);
+  const file = report.files[position];
+  if (!file) {
+    return undefined;
+  }
+  const current = [...issues, ...file.issues.filter((issue) => PROJECT_RULES.has(issue.ruleId))];
+  const describe = (found: readonly Issue[]): string => found.map((issue) => `${issue.start.row} ${issue.message}`).sort().join("\n");
+  if (describe(current) === describe(file.issues)) {
+    return undefined;
+  }
+  const files = [...report.files];
+  files[position] = { ...file, issues: current, lineTotal, score: fileScore(current, lineTotal) };
+  return { ...report, files, score: projectScore(files), issueTotal: report.issueTotal - file.issues.length + current.length };
 }
 
 /** The project, or only some of its files: the scores of each file and the counts by rule. */

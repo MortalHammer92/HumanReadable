@@ -314,4 +314,5 @@ export const SPANISH: Readonly<Record<string, string>> = {
   "mixes French and English words": "mezcla palabras francesas e inglesas",
   "is written in {written}, while the names here are in {language}": "está escrito en {written}, mientras que aquí los nombres están en {language}",
   "a starting point, which uses one other file": "un punto de partida, que usa otro archivo",
+  "Up to date at {time}": "Actualizado a las {time}",
 };

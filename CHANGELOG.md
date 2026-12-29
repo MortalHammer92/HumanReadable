@@ -11,6 +11,9 @@
 - The cleanup is a checklist: nothing is checked at first, and what is "probably unused" can be chosen too.
 - Leaving a folder out, protecting it or accepting a name can be undone right away.
 - New rules: HR012 empty-test, HR013 history-comment, HR014 placeholder-code.
+- The panel follows your changes: the project's score moves while you type, and after each change on the disk, each commit and each change of the
+  settings. The time of the last update is shown.
+- Reading Swift files no longer stops the program with Node 24 and 25.
 - Fewer false alarms in Rails projects, found on a real one: views that only end with the same closing tags are not repeated HTML any more, and
   migrations, generated schemas and settings (`config.timeout_in = 30.minutes`, `ENV.fetch("PORT", 3000)`) are left alone.
 - "Fix the project" and the cleanup only commit the files they changed.

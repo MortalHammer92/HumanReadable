@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { setFlagsFromString } from "node:v8";
 import Parser from "web-tree-sitter";
 import type { CodeNode, LanguageId, LanguageSpec } from "./types";
 
@@ -22,9 +23,25 @@ function initializeTreeSitter(): Promise<void> {
   return initialization;
 }
 
+// Node 24 and 25 stop the whole program ("Fatal process out of memory: Zone") when they optimize the Swift grammar in the
+// background: https://github.com/nodejs/node/issues/63421. Version 14.6 of their engine, V8, works again.
+const FIRST_FAILING_V8 = 13;
+const FIRST_FIXED_V8 = 14.6;
+// The only function to optimize: a number that no grammar has, so that everything keeps its first, slower version.
+const NO_FUNCTION = 2_147_483_647;
+
+/** Only for Swift files, and only where they would stop the program: the setting reaches everything that runs in it. */
+function avoidFatalOptimization(languageId: LanguageId): void {
+  const engine = Number.parseFloat(process.versions.v8);
+  if (languageId === "swift" && engine >= FIRST_FAILING_V8 && engine < FIRST_FIXED_V8) {
+    setFlagsFromString(`--wasm-tier-up-filter=${NO_FUNCTION}`);
+  }
+}
+
 function loadLanguage(spec: LanguageSpec): Promise<Parser.Language> {
   let language = loadedLanguages.get(spec.id);
   if (!language) {
+    avoidFatalOptimization(spec.id);
     const wasmPath = bundledWasmDirectory
       ? path.join(bundledWasmDirectory, "grammars", spec.wasmFile)
       : require.resolve(`tree-sitter-wasms/out/${spec.wasmFile}`);

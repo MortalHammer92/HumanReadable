@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyzeProject, analyzeSource, languageFromFileName } from "@humanreadable/core";
 import { withToday } from "../src/projectHistory";
-import { cleanupView, fileView, fixPreview, projectView } from "../src/panelState";
+import { cleanupView, fileView, fixPreview, projectView, withLiveFile } from "../src/panelState";
 
 const SOURCE = [
   "def editors(users):",
@@ -61,6 +61,16 @@ describe("the project and cleanup tabs", () => {
     expect(view.causes).toEqual([
       { subject: "1.35", title: "Magic numbers", count: 6, fileCount: 3, path: "price_1.py", line: 13, accept: 1.35 },
     ]);
+  });
+
+  it("follows a file while it is being corrected", async () => {
+    const report = await analyzeProject([{ fileName: "/shop/editors.py", source: SOURCE, language }]);
+    const corrected = SOURCE.replace("1.35", "VAT_RATE");
+    const live = withLiveFile(report, "/shop/editors.py", await analyzeSource(corrected, language, {}), corrected.split("\n").length)!;
+    expect([report.issueTotal, live.issueTotal]).toEqual([3, 2]);
+    expect(live.score > report.score).toBe(true);
+    expect(withLiveFile(live, "/shop/editors.py", live.files[0]!.issues, 14)).toBeUndefined();
+    expect(withLiveFile(live, "/shop/other.py", [], 1)).toBeUndefined();
   });
 
   it("groups the cleanup plan and leaves out empty groups", () => {

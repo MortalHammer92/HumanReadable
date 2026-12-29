@@ -26,15 +26,21 @@ import { connectWithConsent, disconnect, readConnection } from "./agents";
 import { claudeHandover, giveToClaude, MAX_PROMPT_CHARACTERS } from "./claudeCode";
 import { PanelPage, type PanelRequest, type PanelTab, type ProjectScope } from "./panelPage";
 import { measureOf, recordScore } from "./projectHistory";
-import { cleanupView, fileView, GOAL_STEPS, hasSafeFix, LANGUAGE_RULE_ID, projectView } from "./panelState";
+import { cleanupView, fileView, GOAL_STEPS, hasSafeFix, LANGUAGE_RULE_ID, projectView, withLiveFile } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { translate, translateMessage } from "./language";
 import { removeChecked } from "./cleanup";
 import { fixChangedFiles, fixProject } from "./projectFixes";
-import { listWorkspaceFiles, supportedFilesPattern } from "./report";
+import { CalmTimer, Refresher, watchProject } from "./projectChanges";
+import { listWorkspaceFiles } from "./report";
 
 // Waiting a little after a save lets several quick saves start only one project analysis.
-const SAVE_REFRESH_DELAY_MS = 1500;
+const SAVE_REFRESH_DELAY_MS = 800;
+// Changes made while VS Code was in the background can go unnoticed: coming back to it reads the project again, but not at every click.
+const MIN_TIME_BETWEEN_VISITS_MS = 10_000;
+// Above this, drawing the project at each keystroke would slow the typing down.
+const MAX_LIVE_VIEW_MS = 80;
+
 // In the background, the analysis of a large project must not keep the computer busy: it rests longer than it works.
 const REST_PER_WORK = 5;
 // Length of the day in an ISO date.
@@ -47,32 +53,6 @@ export interface IssueSource {
   optionsFor(document: vscode.TextDocument): Promise<AnalyzeOptions | undefined>;
   refresh(document: vscode.TextDocument): Promise<void>;
   onDidUpdate: vscode.Event<vscode.TextDocument>;
-}
-
-/** Runs one piece of work at a time, and once more if it was asked for again meanwhile. */
-class Refresher {
-  private running = false;
-  private askedAgain = false;
-
-  constructor(private readonly work: () => Promise<void>, private readonly onFailure: (message: string) => void) {}
-
-  async run(): Promise<void> {
-    if (this.running) {
-      this.askedAgain = true;
-      return;
-    }
-    this.running = true;
-    try {
-      await this.work();
-    } catch (error) {
-      this.onFailure(error instanceof Error ? error.message : String(error));
-    }
-    this.running = false;
-    if (this.askedAgain) {
-      this.askedAgain = false;
-      await this.run();
-    }
-  }
 }
 
 function workspaceFolder(): vscode.WorkspaceFolder {
@@ -111,9 +91,13 @@ export class SidePanel implements vscode.Disposable {
   /** Whether the AI agents of this project read the diagnosis: it is then kept up to date even when the panel is hidden. */
   private agentsConnected = false;
   private lastAnalysisMs = 0;
+  private updatedAt = 0;
+  private lastViewMs = 0;
+  /** Files whose unsaved text is counted in the report. */
+  private readonly unsavedFiles = new Set<string>();
   /** The terminal where Claude Code works on what it was given last. */
   private claudeTerminal?: vscode.Terminal;
-  private saveTimer?: ReturnType<typeof setTimeout>;
+  private readonly changeTimer = new CalmTimer(() => this.refreshAfterChange());
 
   constructor(
     extensionUri: vscode.Uri,
@@ -124,16 +108,16 @@ export class SidePanel implements vscode.Disposable {
   ) {
     this.page = new PanelPage(extensionUri, (request) => void this.answer(request), () => this.showCurrentTab());
     const projectChanged = (): void => this.scheduleProjectRefresh();
-    // Agents write files on the disk directly, which VS Code does not report as a save.
-    const watcher = vscode.workspace.createFileSystemWatcher(supportedFilesPattern());
     this.subscriptions = [
       vscode.window.registerWebviewViewProvider("humanreadable.panel", this.page),
       source.onDidUpdate((document) => this.followDocument(document)),
       vscode.window.onDidChangeActiveTextEditor((editor) => this.followDocument(editor?.document)),
-      watcher,
-      watcher.onDidChange(projectChanged),
-      watcher.onDidCreate(projectChanged),
-      watcher.onDidDelete(projectChanged),
+      ...watchProject(projectChanged, () => {
+        if (Date.now() - this.updatedAt > MIN_TIME_BETWEEN_VISITS_MS) {
+          projectChanged();
+        }
+      }),
+      source.onDidUpdate((document) => this.updateLive(document)),
       vscode.window.onDidCloseTerminal((terminal) => this.forgetClaude(terminal)),
     ];
     this.followDocument(vscode.window.activeTextEditor?.document);
@@ -226,13 +210,35 @@ export class SidePanel implements vscode.Disposable {
     const report = await this.analyzer.analyze(root, fileNames, options, (done, total) => this.page.update({ projectStatus: { done, total } }));
     this.lastAnalysisMs = Date.now() - startedAt;
     this.report = report;
+    this.unsavedFiles.clear();
+    this.updatedAt = Date.now();
     // The curve is a comfort: failing to save it must not hide the report.
     const history = await recordScore(this.historyFile, report, measureOf(settings), new Date()).catch(() => undefined);
     this.page.update({ history });
     await this.showProject(root, report);
   }
 
+  /** Counts what the user is typing right away. The next analysis then reads the saved files. */
+  private updateLive(document: vscode.TextDocument): void {
+    const key = pathKey(document.fileName);
+    if (document.isClosed) {
+      if (this.unsavedFiles.has(key)) {
+        this.scheduleProjectRefresh();
+      }
+      return;
+    }
+    const isShown = this.tab === "project" && this.page.isVisible && this.lastViewMs < MAX_LIVE_VIEW_MS;
+    const updated = this.report && document.isDirty && isShown ? withLiveFile(this.report, document.fileName, this.source.issuesOf(document), document.lineCount) : undefined;
+    if (updated) {
+      this.report = updated;
+      this.unsavedFiles.add(key);
+      this.updatedAt = Date.now();
+      void this.showProject(workspaceFolder().uri.fsPath, updated);
+    }
+  }
+
   private async showProject(root: string, report: ProjectReport): Promise<void> {
+    const startedAt = Date.now();
     const scope = this.scope;
     const changed = scope === "changed" ? new Set((await changedFiles(root)).map(pathKey)) : undefined;
     const baseline = await readBaseline(root);
@@ -240,14 +246,14 @@ export class SidePanel implements vscode.Disposable {
     if (scope === this.scope) {
       this.projectFiles = shown.files.filter((file) => !changed || changed.has(pathKey(file.fileName)));
       const pictureDay = baseline?.takenAt.slice(0, DAY_LENGTH);
-      this.page.update({ project: projectView(root, shown, this.projectFiles), projectStatus: undefined, pictureDay });
+      this.page.update({ project: projectView(root, shown, this.projectFiles), projectStatus: undefined, pictureDay, updatedAt: this.updatedAt });
     }
+    this.lastViewMs = Date.now() - startedAt;
   }
 
   private async readGuide(): Promise<void> {
     const folder = workspaceFolder();
     this.guideOutdated = false;
-    this.page.update({ guide: undefined, guideStatus: undefined });
     const { fileNames } = await listWorkspaceFiles(folder, {});
     const guide = await this.analyzer.guide(folder.uri.fsPath, fileNames, (done, total) => this.page.update({ guideStatus: { done, total } }));
     this.page.update({ guide, guideStatus: undefined });
@@ -256,10 +262,9 @@ export class SidePanel implements vscode.Disposable {
   private async readCleanup(): Promise<void> {
     const folder = workspaceFolder();
     this.cleanupOutdated = false;
-    this.page.update({ cleanup: undefined, cleanupStatus: undefined });
     const { fileNames } = await listWorkspaceFiles(folder, {});
     const plan = await this.analyzer.planCleanup(folder.uri.fsPath, fileNames);
-    this.page.update({ cleanup: cleanupView(folder.uri.fsPath, plan) });
+    this.page.update({ cleanup: cleanupView(folder.uri.fsPath, plan), cleanupStatus: undefined });
   }
 
   private async answer(request: PanelRequest): Promise<void> {
@@ -294,7 +299,10 @@ export class SidePanel implements vscode.Disposable {
     accept: ({ accepted }) => this.accept(accepted),
     acceptLanguages: () => this.acceptLanguages(),
     takePicture: () => this.takePicture(),
-    readGuide: () => this.guide.run(),
+    readGuide: () => {
+      this.page.update({ guide: undefined, guideStatus: undefined });
+      return this.guide.run();
+    },
     copyForAI: ({ scope }) => this.copyForAI(scope),
     giveToClaude: ({ scope }) => this.giveToClaude(scope),
     // VS Code then tells every part of the extension, this panel included.
@@ -303,7 +311,10 @@ export class SidePanel implements vscode.Disposable {
     reviewWithClaude: () => this.reviewWithClaude(),
     showClaude: () => this.claudeTerminal?.show(),
     clean: ({ keys }) => this.clean(keys),
-    scanCleanup: () => this.cleanup.run(),
+    scanCleanup: () => {
+      this.page.update({ cleanup: undefined, cleanupStatus: undefined });
+      return this.cleanup.run();
+    },
   };
 
   private openTab(tab: PanelTab): void {
@@ -526,17 +537,25 @@ export class SidePanel implements vscode.Disposable {
   private scheduleProjectRefresh(): void {
     this.projectOutdated = true;
     this.cleanupOutdated = true;
-    clearTimeout(this.saveTimer);
-    // The cleanup is slower and changes little between two saves: it waits for the user to come back to its tab.
-    const isWatched = this.tab === "project" && this.page.isVisible;
-    if (isWatched || this.agentsConnected) {
-      const delay = isWatched ? SAVE_REFRESH_DELAY_MS : Math.max(SAVE_REFRESH_DELAY_MS, this.lastAnalysisMs * REST_PER_WORK);
-      this.saveTimer = setTimeout(() => void this.project.run(), delay);
+    this.guideOutdated = true;
+    const isWatched = this.tab !== "file" && this.page.isVisible;
+    if (!isWatched && !this.agentsConnected) {
+      return;
+    }
+    // The guide and the cleanup are slower, and change little between two saves.
+    const isQuick = isWatched && this.tab === "project";
+    this.changeTimer.ask(isQuick ? SAVE_REFRESH_DELAY_MS : Math.max(SAVE_REFRESH_DELAY_MS, this.lastAnalysisMs * REST_PER_WORK));
+  }
+
+  private refreshAfterChange(): void {
+    this.showCurrentTab();
+    if (this.agentsConnected && this.projectOutdated) {
+      void this.project.run();
     }
   }
 
   dispose(): void {
-    clearTimeout(this.saveTimer);
+    this.changeTimer.dispose();
     this.subscriptions.forEach((subscription) => subscription.dispose());
   }
 }

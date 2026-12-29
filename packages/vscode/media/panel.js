@@ -390,6 +390,12 @@ function projectActions(project) {
   ];
 }
 
+/** Shows that the numbers follow the changes. */
+function updateTime() {
+  const time = new Date(state.updatedAt ?? Date.now()).toLocaleTimeString(state.language, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return createTag("p", { class: "quiet updated" }, say("Up to date at {time}", { time }));
+}
+
 function projectTab() {
   const project = state.project;
   if (!project) {
@@ -409,6 +415,7 @@ function projectTab() {
   return [
     scopeChips(),
     hero({ score: project.score, subject, detail }, state.scope === "all" && scoreCurve(state.history), ...projectActions(project)),
+    updateTime(),
     doneBanner(),
     state.scope === "changed" && reviewCard(),
     state.scope === "new" && pictureNote(),
