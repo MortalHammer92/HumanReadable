@@ -83,7 +83,9 @@ p { margin: 0; }
 .trail { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; color: var(--soft); font-size: 12px; }
 .trail button { color: var(--vscode-textLink-foreground); }
 .map { position: relative; height: 210px; }
-.tile { position: absolute; padding: 6px 8px; border: 1.5px solid var(--vscode-sideBar-background, var(--vscode-editor-background)); border-radius: 8px; overflow: hidden; color: var(--navy); font-size: 12px; line-height: 1.25; }
+.tile { position: absolute; padding: 0; border: 1.5px solid var(--vscode-sideBar-background, var(--vscode-editor-background)); border-radius: 8px; overflow: hidden; color: var(--navy); font-size: 12px; line-height: 1.25; }
+/* Only tiles with a name get inner space: on a thin tile, it would push the tile out of the map. */
+.tile.named { padding: 6px 8px; }
 .tile:hover { filter: brightness(1.12); }
 .tile b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile.good { background: var(--mint); } .tile.fair { background: var(--amber); } .tile.poor { background: var(--coral); }

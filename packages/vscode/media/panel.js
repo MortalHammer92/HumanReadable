@@ -292,7 +292,7 @@ function mapTile({ name, score, lines, isFolder, path, area }) {
   const hasRoom = area.width >= MIN_LABEL_WIDTH && area.height >= MIN_LABEL_HEIGHT;
   const label = `${name}: ${score}/100, ${lines} lines`;
   const open = () => (isFolder ? openFolder([...state.folder, name]) : send("openFile", { path }));
-  const tile = createTag("button", { class: `tile ${levelOf(score)}`, title: label, "aria-label": label, onclick: open });
+  const tile = createTag("button", { class: `tile ${levelOf(score)}${hasRoom ? " named" : ""}`, title: label, "aria-label": label, onclick: open });
   tile.style.cssText = position;
   if (hasRoom) {
     tile.append(createTag("b", {}, name), String(score));
