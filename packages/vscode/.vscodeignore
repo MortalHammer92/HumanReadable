@@ -3,6 +3,7 @@ src/**
 test/**
 dist/*.d.ts
 dist/*.js
+dist/translations/**
 !dist/extension.js
 !dist/projectWorker.js
 !dist/agentCheck.js
