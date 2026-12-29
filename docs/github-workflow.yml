@@ -15,10 +15,10 @@ jobs:
       contents: read
       security-events: write # needed to upload the SARIF report
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
       # `|| true` keeps the job going so the report is uploaded even when issues are found.
       - run: npx --yes humanreadable scan . --format sarif > humanreadable.sarif || true
       - uses: github/codeql-action/upload-sarif@v3
