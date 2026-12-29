@@ -69,6 +69,17 @@ describe("planCleanup", () => {
     ]);
   });
 
+  it("leaves files that other code loads by their name", async () => {
+    const sourceFiles = [
+      file("main.py", ["run(['python', 'jobs/send.py'])"]),
+      file("jobs/send.py", ["print(1)"]),
+      file("jobs/lost.py", ["print(2)"]),
+      file("tests/test_jobs.py", ["check('lost.py')"]),
+    ];
+    const plan = await planCleanup({ root: ROOT, sourceFiles, otherFiles: [] });
+    expect(plan.map((item) => path.basename(item.fileName))).toEqual(["lost.py"]);
+  });
+
   it("removes only the safe items: whole files and unused private functions", async () => {
     const plan = await planCleanup(project);
     const changes = cleanupChanges(plan, project.sourceFiles);

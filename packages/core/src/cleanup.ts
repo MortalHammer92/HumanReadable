@@ -50,7 +50,7 @@ const CONVENTION_FOLDERS = /(^|\/)(bin|scripts?|tools|app|config|db|lib\/tasks|m
 const DATA_EXTENSIONS = new Set([".csv", ".tsv", ".json", ".xlsx", ".xls", ".parquet", ".feather", ".db", ".sqlite", ".sqlite3", ".pkl", ".pickle", ".h5", ".hdf5", ".npy", ".npz", ".joblib"]);
 const NOT_DATA_FILES = /^(package(-lock)?|tsconfig.*|jsconfig|composer|\.humanreadable|\.eslintrc|\.prettierrc|manifest|vercel|netlify|renovate|turbo|nx|lerna|angular|app)\.json$/i;
 // Function names called by a framework or a test runner, never by the project's own code.
-const FRAMEWORK_NAMES = /^(main|test_\w*|setup|setUp\w*|tearDown\w*|handler|on[A-Z_]\w*|default)$/;
+const FRAMEWORK_NAMES = /^(main|test_\w*|setup|setUp\w*|tearDown\w*|handler|activate|deactivate|on[A-Z_]\w*|default)$/;
 
 function relative(root: string, fileName: string): string {
   return path.relative(root, fileName).split(path.sep).join("/");
@@ -106,10 +106,22 @@ function isEntryPoint(root: string, file: SourceFile): boolean {
   return ENTRY_POINT_NAMES.test(path.basename(file.fileName)) || isTestFile(relativePath) || runsAsScript;
 }
 
-/** The project files that at least one other file imports. */
+// A file name at the end of a text: `"panel.js"`, `path.join(folder, "jobs/send.py")`.
+const NAMED_FILE = /([\w$-]+(?:\.[\w$-]+)+)(?=["'`])/g;
+
+/** Files loaded by their name, like a script that runs another one. What tests mention are often made-up names. */
+function filesNamedInCode(project: CleanupInput): string[] {
+  const filesByName = new Map<string, string[]>();
+  project.sourceFiles.forEach((file) => addToList(filesByName, path.basename(file.fileName), file.fileName));
+  return project.sourceFiles
+    .filter((file) => !isTestFile(relative(project.root, file.fileName)))
+    .flatMap((file) => [...file.source.matchAll(NAMED_FILE)].flatMap(([name]) => filesByName.get(name) ?? []).filter((named) => named !== file.fileName));
+}
+
+/** The project files that at least one other file imports, or loads by its name. */
 function importedFiles(project: CleanupInput): { used: Set<string>; anyDynamic: boolean } {
   const projectFiles = new Set(project.sourceFiles.map((file) => file.fileName));
-  const used = new Set<string>();
+  const used = new Set<string>(filesNamedInCode(project));
   let anyDynamic = false;
   for (const file of project.sourceFiles) {
     const imports = readImports(file.source, file.language);

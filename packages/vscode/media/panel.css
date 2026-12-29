@@ -106,7 +106,7 @@ p { margin: 0; }
 .file .names b { font-weight: 500; }
 .step { grid-template-columns: 22px 1fr; align-items: start; }
 .step .number { font-weight: 700; color: color-mix(in srgb, var(--mint) 75%, var(--vscode-foreground)); font-variant-numeric: tabular-nums; }
-.file.step .names b { white-space: normal; overflow-wrap: anywhere; }
+.file.step .names b, .file.step .names .quiet, .file.guide .names b { white-space: normal; overflow-wrap: anywhere; }
 .file.guide { grid-template-columns: 1fr auto; align-items: start; }
 .file.guide .about { white-space: normal; }
 .folder { padding: 9px 11px; }

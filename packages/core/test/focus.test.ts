@@ -64,6 +64,13 @@ describe("next steps", () => {
     expect(steps).toEqual(["first", "second", "fourth"]);
   });
 
+  it("counts a block of HTML and its copy as one step", async () => {
+    const block = ["<div>", "  <h2>Offer</h2>", "  <p>Today</p>", "  <p>Tomorrow</p>", "  <a>Buy</a>", "</div>", ""].join("\n");
+    const report = await analyzeProject([sourceFile("/shop/a.html.erb", block), sourceFile("/shop/b.html.erb", `<h1>Shop</h1>\n${block}`)]);
+    expect(report.issueTotal).toBe(2);
+    expect(nextSteps(report.files, 10)).toHaveLength(1);
+  });
+
   it("counts two copies of a function as one step", async () => {
     const body = (name: string): string => `def ${name}(cart):\n${["load", "check", "count", "save", "close", "send"].map((step) => `    cart.${step}()`).join("\n")}\n`;
     const report = await analyzeProject([sourceFile("/shop/a.py", body("total")), sourceFile("/shop/b.py", body("amount"))]);

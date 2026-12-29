@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import {
   configToAnalyzeOptions,
   findConfig,
+  IGNORED_DIRECTORIES,
   isIgnored,
   LANGUAGES,
   languageFromFileName,
@@ -19,7 +20,7 @@ const NONCE_BYTES = 16;
 // A page listing thousands of files would be slow to open and too long to read.
 const MAX_REPORTED_FILES = 300;
 // Folders that hold installed or generated code, not code written for the project.
-const EXCLUDED_FOLDERS = "**/{node_modules,dist,build,out,coverage,vendor,.git,.venv,venv,__pycache__}/**";
+const EXCLUDED_FOLDERS = `**/{${[...IGNORED_DIRECTORIES].join(",")}}/**`;
 
 export function supportedFilesPattern(): string {
   const extensions = LANGUAGES.flatMap((language) => language.extensions.map((extension) => extension.slice(1)));

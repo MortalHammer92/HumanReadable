@@ -14,7 +14,7 @@ VS Code extension, command line and MCP server. Free, open source, offline.</p>
 
 <p align="center"><a href="#install">Install</a> · <a href="#use-it-with-claude-code-codex-copilot-and-gemini">Use it with your AI</a> · <a href="#what-it-checks">What it checks</a> · <a href="#faq">FAQ</a> · <a href="README.fr.md">Lire en français</a></p>
 
-![HumanReadable in VS Code: a Python file written by an AI goes from 62 to 92 out of 100 in one click, then to 100 once the numbers have names](https://raw.githubusercontent.com/MortalHammer92/HumanReadable/main/assets/demo.gif)
+![HumanReadable in VS Code: a Python file written by an AI goes from 62 to 92 out of 100 in one click, then to 100 once the numbers have names. Then the guide of a project says where to start reading](https://raw.githubusercontent.com/MortalHammer92/HumanReadable/main/assets/demo.gif)
 
 **HumanReadable** checks that code stays **readable and consistent for people**, especially code written by AI
 assistants such as Claude Code, Codex, GitHub Copilot and Gemini. It gives each file a **readability score out of 100**,

@@ -39,7 +39,7 @@ function guideTab() {
   const detail = `${counted(guide.fileCount, "file")}, ${guide.lineTotal.toLocaleString("en")} lines`;
   const unlinked = guide.unlinkedLanguages.join(", ");
   return [
-    hero({ subject: `How to read ${guide.name}`, detail }, secondButton("Read the project again", () => send("readGuide"))),
+    hero({ subject: "Reading guide", detail }, secondButton("Read the project again", () => send("readGuide"))),
     ...guideSection("Read in this order", undefined, guide.readingOrder.map(readingStep)),
     ...guideSection("Where programs start", undefined, guide.entryPoints.map((file) => guideRow(file, file.reachCount > 0 && `uses ${file.reachCount}`))),
     ...guideSection("What the rest relies on", "A change here reaches many files.", guide.centralFiles.map((file) => guideRow(file, `used by ${file.userCount}`))),

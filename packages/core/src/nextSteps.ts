@@ -1,4 +1,5 @@
 // A short list of corrections, instead of thousands of issues: the ones that would help readers the most.
+import * as path from "node:path";
 import { fileReach } from "./priority";
 import type { FileReport } from "./project";
 import type { Issue } from "./types";
@@ -20,8 +21,13 @@ function weightOf(issue: Issue): number {
   return WEIGHTS[issue.severity] * (issue.excess ?? 1) * ease;
 }
 
-/** Two copies of a function each have an issue about the other one: a single step settles both. */
-function copyKey(issue: Issue): string | undefined {
+/** Two copies of a function, or of a block of HTML, each have an issue about the other one: a single step settles both. */
+function copyKey(file: FileReport, issue: Issue): string | undefined {
+  if (issue.ruleId === "HR104") {
+    const otherPlace = / in (\S+) \(line (\d+)\)/.exec(issue.message);
+    const place = `${path.basename(file.fileName)}:${issue.start.row + 1}`;
+    return otherPlace ? [place, `${otherPlace[1]}:${otherPlace[2]}`].sort().join(" ") : undefined;
+  }
   const [own, other] = [...issue.message.matchAll(/"([^"]+)"/g)].map(([, name = ""]) => name);
   return issue.ruleId === "HR103" && own && other ? [own, other].sort().join(" ") : undefined;
 }
@@ -39,7 +45,7 @@ export function nextSteps(files: readonly FileReport[], count: number): NextStep
   const stepsByFile = new Map<string, number>();
   const settledCopies = new Set<string>();
   for (const { file, issue } of candidates) {
-    const key = copyKey(issue);
+    const key = copyKey(file, issue);
     const taken = stepsByFile.get(file.fileName) ?? 0;
     if (steps.length === count) {
       break;

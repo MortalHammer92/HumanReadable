@@ -248,10 +248,16 @@ function isInFolder(file) {
 
 /** What the map shows at the current level: one tile per subfolder, and one per file directly inside. */
 function mapTiles(files) {
-  const depth = state.folder.length;
+  const inside = files.filter(isInFolder);
+  const start = state.folder.length;
+  let depth = start;
+  // A folder that holds everything would be a single tile: its own folders say more.
+  while (inside.length > 0 && inside.every((file) => file.parts.length > depth + 1 && file.parts[depth] === inside[0].parts[depth])) {
+    depth += 1;
+  }
   const tiles = new Map();
-  for (const file of files.filter(isInFolder)) {
-    const name = file.parts[depth];
+  for (const file of inside) {
+    const name = file.parts.slice(start, depth + 1).join("/");
     const tile = tiles.get(name) ?? { name, lines: 0, weighted: 0, isFolder: file.parts.length > depth + 1, path: file.path };
     tile.lines += file.lines;
     tile.weighted += file.score * file.lines;
@@ -291,7 +297,7 @@ function mapTile({ name, score, lines, isFolder, path, area }) {
   const position = `left:${percent(area.left, MAP_WIDTH)};top:${percent(area.top, MAP_HEIGHT)};width:${percent(area.width, MAP_WIDTH)};height:${percent(area.height, MAP_HEIGHT)}`;
   const hasRoom = area.width >= MIN_LABEL_WIDTH && area.height >= MIN_LABEL_HEIGHT;
   const label = `${name}: ${score}/100, ${lines} lines`;
-  const open = () => (isFolder ? openFolder([...state.folder, name]) : send("openFile", { path }));
+  const open = () => (isFolder ? openFolder([...state.folder, ...name.split("/")]) : send("openFile", { path }));
   const tile = createTag("button", { class: `tile ${levelOf(score)}${hasRoom ? " named" : ""}`, title: label, "aria-label": label, onclick: open });
   tile.style.cssText = position;
   if (hasRoom) {

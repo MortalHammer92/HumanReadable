@@ -14,7 +14,7 @@ Extension VS Code, ligne de commande et serveur MCP. Gratuit, open source, hors 
 
 <p align="center"><a href="#installer">Installer</a> · <a href="#avec-claude-code-codex-copilot-et-gemini">Avec votre IA</a> · <a href="#ce-quil-vérifie">Ce qu'il vérifie</a> · <a href="#questions-fréquentes">Questions fréquentes</a> · <a href="README.md">Read in English</a></p>
 
-![HumanReadable dans VS Code : un fichier Python écrit par une IA passe de 62 à 92 sur 100 en un clic, puis à 100 quand les nombres ont un nom](assets/demo.gif)
+![HumanReadable dans VS Code : un fichier Python écrit par une IA passe de 62 à 92 sur 100 en un clic, puis à 100 quand les nombres ont un nom. Ensuite, le guide d'un projet dit par où commencer la lecture](assets/demo.gif)
 
 **HumanReadable** vérifie que le code reste **lisible et cohérent pour un humain**, surtout celui qu'écrivent les
 assistants comme Claude Code, Codex, GitHub Copilot et Gemini. Il donne à chaque fichier une **note de lisibilité sur
