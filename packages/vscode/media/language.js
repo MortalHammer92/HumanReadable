@@ -19,9 +19,9 @@ function counted(count, word) {
   return say(isSingular(count) ? `{count} ${word}` : `{count} ${word}${word.endsWith("x") ? "es" : "s"}`, { count });
 }
 
-/** For the middle of a sentence. German keeps its capital letters. */
+/** For the middle of a sentence. German and names like HTML keep their capital letters. */
 function inSentence(text) {
-  return state.language === "de" ? text : text.charAt(0).toLowerCase() + text.slice(1);
+  return state.language === "de" || /^\p{Lu}{2}/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 /** At the end of each tab: the language can be changed without looking for the settings. */

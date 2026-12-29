@@ -199,7 +199,7 @@ async function guideFolders(root: string, project: KnownProject): Promise<GuideF
 function readingOrder(readme: string | undefined, entryPoints: readonly GuideFile[], centralFiles: readonly GuideFile[]): ReadingStep[] {
   const starts = entryPoints.slice(0, READING_ENTRY_POINTS).map((file) => ({
     path: file.path,
-    why: file.reachCount > 0 ? `a starting point, which uses ${file.reachCount} other files` : "a starting point",
+    why: ["a starting point", "a starting point, which uses one other file"][file.reachCount] ?? `a starting point, which uses ${file.reachCount} other files`,
   }));
   const shared = centralFiles
     .filter((file) => !starts.some((start) => start.path === file.path))

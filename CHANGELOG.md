@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0
+- Five languages: English, French, Spanish, German and Italian, for the panel, the warnings, the messages, the commands and the settings. Follows
+  VS Code, or the choice at the bottom of the panel (`humanreadable.language`). AI agents and the command line keep working in English.
+- Correct a large project batch by batch: `next` gives the most useful corrections as instructions, `review` compares the code before and
+  after (texts, numbers, calls and conditions that changed, names gone but still used) and says which files to read first. Also in the panel, for
+  connected agents, and as MCP tools.
+- `"testCommand"` in the settings: "Fix the project" and the cleanup run your tests before and after, and put everything back if one breaks.
+  The command is shown before it runs.
+- The cleanup is a checklist: nothing is checked at first, and what is "probably unused" can be chosen too.
+- Leaving a folder out, protecting it or accepting a name can be undone right away.
+- New rules: HR012 empty-test, HR013 history-comment, HR014 placeholder-code.
+- "Fix the project" and the cleanup only commit the files they changed.
+
 ## 1.2.0
 - A short goal instead of thousands of issues: the 10 corrections that would help readers the most, in the panel, in `report`
   and for your AI ("Let Claude fix the first 10").

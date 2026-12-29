@@ -18,7 +18,8 @@ Your own instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are never changed,
 Codex asks you to approve the hooks of a project once: until then, tell it to read `.humanreadable/diagnosis.md`.
 
 Files listed in `"protected"` (`.humanreadable.json`) are off limits: the diagnosis says so, no fix changes them, and an agent that
-changes one is asked to undo it. `node .humanreadable/run.cjs guide` tells an agent how to read an unknown project.
+changes one is asked to undo it. `node .humanreadable/run.cjs guide` tells an agent how to read an unknown project,
+and `node .humanreadable/run.cjs review` what its last changes may have broken.
 
 The check runs on the changed file only, with Node.js, and stays silent when the change added no issue.
 
@@ -28,7 +29,8 @@ The rest of this page is for other editors, continuous integration, or finer con
 
 `humanreadable mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It gives
 the agent tools such as `humanreadable_scan` (issues with an instruction for each), `humanreadable_fix`
-(safe automatic fixes) and `humanreadable_report` (score out of 100).
+(safe automatic fixes) and `humanreadable_report` (score out of 100). For a large project,
+`humanreadable_next` gives a small batch of corrections, and `humanreadable_review` compares the code before and after.
 
 **Claude Code**
 

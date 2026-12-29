@@ -2,7 +2,7 @@
   "name": "humanreadable-vscode",
   "displayName": "HumanReadable",
   "description": "Readability linter for AI-generated code: a score out of 100, safe fixes in one click, and a diagnosis that Claude Code, Codex, Copilot and Gemini can act on.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "mortalHammer92",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -252,7 +252,7 @@
     }
   },
   "dependencies": {
-    "@humanreadable/core": "1.2.0"
+    "@humanreadable/core": "1.3.0"
   },
   "devDependencies": {
     "@types/vscode": "1.90.0",

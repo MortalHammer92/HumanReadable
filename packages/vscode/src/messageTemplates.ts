@@ -59,6 +59,7 @@ export const MESSAGE_TEMPLATES: readonly string[] = [
   "what the project is for",
   "a starting point",
   "a starting point, which uses {count} other files",
+  "a starting point, which uses one other file",
   "{count} files rely on it",
 ];
 

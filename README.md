@@ -36,7 +36,9 @@ HumanReadable catches this **technical debt while it is fresh**, before the code
 - **Judge only new code:** take a picture of an old project today, and only see what is added from then on.
 - **A reading guide of the project:** where it starts, which files the rest relies on, and what each folder is for.
 - **Your AI does the rest.** Claude Code, Codex, Copilot and Gemini read the diagnosis and check their own changes.
-- **Dead code cleanup** (Python, JavaScript, TypeScript): unused files and functions, removed in one git commit that you can revert.
+- **Small batches that keep working:** 10 corrections at a time, your tests before and after, then a comparison of the code that a person or a fresh AI can review.
+- **Dead code cleanup** (Python, JavaScript, TypeScript): you check what to remove, and it goes in one git commit that you can revert.
+- **In five languages:** English, French, Spanish, German and Italian. The panel, the warnings and the messages.
 - **No AI inside the checks.** Simple rules, the same result every time, and your code stays on your computer.
 - **Made for large projects:** the analysis runs in the background and only reads again the files that changed.
 
@@ -70,6 +72,20 @@ Agents also check themselves: after each edit, they hear only about the issues *
 old code. Your own `AGENTS.md` and `CLAUDE.md` are never changed, and **Disconnect** removes everything. Details, MCP
 server and manual setup: [HumanReadable for AI coding agents](docs/ai-agents.md).
 
+## Correct a large project without breaking it
+
+An old project can have thousands of issues. Do not fix them all: go batch by batch.
+
+1. **Choose.** The *Project* tab, or `humanreadable next`, gives the 10 corrections that help the most, with instructions for a person or an AI.
+2. **Correct.** By hand, or with your AI. The instructions ask it to run the tests before and after, and to undo a correction that breaks one.
+3. **Review.** In **Changed files**, *Does it still do the same thing?* (or `humanreadable review`) compares the code before and after: the
+   texts, numbers, calls and conditions that changed, the names that are gone but still used, and the files to read first. Give it to an AI that did
+   not write the changes.
+4. **Accept**, then take the next batch.
+
+Tell HumanReadable how to run your tests, and it uses them too: with `"testCommand": "npm test"` in the settings, **Fix the project** and the
+cleanup run them before and after, and put everything back if one breaks.
+
 ## What it checks
 
 | Rule | What it flags |
@@ -85,14 +101,24 @@ server and manual setup: [HumanReadable for AI coding agents](docs/ai-agents.md)
 | `HR009 many-parameters` | Functions that need more than 6 values in the right order. Default values and named arguments do not count |
 | `HR010 commented-code` | Three lines or more of code turned into comments |
 | `HR011 silent-error` | Errors caught and ignored without a word: `catch {}`, `except Exception: pass`. A comment that says why is enough |
+| `HR012 empty-test` | Tests that check nothing, or something that is always true |
+| `HR013 history-comment` | Comments that tell the last change ("Changed from a list to a set") instead of explaining the code |
+| `HR014 placeholder-code` | Code that stands in for the real one ("In a real application…", "Your logic here") |
 | `HR101 naming-style` | A style the language or the project does not use (`userName` in Python, `get_userName`) |
 | `HR102 mixed-language` | French names in English code or the other way round, and names mixing both (`get_prix`) |
 | `HR103 duplicate-code` | Functions with the same code as another one of the project, under other names |
 | `HR104 duplicate-markup` | HTML blocks repeated across ERB views, which a partial should hold once |
 
 **Supported languages:** Python, JavaScript, TypeScript, Ruby (and ERB views), Java, C#, PHP, Go, C, C++, MQL5, Rust,
-Kotlin and Swift. Every check works in all of them, except HR006 (see above) and HR104 (ERB
-views only). Automatic fixes vary by language: HumanReadable only offers the ones it can check.
+Kotlin and Swift.
+
+| | Checks | Automatic fixes | Unused code |
+|---|---|---|---|
+| Python, JavaScript, TypeScript | all, HR006 included | comments, names, nesting | files and functions |
+| Java | all, HR006 included | comments, names, nesting | listed, never "safe" |
+| Ruby, C#, PHP, Go, C, C++, MQL5, Rust | all but HR006 | comments, names, nesting, where they can be proven | listed, never "safe" |
+| Kotlin, Swift | all but HR006 | comments | listed, never "safe" |
+| ERB views | the Ruby in them, and HR104 | none | |
 
 ## In VS Code
 
@@ -101,8 +127,9 @@ views only). Automatic fixes vary by language: HumanReadable only offers the one
 - **Project** tab: 10 corrections to start with, what comes back the most, the map of the folders and the curve of the score.
   **Changed files** shows what was just written, **New issues** what was added since the picture of the project.
 - **Guide** tab: how to read the project, in which order, and what each folder is for.
-- **Cleanup** tab: unused files and functions, from "safe to remove" to "to check".
+- **Cleanup** tab: unused files and functions, from "safe to remove" to "to check". Nothing is checked at first: you choose what goes.
 - **Let Claude fix** sends what rules cannot fix to Claude Code. **Copy for another AI** does it for the others.
+- The language is chosen at the bottom of the panel, or with `humanreadable.language`. Your AIs and the command line keep working in English.
 - `humanreadable.fixOnSave` applies the safe fixes each time you save (off by default).
 
 ## Command line and CI
@@ -123,6 +150,8 @@ node packages/cli/dist/index.js scan path/to/project
 | `fix` | Applies the safe fixes. `--dry-run --diff` shows them first |
 | `report` | Score out of 100, the corrections to start with and what comes back the most |
 | `guide` | How to read a project: entry points, central files, folders |
+| `next` | The next batch of corrections, as instructions (`--count 5` for a smaller one) |
+| `review` | What the last changes may have broken. `--tests` runs your tests too |
 | `baseline` | Takes a picture of the project. Then `scan --new` only shows what was added since |
 | `clean` | Finds unused code and data. `--apply` removes the safe part in one git commit |
 | `init` | Learns the naming style and the language of the project |
@@ -144,6 +173,7 @@ A `.humanreadable.json` file at the root of the project is shared by the whole t
   "allowedNames": ["df"],
   "ignore": ["legacy/", "*.min.js"],
   "protected": ["vendor/", "audited.py"],
+  "testCommand": "npm test",
   "style": { "naming": { "javascript": "camelCase" }, "naturalLanguage": "english" }
 }
 ```
@@ -156,6 +186,10 @@ to touch them.
 **My project already has thousands of issues. Where do I start?**
 In the *Project* tab, choose **New issues** and take a picture of the project: only what is added from now on is shown. When you
 have a moment, the 10 corrections of **All files** are the ones that help most.
+
+**Does the review prove that nothing is broken?**
+No. It shows where to look. In a trial on Python code, 108 small mistakes were added one at a time (a condition turned around, a number changed, a
+call forgotten…) and each one was listed. It can still miss two lines that changed places, or two variables that were swapped. Your tests stay the best proof.
 
 **How is it different from ESLint, Ruff, RuboCop or SonarQube?**
 Those tools cover much more: bugs, security, the conventions of each language. HumanReadable asks one question, with the same

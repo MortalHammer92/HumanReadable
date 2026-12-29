@@ -36,7 +36,9 @@ HumanReadable repère cette **dette technique tant qu'elle est fraîche**, avant
 - **Ne juger que le nouveau code :** prenez une photo d'un vieux projet aujourd'hui, et ne voyez que ce qui s'ajoute ensuite.
 - **Un guide de lecture du projet :** où il commence, sur quels fichiers repose le reste, à quoi sert chaque dossier.
 - **Votre IA fait le reste.** Claude Code, Codex, Copilot et Gemini lisent le diagnostic et vérifient leurs changements.
-- **Nettoyage du code mort** (Python, JavaScript, TypeScript) : fichiers et fonctions inutilisés, supprimés en un seul commit git, annulable.
+- **De petits lots qui marchent toujours :** 10 corrections à la fois, vos tests avant et après, puis une comparaison du code à faire relire par une personne ou une autre IA.
+- **Nettoyage du code mort** (Python, JavaScript, TypeScript) : vous cochez quoi supprimer, et tout part dans un seul commit git, annulable.
+- **En cinq langues :** français, anglais, espagnol, allemand et italien. Le panneau, les alertes et les messages.
 - **Aucune IA dans les vérifications.** Des règles simples, toujours le même résultat, et votre code reste chez vous.
 - **Prévu pour les gros projets :** l'analyse tourne en arrière-plan et ne relit que les fichiers modifiés.
 
@@ -61,14 +63,28 @@ Cliquez ensuite sur l'icône HumanReadable en haut à droite de l'éditeur : le 
 
 ## Avec Claude Code, Codex, Copilot et Gemini
 
-1. Dans l'onglet *Project* du panneau, cliquez sur **Connect**. HumanReadable montre ce qu'il va ajouter et demande votre accord.
+1. Dans l'onglet *Projet* du panneau, cliquez sur **Connecter**. HumanReadable montre ce qu'il va ajouter et demande votre accord.
 2. Dites à votre IA : **« Regarde ce que dit HumanReadable et fais ton diagnostic. »**
 3. Elle répond sans modifier aucun fichier : ce qui compte, ce qu'il vaut mieux laisser, et par où commencer.
 4. **Vous choisissez.** Elle corrige, vérifie son travail et vous raconte, quelques fichiers à la fois.
 
 Les IA se contrôlent aussi toutes seules : après chaque modification, elles n'entendent parler que des problèmes *ajoutés
-par cette modification*, une seule fois. Vos fichiers `AGENTS.md` et `CLAUDE.md` ne sont jamais modifiés, et **Disconnect** retire tout. Détails, serveur MCP et installation à la main :
+par cette modification*, une seule fois. Vos fichiers `AGENTS.md` et `CLAUDE.md` ne sont jamais modifiés, et **Déconnecter** retire tout. Détails, serveur MCP et installation à la main :
 [HumanReadable pour les agents IA](docs/ai-agents.md) (en anglais).
+
+## Corriger un gros projet sans le casser
+
+Un vieux projet peut avoir des milliers de problèmes. Ne les corrigez pas tous : avancez lot par lot.
+
+1. **Choisir.** L'onglet *Projet*, ou `humanreadable next`, donne les 10 corrections les plus utiles, avec des consignes pour une personne ou une IA.
+2. **Corriger.** À la main ou avec votre IA. Les consignes lui demandent de lancer les tests avant et après, et d'annuler une correction qui en casse un.
+3. **Relire.** Dans **Modifiés**, *Est-ce que ça fait toujours la même chose ?* (ou `humanreadable review`) compare le code avant et après : les textes, nombres,
+   appels et conditions qui ont changé, les noms supprimés mais encore utilisés, et les fichiers à lire en premier. Donnez-le à une IA qui n'a pas
+   écrit les changements.
+4. **Accepter**, puis passer au lot suivant.
+
+Dites à HumanReadable comment lancer vos tests, et il s'en sert aussi : avec `"testCommand": "npm test"` dans les réglages, **Corriger le projet** et le
+nettoyage les lancent avant et après, et remettent tout en place si l'un d'eux casse.
 
 ## Ce qu'il vérifie
 
@@ -85,24 +101,35 @@ par cette modification*, une seule fois. Vos fichiers `AGENTS.md` et `CLAUDE.md`
 | `HR009 many-parameters` | Fonctions qui demandent plus de 6 valeurs dans le bon ordre. Valeurs par défaut et arguments nommés ne comptent pas |
 | `HR010 commented-code` | Trois lignes de code ou plus transformées en commentaires |
 | `HR011 silent-error` | Erreurs attrapées et ignorées sans un mot : `catch {}`, `except Exception: pass`. Un commentaire qui dit pourquoi suffit |
+| `HR012 empty-test` | Tests qui ne vérifient rien, ou quelque chose de toujours vrai |
+| `HR013 history-comment` | Commentaires qui racontent le dernier changement (« Changed from a list to a set ») au lieu d'expliquer le code |
+| `HR014 placeholder-code` | Code provisoire qui remplace le vrai (« In a real application… », « Your logic here ») |
 | `HR101 naming-style` | Un style de nom que le langage ou le projet n'utilise pas (`userName` en Python, `get_userName`) |
 | `HR102 mixed-language` | Noms en français dans du code en anglais, ou l'inverse, et noms qui mélangent les deux (`get_prix`) |
 | `HR103 duplicate-code` | Fonctions identiques à une autre fonction du projet, sous d'autres noms |
 | `HR104 duplicate-markup` | Blocs HTML répétés dans plusieurs vues ERB, à mettre dans un partiel |
 
 **Langages pris en charge :** Python, JavaScript, TypeScript, Ruby (et vues ERB), Java, C#, PHP, Go, C, C++, MQL5, Rust,
-Kotlin et Swift. Toutes les vérifications marchent partout, sauf HR006 et HR104 (celle-ci est faite pour les vues ERB). Les corrections automatiques varient selon le langage :
-HumanReadable ne propose que celles qu'il sait vérifier.
+Kotlin et Swift.
+
+| | Vérifications | Corrections automatiques | Code inutilisé |
+|---|---|---|---|
+| Python, JavaScript, TypeScript | toutes, HR006 compris | commentaires, noms, imbrications | fichiers et fonctions |
+| Java | toutes, HR006 compris | commentaires, noms, imbrications | listé, jamais « sûr » |
+| Ruby, C#, PHP, Go, C, C++, MQL5, Rust | toutes sauf HR006 | commentaires, noms, imbrications, quand on peut les prouver | listé, jamais « sûr » |
+| Kotlin, Swift | toutes sauf HR006 | commentaires | listé, jamais « sûr » |
+| Vues ERB | leur code Ruby, et HR104 | aucune | |
 
 ## Dans VS Code
 
 - Les problèmes sont soulignés pendant la frappe, et l'ampoule propose chaque correction.
-- Onglet **File** : la note actuelle et celle après correction, le code avant et après, et **Undo**.
-- Onglet **Project** : 10 corrections pour commencer, ce qui revient le plus, la carte des dossiers et la courbe de la note.
-  **Changed files** montre ce qui vient d'être écrit, **New issues** ce qui s'est ajouté depuis la photo du projet.
+- Onglet **Fichier** : la note actuelle et celle après correction, le code avant et après, et **Annuler**.
+- Onglet **Projet** : 10 corrections pour commencer, ce qui revient le plus, la carte des dossiers et la courbe de la note.
+  **Modifiés** montre ce qui vient d'être écrit, **Nouveaux** ce qui s'est ajouté depuis la photo du projet.
 - Onglet **Guide** : comment lire le projet, dans quel ordre, et à quoi sert chaque dossier.
-- Onglet **Cleanup** : fichiers et fonctions inutilisés, du plus sûr au plus incertain.
-- **Let Claude fix** envoie à Claude Code ce que des règles ne savent pas corriger. **Copy for another AI** le fait pour les autres.
+- Onglet **Nettoyage** : fichiers et fonctions inutilisés, du plus sûr au plus incertain. Rien n'est coché au départ : vous choisissez.
+- **Laisser Claude corriger** envoie à Claude Code ce que des règles ne savent pas corriger. **Copier pour une autre IA** le fait pour les autres.
+- La langue se choisit en bas du panneau, ou avec `humanreadable.language`. Vos IA et la ligne de commande restent en anglais.
 - `humanreadable.fixOnSave` applique les corrections sûres à chaque enregistrement (désactivé par défaut).
 
 ## Ligne de commande et intégration continue
@@ -123,6 +150,8 @@ node packages/cli/dist/index.js scan chemin/du/projet
 | `fix` | Applique les corrections sûres. `--dry-run --diff` les montre d'abord |
 | `report` | Note sur 100, corrections pour commencer et ce qui revient le plus |
 | `guide` | Comment lire un projet : points de départ, fichiers centraux, dossiers |
+| `next` | Le prochain lot de corrections, sous forme de consignes (`--count 5` pour un lot plus petit) |
+| `review` | Ce que les derniers changements ont pu casser. `--tests` lance aussi vos tests |
 | `baseline` | Prend une photo du projet. Ensuite, `scan --new` ne montre que ce qui s'est ajouté |
 | `clean` | Trouve le code et les données inutilisés. `--apply` supprime la partie sûre en un commit git |
 | `init` | Apprend le style de noms et la langue du projet |
@@ -144,6 +173,7 @@ Un fichier `.humanreadable.json` à la racine du projet est partagé par toute l
   "allowedNames": ["df"],
   "ignore": ["legacy/", "*.min.js"],
   "protected": ["vendor/", "audited.py"],
+  "testCommand": "npm test",
   "style": { "naming": { "javascript": "camelCase" }, "naturalLanguage": "french" }
 }
 ```
@@ -154,8 +184,12 @@ connectées ont pour consigne de ne pas y toucher.
 ## Questions fréquentes
 
 **Mon projet a déjà des milliers de problèmes. Par où commencer ?**
-Dans l'onglet *Project*, choisissez **New issues** et prenez une photo du projet : seul ce qui s'ajoute ensuite est montré. Quand
-vous avez un moment, les 10 corrections de **All files** sont celles qui aident le plus.
+Dans l'onglet *Projet*, choisissez **Nouveaux** et prenez une photo du projet : seul ce qui s'ajoute ensuite est montré. Quand
+vous avez un moment, les 10 corrections de **Tous** sont celles qui aident le plus.
+
+**La relecture prouve-t-elle que rien n'est cassé ?**
+Non. Elle montre où regarder. Lors d'un essai sur du code Python, 108 petites erreurs ont été ajoutées une par une (condition inversée, nombre changé,
+appel oublié…) et chacune a été signalée. Elle peut quand même rater deux lignes échangées ou deux variables inversées. Vos tests restent la meilleure preuve.
 
 **Quelle différence avec ESLint, Ruff, RuboCop ou SonarQube ?**
 Ces outils couvrent bien plus : bugs, sécurité, conventions de chaque langage. HumanReadable pose une seule question, avec les
@@ -175,7 +209,7 @@ Pas avec HumanReadable : il marche hors ligne et ne collecte rien. Si vous deman
 utilise son propre service, comme d'habitude.
 
 **Peut-on désactiver une règle ou écarter un dossier ?**
-Oui : `"rules": { "HR004": "off" }` et `"ignore": ["legacy/"]` dans les réglages, ou **Leave this folder out** sur la carte.
+Oui : `"rules": { "HR004": "off" }` et `"ignore": ["legacy/"]` dans les réglages, ou **Laisser ce dossier de côté** sur la carte.
 
 ## Développement
 
