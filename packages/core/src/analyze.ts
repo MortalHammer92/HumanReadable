@@ -4,12 +4,15 @@ import { analyzableSource } from "./template";
 import { createCommentedCodeRule } from "./rules/commentedCode";
 import { createComplexConditionRule } from "./rules/complexCondition";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
+import { createEmptyTestRule } from "./rules/emptyTest";
+import { createHistoryCommentRule } from "./rules/historyComment";
 import { createLongFileRule, DEFAULT_MAX_FILE_LINES } from "./rules/longFile";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
 import { createManyParametersRule, DEFAULT_MAX_PARAMETERS } from "./rules/manyParameters";
 import { createMixedLanguageRule } from "./rules/mixedLanguage";
 import { createNamingStyleRule } from "./rules/namingStyle";
+import { createPlaceholderCodeRule } from "./rules/placeholderCode";
 import { createRedundantCommentRule } from "./rules/redundantComment";
 import { createSilentErrorRule } from "./rules/silentError";
 import { createUnusedNameRule } from "./rules/unusedName";
@@ -58,6 +61,9 @@ function createAllRules(options: AnalyzeOptions): Rule[] {
     createManyParametersRule(options.maxParameters ?? DEFAULT_MAX_PARAMETERS),
     createCommentedCodeRule(),
     createSilentErrorRule(),
+    createEmptyTestRule(),
+    createHistoryCommentRule(),
+    createPlaceholderCodeRule(),
     createNamingStyleRule(options.style),
     createMixedLanguageRule(options.style),
   ];
