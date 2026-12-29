@@ -2,13 +2,14 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import type { ProjectGuide } from "@humanreadable/core";
+import { currentLanguage, LANGUAGE_NAMES, TRANSLATIONS, translateTexts, type Language } from "./language";
 import type { CleanupView, FileView, ProjectView } from "./panelState";
 import type { ScorePoint } from "./projectHistory";
 
 // Size of the random token that lets only our own script run in the page.
 const NONCE_BYTES = 16;
 // In this order: the last one draws the page with what the others define.
-const SCRIPTS = ["guide.js", "focus.js", "panel.js"];
+const SCRIPTS = ["language.js", "guide.js", "focus.js", "panel.js"];
 
 export type PanelTab = "file" | "project" | "guide" | "cleanup";
 
@@ -42,15 +43,22 @@ export interface PanelState {
   done?: { text: string; canUndo: boolean };
 }
 
+/** What the page needs to write its own texts. */
+function languageParts(): Record<string, unknown> {
+  const language = currentLanguage();
+  return { language, languageNames: LANGUAGE_NAMES, texts: TRANSLATIONS[language] };
+}
+
 /** VS Code drops undefined parts from messages, so they are sent as null to clear what the page shows. */
 function messageFor(change: Partial<PanelState>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(change).map(([part, content]) => [part, content ?? null]));
+  return Object.fromEntries(Object.entries(change).map(([part, content]) => [part, translateTexts(content) ?? null]));
 }
 
 /** What the user can do in the page. */
 export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
   | { type: "fixFile" | "fixProject" | "undo" | "scanCleanup" | "showClaude" | "readGuide" | "takePicture" | "acceptLanguages" | "copyReview" | "reviewWithClaude" }
+  | { type: "language"; language: Language }
   | { type: "clean"; keys: string[] }
   | { type: "connectAgents"; connected: boolean }
   | { type: "leaveOut" | "protect"; folder: string }
@@ -82,18 +90,23 @@ export class PanelPage implements vscode.WebviewViewProvider {
     view.webview.html = this.html(view.webview, media);
     view.webview.onDidReceiveMessage((request: PanelRequest) => {
       if (request.type === "ready") {
-        void view.webview.postMessage(messageFor(this.state));
+        this.changeLanguage();
       }
       this.onRequest(request);
     });
     view.onDidChangeVisibility(() => {
       if (view.visible) {
         // VS Code drops the messages sent to a hidden page: give it the latest state again.
-        void view.webview.postMessage(messageFor(this.state));
+        this.changeLanguage();
         this.onShown();
       }
     });
     view.onDidDispose(() => (this.view = undefined));
+  }
+
+  /** Everything again, in the language that was just chosen. */
+  changeLanguage(): void {
+    void this.view?.webview.postMessage({ ...languageParts(), ...messageFor(this.state) });
   }
 
   /** Changes a part of what is shown. A part set to undefined goes back to "not ready yet". */
@@ -105,7 +118,7 @@ export class PanelPage implements vscode.WebviewViewProvider {
   private html(webview: vscode.Webview, media: vscode.Uri): string {
     const nonce = randomBytes(NONCE_BYTES).toString("hex");
     const address = (name: string): vscode.Uri => webview.asWebviewUri(vscode.Uri.joinPath(media, name));
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+    return `<!DOCTYPE html><html lang="${currentLanguage()}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${address("panel.css")}"></head>
 <body><main id="page"></main>${SCRIPTS.map((name) => `<script nonce="${nonce}" src="${address(name)}"></script>`).join("")}</body></html>`;

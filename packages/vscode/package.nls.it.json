@@ -1,0 +1,22 @@
+{
+  "command.analyzeFile": "Analizza il file",
+  "command.showReport": "Mostra il rapporto del progetto",
+  "command.fixFile": "Correggi tutti i problemi sicuri del file",
+  "command.cleanProject": "Pulisci il progetto (file e funzioni inutilizzati)",
+  "command.extractPartial": "Estrai l'HTML ripetuto in un parziale…",
+  "command.harmonizeNames": "Armonizza i nomi del file (con anteprima)",
+  "command.extractConstant": "Metti il numero in una costante con un nome…",
+  "command.refreshPanel": "Aggiorna il pannello",
+  "command.openPanel": "Apri il pannello",
+  "setting.maxFunctionLines": "Numero massimo di righe in una funzione prima di un avviso (regola HR001).",
+  "setting.maxFileLines": "Numero massimo di righe di codice in un file prima di un avviso (regola HR007).",
+  "setting.maxParameters": "Quanti valori una funzione può richiedere nell'ordine giusto prima di un avviso (regola HR009).",
+  "setting.maxNestingDepth": "Profondità massima di annidamento in una funzione (if, for, while, try…) prima di un avviso (regola HR002).",
+  "setting.allowedNames": "Nomi che HumanReadable deve accettare anche se sembrano vaghi (regola HR003), ad esempio \"df\" in un progetto di dati.",
+  "setting.allowedNumbers": "Numeri che HumanReadable accetta senza un nome (regola HR004).",
+  "setting.fixOnSave": "Applica le correzioni sicure di HumanReadable a ogni salvataggio (commenti che ripetono il codice, rinomine locali, if annidati).",
+  "setting.claudeCode": "Dove il pulsante di correzione con Claude apre Claude Code.",
+  "setting.claudeCode.terminal": "Inizia subito, in una scheda del terminale accanto al codice (richiede il comando claude).",
+  "setting.claudeCode.panel": "Scrivi il messaggio nel pannello di chat di Claude Code. Premi Invio per iniziare.",
+  "setting.language": "Lingua del pannello, degli avvisi e dei messaggi. «auto» segue la lingua di VS Code. Le tue IA, la riga di comando e i file di impostazioni restano in inglese."
+}

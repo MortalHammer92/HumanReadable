@@ -1,0 +1,22 @@
+{
+  "command.analyzeFile": "Datei analysieren",
+  "command.showReport": "Projektbericht anzeigen",
+  "command.fixFile": "Alle sicheren Probleme der Datei korrigieren",
+  "command.cleanProject": "Projekt aufräumen (ungenutzte Dateien und Funktionen)",
+  "command.extractPartial": "Wiederholtes HTML in ein Partial auslagern…",
+  "command.harmonizeNames": "Namen der Datei vereinheitlichen (mit Vorschau)",
+  "command.extractConstant": "Zahl in eine benannte Konstante setzen…",
+  "command.refreshPanel": "Panel aktualisieren",
+  "command.openPanel": "Panel öffnen",
+  "setting.maxFunctionLines": "Höchstzahl der Zeilen in einer Funktion, bevor gewarnt wird (Regel HR001).",
+  "setting.maxFileLines": "Höchstzahl der Codezeilen in einer Datei, bevor gewarnt wird (Regel HR007).",
+  "setting.maxParameters": "Wie viele Werte eine Funktion in der richtigen Reihenfolge brauchen darf, bevor gewarnt wird (Regel HR009).",
+  "setting.maxNestingDepth": "Höchste Verschachtelungstiefe in einer Funktion (if, for, while, try…), bevor gewarnt wird (Regel HR002).",
+  "setting.allowedNames": "Namen, die HumanReadable akzeptieren soll, auch wenn sie vage wirken (Regel HR003), z. B. \"df\" in einem Datenprojekt.",
+  "setting.allowedNumbers": "Zahlen, die HumanReadable ohne Namen akzeptiert (Regel HR004).",
+  "setting.fixOnSave": "Die sicheren Korrekturen von HumanReadable bei jedem Speichern anwenden (Kommentare, die den Code wiederholen, lokale Umbenennungen, verschachtelte ifs).",
+  "setting.claudeCode": "Wo die Schaltfläche für Korrekturen durch Claude Claude Code öffnet.",
+  "setting.claudeCode.terminal": "Sofort anfangen, in einem Terminal-Tab neben dem Code (braucht den Befehl claude).",
+  "setting.claudeCode.panel": "Die Nachricht ins Chat-Panel von Claude Code schreiben. Du startest mit der Eingabetaste.",
+  "setting.language": "Sprache des Panels, der Warnungen und der Meldungen. „auto“ folgt der Sprache von VS Code. Deine KIs, die Befehlszeile und die Einstellungsdateien bleiben auf Englisch."
+}

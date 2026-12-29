@@ -59,51 +59,51 @@
     "commands": [
       {
         "command": "humanreadable.analyzeFile",
-        "title": "Analyze File",
+        "title": "%command.analyzeFile%",
         "category": "HumanReadable"
       },
       {
         "command": "humanreadable.showReport",
-        "title": "Show Project Report",
+        "title": "%command.showReport%",
         "category": "HumanReadable",
         "icon": "$(graph)"
       },
       {
         "command": "humanreadable.fixFile",
-        "title": "Fix All Safe Issues in File",
+        "title": "%command.fixFile%",
         "category": "HumanReadable",
         "icon": "$(wand)"
       },
       {
         "command": "humanreadable.cleanProject",
-        "title": "Clean Project (unused files and functions)",
+        "title": "%command.cleanProject%",
         "category": "HumanReadable",
         "icon": "$(play)"
       },
       {
         "command": "humanreadable.extractPartial",
-        "title": "Extract Repeated HTML into a Partial…",
+        "title": "%command.extractPartial%",
         "category": "HumanReadable"
       },
       {
         "command": "humanreadable.harmonizeNames",
-        "title": "Harmonize Names in File (with preview)",
+        "title": "%command.harmonizeNames%",
         "category": "HumanReadable"
       },
       {
         "command": "humanreadable.extractConstant",
-        "title": "Put Number in a Named Constant…",
+        "title": "%command.extractConstant%",
         "category": "HumanReadable"
       },
       {
         "command": "humanreadable.refreshPanel",
-        "title": "Refresh Panel",
+        "title": "%command.refreshPanel%",
         "category": "HumanReadable",
         "icon": "$(refresh)"
       },
       {
         "command": "humanreadable.openPanel",
-        "title": "Open Panel",
+        "title": "%command.openPanel%",
         "category": "HumanReadable",
         "icon": "images/icon-small.png"
       }
@@ -111,29 +111,50 @@
     "configuration": {
       "title": "HumanReadable",
       "properties": {
+        "humanreadable.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "fr",
+            "es",
+            "de",
+            "it"
+          ],
+          "enumItemLabels": [
+            "Auto",
+            "English",
+            "Français",
+            "Español",
+            "Deutsch",
+            "Italiano"
+          ],
+          "default": "auto",
+          "description": "%setting.language%"
+        },
         "humanreadable.maxFunctionLines": {
           "type": "number",
           "default": 40,
           "minimum": 5,
-          "description": "Maximum number of lines in a function before HumanReadable flags it (rule HR001)."
+          "description": "%setting.maxFunctionLines%"
         },
         "humanreadable.maxFileLines": {
           "type": "number",
           "default": 500,
           "minimum": 50,
-          "description": "Maximum number of lines of code in a file before HumanReadable flags it (rule HR007)."
+          "description": "%setting.maxFileLines%"
         },
         "humanreadable.maxParameters": {
           "type": "number",
           "default": 6,
           "minimum": 1,
-          "description": "How many values a function can need in the right order before HumanReadable flags it (rule HR009)."
+          "description": "%setting.maxParameters%"
         },
         "humanreadable.maxNestingDepth": {
           "type": "number",
           "default": 3,
           "minimum": 1,
-          "description": "Maximum nesting depth inside a function (if, for, while, try…) before HumanReadable flags it (rule HR002)."
+          "description": "%setting.maxNestingDepth%"
         },
         "humanreadable.allowedNames": {
           "type": "array",
@@ -141,7 +162,7 @@
             "type": "string"
           },
           "default": [],
-          "description": "Names that HumanReadable must accept even if they look vague (rule HR003), e.g. \"df\" in a data-science project."
+          "description": "%setting.allowedNames%"
         },
         "humanreadable.allowedNumbers": {
           "type": "array",
@@ -156,12 +177,12 @@
             10,
             100
           ],
-          "description": "Numbers that HumanReadable accepts without a name (rule HR004)."
+          "description": "%setting.allowedNumbers%"
         },
         "humanreadable.fixOnSave": {
           "type": "boolean",
           "default": false,
-          "description": "Apply HumanReadable's safe fixes every time a file is saved, like Ruby LSP or RuboCop's autocorrect (comments that repeat the code, local renames, flattening nested ifs)."
+          "description": "%setting.fixOnSave%"
         },
         "humanreadable.claudeCode": {
           "type": "string",
@@ -170,11 +191,11 @@
             "panel"
           ],
           "enumDescriptions": [
-            "Start working right away, in a terminal tab next to the code (needs the claude command).",
-            "Write the message in Claude Code's chat panel. You press Enter to start."
+            "%setting.claudeCode.terminal%",
+            "%setting.claudeCode.panel%"
           ],
           "default": "terminal",
-          "description": "Where \"Let Claude fix\" opens Claude Code."
+          "description": "%setting.claudeCode%"
         }
       }
     },

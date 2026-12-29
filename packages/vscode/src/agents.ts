@@ -16,6 +16,7 @@ import {
   writeAgentPrograms,
   type AgentName,
 } from "@humanreadable/core";
+import { translate } from "./language";
 
 const LABELS: Record<AgentName, string> = { claude: "Claude Code", codex: "Codex", copilot: "Copilot", gemini: "Gemini" };
 // Each agent keeps its own folder in the user's home once it has been used.
@@ -61,18 +62,19 @@ export async function connectWithConsent(root: string): Promise<boolean> {
   const agents = hasNode() ? installed : [];
   const notes = noteFiles(installed);
   const checks = agents.length > 0
-    ? `\n\nAfter each change, ${agents.map((agent) => LABELS[agent]).join(", ")} will also run HumanReadable on the changed file, and hear only about the issues this change added (settings in ${agents.map(hookFile).join(", ")}).`
+    ? `\n\n${translate("After each change, these AIs will also run HumanReadable on the changed file, and hear only about the issues this change added: {names} (settings in {files}).", { names: agents.map((agent) => LABELS[agent]).join(", "), files: agents.map(hookFile).join(", ") })}`
     : "";
-  const noteText = notes.length > 0 ? ` A short note tells your AI about it, in ${notes.join(", ")}.` : "";
-  const detail = `The diagnosis goes in .humanreadable/.${noteText}${checks}\n\nYour own instructions (AGENTS.md, CLAUDE.md, GEMINI.md) are not changed, and the new files are hidden from git. "Disconnect" removes all of it.`;
-  if ((await vscode.window.showInformationMessage("Connect the AI agents of this project?", { modal: true, detail }, "Connect")) !== "Connect") {
+  const noteText = notes.length > 0 ? ` ${translate("A short note tells your AI about it, in {files}.", { files: notes.join(", ") })}` : "";
+  const detail = `${translate("The diagnosis goes in .humanreadable/.")}${noteText}${checks}\n\n${translate("Your own instructions (AGENTS.md, CLAUDE.md, GEMINI.md) are not changed, and the new files are hidden from git. \"Disconnect\" removes all of it.")}`;
+  const connect = translate("Connect");
+  if ((await vscode.window.showInformationMessage(translate("Connect the AI agents of this project?"), { modal: true, detail }, connect)) !== connect) {
     return false;
   }
   await connectAgents(root, installed);
   await writeAgentPrograms(root, enginePath());
   const refused = await addHooks(root, agents);
   if (refused.length > 0) {
-    void vscode.window.showWarningMessage(`HumanReadable could not read ${refused.map(hookFile).join(", ")}, and left it as it is. The agent still reads the diagnosis.`);
+    void vscode.window.showWarningMessage(translate("HumanReadable could not read {files}, and left it as it is. The agent still reads the diagnosis.", { files: refused.map(hookFile).join(", ") }));
   }
   return true;
 }

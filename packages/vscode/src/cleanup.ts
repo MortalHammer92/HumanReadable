@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { applySafeCleanup, chosenItems, findConfig, languageFromFileName, testRunner, type CleanupItem, type SourceFile } from "@humanreadable/core";
+import { translate, translateMessage } from "./language";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { listWorkspaceFiles } from "./report";
 
@@ -23,24 +24,24 @@ async function isConfirmed(root: string, unused: readonly CleanupItem[], testCom
   const names = unused.slice(0, LISTED_ITEMS).map((item) => (item.name ? `${item.name} (${path.relative(root, item.fileName)})` : path.relative(root, item.fileName)));
   const left = unused.length - names.length;
   const tests = testCommand
-    ? `This command of the project runs before and after, and everything is put back if it fails:\n${testCommand}`
-    : "The tests of this project will not run: add \"testCommand\" to .humanreadable.json to check that nothing breaks.";
-  const detail = [names.join("\n") + (left > 0 ? `\nand ${left} more` : ""), "Everything goes into one git commit, which `git revert` undoes.", tests].join("\n\n");
-  const action = "Remove in one git commit";
-  return (await vscode.window.showWarningMessage(`Remove ${unused.length} unused items?`, { modal: true, detail }, action)) === action;
+    ? `${translate("This command of the project runs before and after, and everything is put back if it fails:")}\n${testCommand}`
+    : translate("The tests of this project will not run: add \"testCommand\" to .humanreadable.json to check that nothing breaks.");
+  const detail = [names.join("\n") + (left > 0 ? `\n${translate("And {count} more.", { count: left })}` : ""), translate("Everything goes into one git commit, which `git revert` undoes."), tests].join("\n\n");
+  const action = translate("Remove in one git commit");
+  return (await vscode.window.showWarningMessage(translate("Remove what is checked: {count}", { count: unused.length }), { modal: true, detail }, action)) === action;
 }
 
 /** Removes what the user checked, in one git commit. Gives back what was done, if anything. */
 export async function removeChecked(folder: vscode.WorkspaceFolder, analyzer: ProjectAnalyzer, keys: readonly string[]): Promise<string | undefined> {
   if (vscode.workspace.textDocuments.some((document) => document.isDirty)) {
-    void vscode.window.showWarningMessage("HumanReadable: save your files first, so the changes do not mix with unsaved work.");
+    void vscode.window.showWarningMessage(`HumanReadable: ${translate("Save your files first, so the changes do not mix with unsaved work.")}`);
     return undefined;
   }
   const root = folder.uri.fsPath;
   const inProgress = <Result>(title: string, work: () => Promise<Result>): Thenable<Result> =>
     vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `HumanReadable: ${title}` }, work);
   // The files may have changed since the list was drawn: only what is still unused is removed.
-  const { items, sources } = await inProgress("checking the list again…", async () => {
+  const { items, sources } = await inProgress(translate("checking the list again…"), async () => {
     const { fileNames } = await listWorkspaceFiles(folder, {});
     const found = chosenItems(root, await analyzer.planCleanup(root, fileNames), keys);
     return { items: found, sources: await readChangedFiles(found) };
@@ -49,10 +50,10 @@ export async function removeChecked(folder: vscode.WorkspaceFolder, analyzer: Pr
   if (items.length === 0 || !(await isConfirmed(root, items, testCommand))) {
     return undefined;
   }
-  const applied = await inProgress("removing unused code…", () => applySafeCleanup(root, items, sources, testCommand ? testRunner(root, testCommand) : undefined));
+  const applied = await inProgress(translate("removing unused code…"), () => applySafeCleanup(root, items, sources, testCommand ? testRunner(root, testCommand) : undefined));
   if (applied.refused) {
-    void vscode.window.showWarningMessage(`HumanReadable changed nothing: ${applied.refused}.`);
+    void vscode.window.showWarningMessage(`HumanReadable: ${translate("nothing was changed: {reason}.", { reason: translateMessage(applied.refused) })}`);
     return undefined;
   }
-  return `${items.length} removed, in commit ${applied.commit}. To undo: git revert ${applied.commit}`;
+  return translate("Removed: {count}, in commit {commit}. To undo: git revert {commit}", { count: items.length, commit: applied.commit ?? "" });
 }

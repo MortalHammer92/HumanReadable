@@ -13,6 +13,7 @@ import {
   type ProjectReport,
   type SourceFile,
 } from "@humanreadable/core";
+import { translate, translateMessage } from "./language";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 
 // Size of the random token that lets only our own script run in the report page.
@@ -66,7 +67,7 @@ function escapeHtml(text: string): string {
 }
 
 function skippedNote(report: ProjectReport): string {
-  return report.skipped.length > 0 ? ` (${report.skipped.length} generated, minified or very large files left out)` : "";
+  return report.skipped.length > 0 ? ` ${translate("Generated, minified or very large files left out: {count}.", { count: report.skipped.length })}` : "";
 }
 
 /** One foldable row per file with issues, worst first. */
@@ -79,7 +80,7 @@ function fileRows(report: ProjectReport, root: string): string {
         .map(
           (issue) =>
             `<li><a href="#" data-file="${escapeHtml(file.fileName)}" data-line="${issue.start.row}">` +
-            `line ${issue.start.row + 1}</a> <code>${issue.ruleId}</code> ${escapeHtml(issue.message)}</li>`,
+            `${escapeHtml(translate("Line {line}", { line: issue.start.row + 1 }))}</a> <code>${issue.ruleId}</code> ${escapeHtml(translateMessage(issue.message))}</li>`,
         )
         .join("");
       return (
@@ -89,7 +90,7 @@ function fileRows(report: ProjectReport, root: string): string {
     })
     .join("");
   const left = withIssues.length - MAX_REPORTED_FILES;
-  return left > 0 ? `${rows}<p>And ${left} more files with better scores.</p>` : rows;
+  return left > 0 ? `${rows}<p>${escapeHtml(translate("And {count} more.", { count: left }))}</p>` : rows;
 }
 
 /** The report page: the project score, then the files with issues, worst first. */
@@ -104,8 +105,8 @@ function reportHtml(report: ProjectReport, root: string, nonce: string): string 
   summary { cursor: pointer; } li { margin: 4px 0; } a { color: var(--vscode-textLink-foreground); }
 </style></head><body>
 <p class="score">${report.score}/100</p>
-<p>${report.files.length} files checked, ${report.issueTotal} issues${skippedNote(report)}. Files to look at first:</p>
-${rows || "<p>Every file is clean.</p>"}
+<p>${escapeHtml(translate("Files checked: {files}. Issues: {issues}.", { files: report.files.length, issues: report.issueTotal }))}${escapeHtml(skippedNote(report))} ${escapeHtml(translate("Files to look at first:"))}</p>
+${rows || `<p>${escapeHtml(translate("Every file is clean."))}</p>`}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   document.addEventListener("click", (event) => {
@@ -122,17 +123,17 @@ ${rows || "<p>Every file is clean.</p>"}
 export async function showProjectReport(analyzer: ProjectAnalyzer, userSettings: AnalyzeOptions): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
-    void vscode.window.showInformationMessage("HumanReadable: open a folder to get a project report.");
+    void vscode.window.showInformationMessage(`HumanReadable: ${translate("open a folder to get a project report.")}`);
     return;
   }
   const report = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: "HumanReadable: analyzing the project…" },
+    { location: vscode.ProgressLocation.Notification, title: `HumanReadable: ${translate("analyzing the project…")}` },
     async () => {
       const { fileNames, options } = await listWorkspaceFiles(folder, userSettings);
       return analyzer.analyze(folder.uri.fsPath, fileNames, options);
     },
   );
-  const panel = vscode.window.createWebviewPanel("humanreadableReport", "HumanReadable report", vscode.ViewColumn.Beside, {
+  const panel = vscode.window.createWebviewPanel("humanreadableReport", translate("HumanReadable report"), vscode.ViewColumn.Beside, {
     enableScripts: true,
   });
   const nonce = randomBytes(NONCE_BYTES).toString("hex");

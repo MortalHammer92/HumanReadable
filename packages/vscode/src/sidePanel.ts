@@ -28,6 +28,7 @@ import { PanelPage, type PanelRequest, type PanelTab, type ProjectScope } from "
 import { measureOf, recordScore } from "./projectHistory";
 import { cleanupView, fileView, GOAL_STEPS, hasSafeFix, LANGUAGE_RULE_ID, projectView } from "./panelState";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
+import { translate, translateMessage } from "./language";
 import { removeChecked } from "./cleanup";
 import { fixChangedFiles, fixProject } from "./projectFixes";
 import { listWorkspaceFiles, supportedFilesPattern } from "./report";
@@ -77,7 +78,7 @@ class Refresher {
 function workspaceFolder(): vscode.WorkspaceFolder {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
-    throw new Error("Open a folder first.");
+    throw new Error(translate("Open a folder first."));
   }
   return folder;
 }
@@ -151,6 +152,11 @@ export class SidePanel implements vscode.Disposable {
     this.agentsConnected = connected;
     this.page.update({ agentsConnected: connected, checkedBy });
     return connected;
+  }
+
+  /** Draws the page again in the language that was just chosen. */
+  changeLanguage(): void {
+    this.page.changeLanguage();
   }
 
   /** Reads everything again, e.g. after a setting changed or HumanReadable made a commit. */
@@ -291,6 +297,8 @@ export class SidePanel implements vscode.Disposable {
     readGuide: () => this.guide.run(),
     copyForAI: ({ scope }) => this.copyForAI(scope),
     giveToClaude: ({ scope }) => this.giveToClaude(scope),
+    // VS Code then tells every part of the extension, this panel included.
+    language: ({ language }) => vscode.workspace.getConfiguration("humanreadable").update("language", language, vscode.ConfigurationTarget.Global),
     copyReview: () => this.copyReview(),
     reviewWithClaude: () => this.reviewWithClaude(),
     showClaude: () => this.claudeTerminal?.show(),
@@ -322,14 +330,14 @@ export class SidePanel implements vscode.Disposable {
   private async changeFolder(change: "leaveOut" | "protect", folder: string): Promise<void> {
     const setting = change === "protect" ? "protected" : "ignore";
     this.undoSetting = await addFolderTo(setting, workspaceFolder().uri.fsPath, folder);
-    const effect = change === "protect" ? "is protected from now on: checked, never changed" : "is left out from now on";
-    this.showSettingChange(`${folder} ${effect} (setting "${setting}" in .humanreadable.json)`);
+    const effect = change === "protect" ? translate("{what} is protected from now on: checked, never changed.", { what: folder }) : translate("{what} is left out from now on.", { what: folder });
+    this.showSettingChange(effect, setting);
   }
 
   private async accept(accepted: string | number): Promise<void> {
     this.undoSetting = await acceptInProject(workspaceFolder().uri.fsPath, accepted);
     const setting = typeof accepted === "number" ? "allowedNumbers" : "allowedNames";
-    this.showSettingChange(`${accepted} is accepted everywhere from now on (setting "${setting}" in .humanreadable.json)`);
+    this.showSettingChange(translate("{what} is accepted everywhere from now on.", { what: accepted }), setting);
   }
 
   /** From now on, "New issues" only shows what was not there today. */
@@ -339,17 +347,18 @@ export class SidePanel implements vscode.Disposable {
     }
     const root = workspaceFolder().uri.fsPath;
     await saveBaseline(root, this.report, new Date());
-    this.page.update({ done: { text: `Picture taken (${BASELINE_FILE}). Commit it to share it with your team.`, canUndo: false } });
+    this.page.update({ done: { text: translate("Picture taken ({file}). Commit it to share it with your team.", { file: BASELINE_FILE }), canUndo: false } });
     await this.showProject(root, this.report);
   }
 
   private async acceptLanguages(): Promise<void> {
     this.undoSetting = await turnRuleOff(workspaceFolder().uri.fsPath, LANGUAGE_RULE_ID);
-    this.showSettingChange(`Names in two languages are accepted from now on (rule ${LANGUAGE_RULE_ID} is off in .humanreadable.json)`);
+    this.showSettingChange(translate("Names in two languages are accepted from now on."), "rules");
   }
 
   /** Reads the project again with its new settings, and says what changed. */
-  private showSettingChange(text: string): void {
+  private showSettingChange(effect: string, setting: string): void {
+    const text = `${effect} ${translate("(Setting \"{setting}\" in .humanreadable.json.)", { setting })}`;
     this.page.update({ project: undefined, done: { text, canUndo: true } });
     this.refresh();
   }
@@ -376,12 +385,12 @@ export class SidePanel implements vscode.Disposable {
     const language = languageFromFileName(document.fileName);
     const issue = this.source.issuesOf(document)[position];
     if (fix.safety === "safe" && issue && language && !(await isProvenFix(document.getText(), issue, language))) {
-      this.page.update({ done: { text: "Not applied: this change could not be proven safe. Change it by hand or with your AI.", canUndo: false } });
+      this.page.update({ done: { text: translate("Not applied: this change could not be proven safe. Change it by hand or with your AI."), canUndo: false } });
       return;
     }
     await this.reportFix(document, async () => {
       const edit = new vscode.WorkspaceEdit();
-      const metadata = { label: fix.title, needsConfirmation: fix.safety === "structural" };
+      const metadata = { label: translateMessage(fix.title), needsConfirmation: fix.safety === "structural" };
       for (const change of fix.edits) {
         const range = new vscode.Range(change.start.row, change.start.column, change.end.row, change.end.column);
         edit.replace(document.uri, range, change.newText, metadata);
@@ -398,8 +407,8 @@ export class SidePanel implements vscode.Disposable {
     await this.source.refresh(document);
     if (count > 0) {
       const after = this.source.scoreOf(document);
-      const gain = before === after ? "" : `: ${before} → ${after}`;
-      const text = `${count} ${count === 1 ? "fix" : "fixes"} applied${gain}`;
+      const gain = before === after ? "" : ` (${before} → ${after})`;
+      const text = `${translate("Fixes applied: {count}", { count })}${gain}`;
       this.page.update({ done: { text, canUndo: true } });
     }
   }
@@ -408,7 +417,7 @@ export class SidePanel implements vscode.Disposable {
     if (this.undoSetting) {
       const isUndone = await this.undoSetting();
       this.undoSetting = undefined;
-      this.page.update({ project: undefined, done: isUndone ? undefined : { text: "Not undone: .humanreadable.json was changed since. Change it by hand.", canUndo: false } });
+      this.page.update({ project: undefined, done: isUndone ? undefined : { text: translate("Not undone: .humanreadable.json was changed since. Change it by hand."), canUndo: false } });
       this.refresh();
       return;
     }
@@ -457,14 +466,14 @@ export class SidePanel implements vscode.Disposable {
       return;
     }
     if (await this.showConnection()) {
-      this.page.update({ done: { text: "Connected. Open a new session of your AI so that it reads its new settings.", canUndo: false } });
+      this.page.update({ done: { text: translate("Connected. Open a new session of your AI so that it reads its new settings."), canUndo: false } });
       await this.project.run();
     }
   }
 
   private async copyForAI(scope: "file" | "project"): Promise<void> {
     await vscode.env.clipboard.writeText(await this.promptFor(scope));
-    this.page.update({ done: { text: "Copied. Paste it in Codex, Gemini, Copilot or any other AI.", canUndo: false } });
+    this.page.update({ done: { text: translate("Copied. Paste it in Codex, Gemini, Copilot or any other AI."), canUndo: false } });
   }
 
   private async giveToClaude(scope: "file" | "project"): Promise<void> {
@@ -476,7 +485,7 @@ export class SidePanel implements vscode.Disposable {
     const folder = workspaceFolder();
     const given = await giveToClaude(prompt, folder.uri);
     if (given?.handover === "prefilled") {
-      this.page.update({ done: { text: "Ready in Claude Code: press Enter there to start.", canUndo: false } });
+      this.page.update({ done: { text: translate("Ready in Claude Code: press Enter there to start."), canUndo: false } });
     } else if (given?.terminal) {
       this.claudeTerminal = given.terminal;
       const isFile = scope === "file" && this.document;
@@ -488,7 +497,7 @@ export class SidePanel implements vscode.Disposable {
   /** What the last changes may have broken, to be read by an AI that did not write them. */
   private async readReview(): Promise<string> {
     const folder = workspaceFolder();
-    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "HumanReadable: comparing the code before and after…" }, async () => {
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `HumanReadable: ${translate("comparing the code before and after…")}` }, async () => {
       const { fileNames, options, testCommand } = await listWorkspaceFiles(folder, this.userSettings());
       return this.analyzer.review(folder.uri.fsPath, fileNames, options, testCommand);
     });
@@ -496,14 +505,14 @@ export class SidePanel implements vscode.Disposable {
 
   private async copyReview(): Promise<void> {
     await vscode.env.clipboard.writeText(await this.readReview());
-    this.page.update({ done: { text: "Review copied. Paste it in a new session of your AI: it judges better what it did not write itself.", canUndo: false } });
+    this.page.update({ done: { text: translate("Review copied. Paste it in a new session of your AI: it judges better what it did not write itself."), canUndo: false } });
   }
 
   private async reviewWithClaude(): Promise<void> {
     const review = await this.readReview();
     const given = await giveToClaude(review.slice(0, MAX_PROMPT_CHARACTERS), workspaceFolder().uri);
     if (given?.handover === "prefilled") {
-      this.page.update({ done: { text: "Ready in Claude Code: press Enter there to start.", canUndo: false } });
+      this.page.update({ done: { text: translate("Ready in Claude Code: press Enter there to start."), canUndo: false } });
     }
   }
 

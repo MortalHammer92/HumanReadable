@@ -1,6 +1,7 @@
 // "Fix the project" and "Fix the changed files": the safe fixes, applied to many files at once.
 import * as vscode from "vscode";
 import { fixSource, languageFromFileName, type AnalyzeOptions } from "@humanreadable/core";
+import { translate, translateMessage } from "./language";
 import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { listWorkspaceFiles } from "./report";
 
@@ -20,25 +21,25 @@ async function isConfirmed(question: string, detail: string, action: string): Pr
 /** Every safe fix of every file, in one git commit that `git revert` undoes. Gives back what was done, if anything. */
 export async function fixProject(folder: vscode.WorkspaceFolder, analyzer: ProjectAnalyzer, userSettings: AnalyzeOptions): Promise<string | undefined> {
   if (vscode.workspace.textDocuments.some((document) => document.isDirty)) {
-    void vscode.window.showWarningMessage("HumanReadable: save your files first, so the fixes do not mix with unsaved work.");
+    void vscode.window.showWarningMessage(`HumanReadable: ${translate("Save your files first, so the changes do not mix with unsaved work.")}`);
     return undefined;
   }
   const { fileNames, options, testCommand } = await listWorkspaceFiles(folder, userSettings);
   // This command comes from a file of the project: the user reads it before it runs.
-  const tests = testCommand ? `\n\nThis command of the project runs before and after, and everything is put back if it fails:\n${testCommand}` : "";
-  if (!(await isConfirmed("Apply every safe fix of the project?", `Everything goes into one git commit, which \`git revert\` undoes.${tests}`, "Fix in one git commit"))) {
+  const tests = testCommand ? `\n\n${translate("This command of the project runs before and after, and everything is put back if it fails:")}\n${testCommand}` : "";
+  if (!(await isConfirmed(translate("Apply every safe fix of the project?"), `${translate("Everything goes into one git commit, which `git revert` undoes.")}${tests}`, translate("Fix in one git commit")))) {
     return undefined;
   }
   const applied = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: "HumanReadable: fixing the project…" },
+    { location: vscode.ProgressLocation.Notification, title: `HumanReadable: ${translate("fixing the project…")}` },
     () => analyzer.fixProject(folder.uri.fsPath, fileNames, options, testCommand),
   );
   if (applied.refused) {
-    void vscode.window.showWarningMessage(`HumanReadable changed nothing: ${applied.refused}.`);
+    void vscode.window.showWarningMessage(`HumanReadable: ${translate("nothing was changed: {reason}.", { reason: translateMessage(applied.refused) })}`);
     return undefined;
   }
   const fixTotal = applied.fixedFiles.reduce((sum, file) => sum + file.applied.length, 0);
-  return `${fixTotal} safe fixes in ${applied.fixedFiles.length} files, in commit ${applied.commit}`;
+  return translate("Fixes applied: {count} (files: {files}), in commit {commit}", { count: fixTotal, files: applied.fixedFiles.length, commit: applied.commit ?? "" });
 }
 
 /**
@@ -50,8 +51,8 @@ export async function fixChangedFiles(
   optionsFor: (document: vscode.TextDocument) => Promise<AnalyzeOptions | undefined>,
 ): Promise<string | undefined> {
   const reviewed = fileNames.slice(0, MAX_REVIEWED_FILES);
-  const limit = fileNames.length > reviewed.length ? ` These are the ${reviewed.length} with the lowest scores, out of ${fileNames.length}.` : "";
-  if (!(await isConfirmed(`Apply the safe fixes to ${reviewed.length} changed files?`, `They stay unsaved so you can review them, and Ctrl+Z undoes each one.${limit}`, "Fix them"))) {
+  const limit = fileNames.length > reviewed.length ? ` ${translate("These are the {count} with the lowest scores, out of {total}.", { count: reviewed.length, total: fileNames.length })}` : "";
+  if (!(await isConfirmed(translate("Apply the safe fixes to the changed files ({count})?", { count: reviewed.length }), `${translate("They stay unsaved so you can review them, and Ctrl+Z undoes each one.")}${limit}`, translate("Fix them")))) {
     return undefined;
   }
   const edit = new vscode.WorkspaceEdit();
@@ -67,5 +68,5 @@ export async function fixChangedFiles(
     }
   }
   await vscode.workspace.applyEdit(edit);
-  return fixTotal > 0 ? `${fixTotal} safe fixes in ${edit.size} files. Review them, then save` : "No safe fix left in these files";
+  return fixTotal > 0 ? translate("Fixes applied: {count} (files: {files}). Review them, then save.", { count: fixTotal, files: edit.size }) : translate("No safe fix left in these files.");
 }

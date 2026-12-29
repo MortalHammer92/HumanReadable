@@ -23,6 +23,7 @@ import {
   type AnalyzeOptions,
   type Issue,
 } from "@humanreadable/core";
+import { chooseLanguage, setLanguage, translate, translateMessage } from "./language";
 import { HumanReadableCodeActions } from "./fixes";
 import { ProjectAnalyzer } from "./projectAnalyzer";
 import { showProjectReport } from "./report";
@@ -40,7 +41,7 @@ function toDiagnostic(issue: Issue): vscode.Diagnostic {
   const range = new vscode.Range(issue.start.row, issue.start.column, issue.end.row, issue.end.column);
   const severity =
     issue.severity === "warning" ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information;
-  const diagnostic = new vscode.Diagnostic(range, issue.message, severity);
+  const diagnostic = new vscode.Diagnostic(range, translateMessage(issue.message), severity);
   diagnostic.source = DIAGNOSTIC_SOURCE;
   diagnostic.code = issue.ruleId;
   return diagnostic;
@@ -59,9 +60,9 @@ function readUserSettings(): AnalyzeOptions {
   };
 }
 
-function plural(count: number, word: string): string {
-  const pluralWord = word.endsWith("x") ? `${word}es` : `${word}s`;
-  return `${count} ${count === 1 ? word : pluralWord}`;
+/** The language of the settings, or else the one of VS Code. */
+function readLanguage(): void {
+  setLanguage(chooseLanguage(vscode.workspace.getConfiguration("humanreadable").get<string>("language", "auto"), vscode.env.language));
 }
 
 /** Finds the .humanreadable.json that applies to each folder, reading each file only once. */
@@ -188,7 +189,7 @@ class DiagnosticsController implements vscode.Disposable, IssueSource {
       return;
     }
     this.statusBar.text = `$(eye) ${score}/100`;
-    this.statusBar.tooltip = "HumanReadable score of this file. Click to open the panel.";
+    this.statusBar.tooltip = translate("HumanReadable score of this file. Click to open the panel.");
     this.statusBar.command = "humanreadable.openPanel";
     this.statusBar.show();
   }
@@ -231,35 +232,35 @@ async function fixFile(controller: DiagnosticsController, uri?: vscode.Uri, quie
   const language = document ? languageFromFileName(document.fileName) : undefined;
   const options = document ? await controller.optionsFor(document) : undefined;
   if (!document || !language || !options) {
-    tell("nothing to fix in this file.");
+    tell(translate("nothing to fix in this file."));
     return 0;
   }
   const fixed = await fixSource(document.getText(), language, options);
   if (fixed.applied.length === 0) {
     const left = controller.issuesOf(document).length;
-    tell(left > 0 ? `no automatic fix here. ${plural(left, "issue")} need a choice only you or your AI can make.` : "no issue in this file.");
+    tell(left > 0 ? translate("no automatic fix here. What is left needs a choice only you or your AI can make: {count}.", { count: left }) : translate("no issue in this file."));
     return 0;
   }
   const edit = new vscode.WorkspaceEdit();
   replaceText(edit, document, fixed.source);
   await vscode.workspace.applyEdit(edit);
-  tell(`${plural(fixed.applied.length, "safe fix")} applied.`);
+  tell(translate("Fixes applied: {count}", { count: fixed.applied.length }));
   return fixed.applied.length;
 }
 
 async function analyzeActiveFile(controller: DiagnosticsController): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
-    void vscode.window.showInformationMessage("HumanReadable: open a file to analyze it.");
+    void vscode.window.showInformationMessage(`HumanReadable: ${translate("open a file to analyze it.")}`);
     return;
   }
   if (!languageFromFileName(editor.document.fileName)) {
-    void vscode.window.showInformationMessage("HumanReadable does not support this file type yet.");
+    void vscode.window.showInformationMessage(`HumanReadable: ${translate("this file type is not supported yet.")}`);
     return;
   }
   await controller.refresh(editor.document);
   const count = controller.issueCount(editor.document);
-  const summary = count === 0 ? "no issues found." : `${plural(count, "issue")} found.`;
+  const summary = count === 0 ? translate("no issue in this file.") : translate("issues found: {count}.", { count });
   void vscode.window.showInformationMessage(`HumanReadable: ${summary}`);
 }
 
@@ -304,6 +305,7 @@ function watchProjectConfigs(configs: ProjectConfigs, controller: DiagnosticsCon
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  readLanguage();
   // The packaged extension carries its WebAssembly files in dist/; during development they come from node_modules.
   const bundledWasm = path.join(context.extensionPath, "dist", "wasm");
   const wasmFolder = existsSync(bundledWasm) ? bundledWasm : undefined;
@@ -327,6 +329,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidCloseTextDocument((document) => controller.forget(document)),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("humanreadable")) {
+        readLanguage();
+        panel.changeLanguage();
         controller.refreshAllOpenDocuments();
         panel.refresh();
       }

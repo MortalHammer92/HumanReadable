@@ -13,6 +13,7 @@ import {
   type Issue,
   type TextEdit,
 } from "@humanreadable/core";
+import { translate } from "./language";
 import { loadWorkspaceFiles } from "./report";
 
 // Changes made from a name the user typed are shown in VS Code's refactoring preview first.
@@ -27,7 +28,7 @@ async function applyUnlessProtected(edit: vscode.WorkspaceEdit): Promise<void> {
   for (const [uri] of edit.entries()) {
     const loaded = await findConfig(uri.fsPath);
     if (loaded && isIgnored(uri.fsPath, loaded.directory, loaded.config.protected ?? [])) {
-      void vscode.window.showWarningMessage(`HumanReadable changed nothing: ${vscode.workspace.asRelativePath(uri)} is protected in .humanreadable.json.`);
+      void vscode.window.showWarningMessage(`HumanReadable: ${translate("nothing was changed: {file} is protected in .humanreadable.json.", { file: vscode.workspace.asRelativePath(uri) })}`);
       return;
     }
   }
@@ -47,9 +48,9 @@ export async function extractConstantCommand(uri: vscode.Uri, row: number, optio
     return;
   }
   const name = await vscode.window.showInputBox({
-    title: `Name for ${document.getText(new vscode.Range(picked.start.row, picked.start.column, picked.end.row, picked.end.column))}`,
-    prompt: "Say what the number stands for, in UPPER_CASE, e.g. VAT_RATE or MAX_RETRIES",
-    validateInput: (text) => (CONSTANT_NAME.test(text) ? undefined : "Use UPPER_CASE letters, digits and underscores, e.g. VAT_RATE"),
+    title: translate("Name for {number}", { number: document.getText(new vscode.Range(picked.start.row, picked.start.column, picked.end.row, picked.end.column)) }),
+    prompt: translate("Say what the number stands for, in UPPER_CASE, e.g. VAT_RATE or MAX_RETRIES"),
+    validateInput: (text) => (CONSTANT_NAME.test(text) ? undefined : translate("Use UPPER_CASE letters, digits and underscores, e.g. VAT_RATE")),
   });
   const fix = name ? await extractConstant(document.getText(), language, picked, name, numbers) : undefined;
   if (!fix) {
@@ -65,7 +66,7 @@ export async function extractPartialCommand(options: AnalyzeOptions): Promise<vo
   const editor = vscode.window.activeTextEditor;
   const folder = editor ? vscode.workspace.getWorkspaceFolder(editor.document.uri) : undefined;
   if (!editor || !folder || languageFromFileName(editor.document.fileName)?.template !== "erb") {
-    void vscode.window.showInformationMessage("HumanReadable: open an ERB view and put the cursor in a repeated block.");
+    void vscode.window.showInformationMessage(`HumanReadable: ${translate("open an ERB view and put the cursor in a repeated block.")}`);
     return;
   }
   const { files } = await loadWorkspaceFiles(folder, options);
@@ -75,13 +76,13 @@ export async function extractPartialCommand(options: AnalyzeOptions): Promise<vo
     copies.some((copy) => copy.fileName === editor.document.fileName && copy.firstRow <= line && line <= copy.lastRow),
   );
   if (!group) {
-    void vscode.window.showInformationMessage("HumanReadable: this block is not repeated in other views.");
+    void vscode.window.showInformationMessage(`HumanReadable: ${translate("this block is not repeated in other views.")}`);
     return;
   }
   const name = await vscode.window.showInputBox({
-    title: `Partial for a block repeated ${group.length} times`,
-    prompt: "Name of the partial, in snake_case, e.g. product_card",
-    validateInput: (text) => (PARTIAL_NAME.test(text) ? undefined : "Use lowercase letters, digits and underscores, e.g. product_card"),
+    title: translate("Partial for a repeated block (copies: {count})", { count: group.length }),
+    prompt: translate("Name of the partial, in snake_case, e.g. product_card"),
+    validateInput: (text) => (PARTIAL_NAME.test(text) ? undefined : translate("Use lowercase letters, digits and underscores, e.g. product_card")),
   });
   const extraction = name ? extractPartial(group, name, new Map(views.map((view) => [view.fileName, view.source]))) : undefined;
   if (!extraction) {
@@ -120,8 +121,8 @@ export async function harmonizeNamesCommand(issues: readonly Issue[], document: 
     }
   }
   if (renamed === 0) {
-    const reason = styleIssues.length === 0 ? "every name already follows the style" : "the language extension could not rename these names";
-    void vscode.window.showInformationMessage(`HumanReadable: nothing to rename (${reason}).`);
+    const reason = styleIssues.length === 0 ? translate("every name already follows the style") : translate("the language extension could not rename these names");
+    void vscode.window.showInformationMessage(`HumanReadable: ${translate("nothing to rename: {reason}.", { reason })}`);
     return;
   }
   await applyUnlessProtected(combined);

@@ -1,0 +1,22 @@
+{
+  "command.analyzeFile": "Analyze File",
+  "command.showReport": "Show Project Report",
+  "command.fixFile": "Fix All Safe Issues in File",
+  "command.cleanProject": "Clean Project (unused files and functions)",
+  "command.extractPartial": "Extract Repeated HTML into a Partial…",
+  "command.harmonizeNames": "Harmonize Names in File (with preview)",
+  "command.extractConstant": "Put Number in a Named Constant…",
+  "command.refreshPanel": "Refresh Panel",
+  "command.openPanel": "Open Panel",
+  "setting.maxFunctionLines": "Maximum number of lines in a function before HumanReadable flags it (rule HR001).",
+  "setting.maxFileLines": "Maximum number of lines of code in a file before HumanReadable flags it (rule HR007).",
+  "setting.maxParameters": "How many values a function can need in the right order before HumanReadable flags it (rule HR009).",
+  "setting.maxNestingDepth": "Maximum nesting depth inside a function (if, for, while, try…) before HumanReadable flags it (rule HR002).",
+  "setting.allowedNames": "Names that HumanReadable must accept even if they look vague (rule HR003), e.g. \"df\" in a data-science project.",
+  "setting.allowedNumbers": "Numbers that HumanReadable accepts without a name (rule HR004).",
+  "setting.fixOnSave": "Apply HumanReadable's safe fixes every time a file is saved, like Ruby LSP or RuboCop's autocorrect (comments that repeat the code, local renames, flattening nested ifs).",
+  "setting.claudeCode": "Where \"Let Claude fix\" opens Claude Code.",
+  "setting.claudeCode.terminal": "Start working right away, in a terminal tab next to the code (needs the claude command).",
+  "setting.claudeCode.panel": "Write the message in Claude Code's chat panel. You press Enter to start.",
+  "setting.language": "Language of the panel, the warnings and the messages. \"auto\" follows the language of VS Code. Your AIs, the command line and the settings files keep working in English."
+}

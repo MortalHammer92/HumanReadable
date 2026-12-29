@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { translate, translateMessage } from "./language";
 import { isProvenFix, languageFromFileName, type Fix, type Issue } from "@humanreadable/core";
 
 export const FIX_ALL_KIND = vscode.CodeActionKind.SourceFixAll.append("humanreadable");
@@ -45,19 +46,19 @@ export class HumanReadableCodeActions implements vscode.CodeActionProvider {
       if (!issue.fix || !issueRange(issue).intersection(range) || !(await isOffered(document, issue))) {
         continue;
       }
-      const action = new vscode.CodeAction(`HumanReadable: ${issue.fix.title}`, vscode.CodeActionKind.QuickFix);
+      const action = new vscode.CodeAction(`HumanReadable: ${translateMessage(issue.fix.title)}`, vscode.CodeActionKind.QuickFix);
       action.edit = toWorkspaceEdit(document.uri, issue.fix);
       action.isPreferred = issue.fix.safety === "safe";
       action.diagnostics = context.diagnostics.filter((diagnostic) => diagnostic.code === issue.ruleId);
       actions.push(action);
     }
     for (const issue of issues.filter((found) => found.ruleId === "HR004" && issueRange(found).intersection(range))) {
-      const extract = new vscode.CodeAction("HumanReadable: put this number in a named constant…", vscode.CodeActionKind.RefactorExtract);
+      const extract = new vscode.CodeAction(`HumanReadable: ${translate("put this number in a named constant…")}`, vscode.CodeActionKind.RefactorExtract);
       extract.command = { title: extract.title, command: "humanreadable.extractConstant", arguments: [document.uri, issue.start.row] };
       actions.push(extract);
     }
     if (issues.some((issue) => issue.fix?.safety === "safe")) {
-      const fixAll = new vscode.CodeAction("HumanReadable: fix all safe issues in this file", FIX_ALL_KIND);
+      const fixAll = new vscode.CodeAction(`HumanReadable: ${translate("fix all safe issues in this file")}`, FIX_ALL_KIND);
       fixAll.command = { title: fixAll.title, command: "humanreadable.fixFile", arguments: [document.uri] };
       actions.push(fixAll);
     }
