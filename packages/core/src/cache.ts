@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import type { AnalyzeOptions } from "./analyze";
+import { isProtected } from "./config";
 import type { FunctionFingerprint } from "./duplicates";
 import type { Issue } from "./types";
 
 // Change this whenever a rule changes what it reports, so that old saved results are thrown away.
-export const CACHE_FORMAT = "humanreadable-cache-6";
+export const CACHE_FORMAT = "humanreadable-cache-7";
 
 /** Everything the project analysis needs from one file. */
 export interface FileAnalysis {
@@ -27,9 +28,10 @@ export class AnalysisCache {
   private modified = false;
 
   /** Identifies a file's content and the settings it was analyzed with. */
-  static keyFor(source: string, options: AnalyzeOptions): string {
-    const { fileName: _ignored, ...settings } = options;
-    return createHash("sha1").update(CACHE_FORMAT).update(JSON.stringify(settings)).update(source).digest("hex");
+  static keyFor(fileName: string, source: string, options: AnalyzeOptions): string {
+    const { fileName: _ignored, protectedFiles: _judged, ...settings } = options;
+    const isLocked = isProtected(fileName, options);
+    return createHash("sha1").update(CACHE_FORMAT).update(JSON.stringify({ ...settings, isLocked })).update(source).digest("hex");
   }
 
   /** A cache saved earlier with toJSON(); an unreadable or outdated save gives an empty cache. */

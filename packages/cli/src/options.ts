@@ -46,6 +46,14 @@ export const ANALYSIS_OPTIONS: OptionSpec[] = [
     },
   },
   {
+    flag: "--max-parameters",
+    valueLabel: "<number>",
+    help: "how many values a function can need in the right order (default: 6)",
+    apply: (options, text) => {
+      options.maxParameters = parsePositiveInteger("--max-parameters", text);
+    },
+  },
+  {
     flag: "--max-nesting-depth",
     valueLabel: "<number>",
     help: "deepest allowed nesting inside a function (default: 3)",
@@ -75,21 +83,26 @@ export const ANALYSIS_OPTIONS: OptionSpec[] = [
   },
 ];
 
-export type OutputFormat = "text" | "json" | "sarif" | "agent";
+export type OutputFormat = "text" | "json" | "sarif" | "agent" | "markdown";
 
 export interface ParsedArguments {
   paths: string[];
   analyzeOptions: AnalyzeOptions;
   format: OutputFormat;
+  /** Branch, tag or commit to compare with (`--since main`). */
+  since?: string;
   /** Options without a value, like `--safe`. */
   switches: Set<string>;
 }
 
+const FORMATS: readonly OutputFormat[] = ["text", "json", "sarif", "agent", "markdown"];
+
 function parseFormat(text: string): OutputFormat {
-  if (text !== "text" && text !== "json" && text !== "sarif" && text !== "agent") {
-    throw new UsageError("--format accepts text, json, sarif or agent.");
+  const format = FORMATS.find((known) => known === text);
+  if (!format) {
+    throw new UsageError(`--format accepts ${FORMATS.join(", ")}.`);
   }
-  return text;
+  return format;
 }
 
 /** Splits the command-line arguments into paths, analysis options and switches. */
@@ -104,6 +117,12 @@ export function parseArguments(args: string[], allowedSwitches: readonly string[
     } else if (argument === "--format") {
       parsed.format = parseFormat(args[index + 1] ?? "");
       index += 1;
+    } else if (argument === "--since") {
+      parsed.since = args[index + 1];
+      index += 1;
+      if (!parsed.since || parsed.since.startsWith("--")) {
+        throw new UsageError("--since needs a branch, a tag or a commit, e.g. --since main");
+      }
     } else if (allowedSwitches.includes(argument)) {
       parsed.switches.add(argument);
     } else if (argument.startsWith("--")) {

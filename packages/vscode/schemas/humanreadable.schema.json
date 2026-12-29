@@ -12,10 +12,12 @@
     },
     "maxFunctionLines": { "description": "Longest allowed function, in lines (HR001). Default: 40.", "type": "integer", "minimum": 1 },
     "maxFileLines": { "description": "Longest allowed file, in lines of code (HR007). Default: 500.", "type": "integer", "minimum": 1 },
+    "maxParameters": { "description": "How many values a function can need in the right order (HR009). Default: 6.", "type": "integer", "minimum": 1 },
     "maxNestingDepth": { "description": "Deepest allowed nesting inside a function (HR002). Default: 3.", "type": "integer", "minimum": 1 },
     "allowedNames": { "description": "Names HR003 must accept, e.g. \"df\".", "type": "array", "items": { "type": "string" } },
     "allowedNumbers": { "description": "Numbers HR004 accepts without a name. Default: -1, 0, 1, 2, 10, 100.", "type": "array", "items": { "type": "number" } },
     "ignore": { "description": "Files and folders to skip, written like .gitignore lines: \"legacy/\", \"*.min.js\".", "type": "array", "items": { "type": "string" } },
+    "protected": { "description": "Files and folders that are checked but never changed, written like .gitignore lines, e.g. \"vendor/\".", "type": "array", "items": { "type": "string" } },
     "style": {
       "description": "The project's habits, written by `humanreadable init` and used by the consistency rules.",
       "type": "object",

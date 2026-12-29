@@ -29,14 +29,17 @@ async function isOffered(document: vscode.TextDocument, issue: Issue): Promise<b
 export class HumanReadableCodeActions implements vscode.CodeActionProvider {
   static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorExtract, FIX_ALL_KIND];
 
-  constructor(private readonly issuesOf: (document: vscode.TextDocument) => readonly Issue[]) {}
+  constructor(
+    private readonly issuesOf: (document: vscode.TextDocument) => readonly Issue[],
+    private readonly isProtected: (document: vscode.TextDocument) => Promise<boolean>,
+  ) {}
 
   async provideCodeActions(
     document: vscode.TextDocument,
     range: vscode.Range | vscode.Selection,
     context: vscode.CodeActionContext,
   ): Promise<vscode.CodeAction[]> {
-    const issues = this.issuesOf(document);
+    const issues = (await this.isProtected(document)) ? [] : this.issuesOf(document);
     const actions: vscode.CodeAction[] = [];
     for (const issue of issues) {
       if (!issue.fix || !issueRange(issue).intersection(range) || !(await isOffered(document, issue))) {

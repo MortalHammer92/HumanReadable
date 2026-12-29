@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  addFolderTo,
   AnalysisCache,
   analyzeProject,
   areAgentsConnected,
   buildDiagnosis,
   connectAgents,
   disconnectAgents,
-  ignoreFolder,
   isProvenFix,
   languageFromFileName,
   saveDiagnosis,
@@ -92,14 +92,14 @@ describe("agent files", () => {
   });
 });
 
-describe("ignoreFolder", () => {
+describe("addFolderTo", () => {
   it("adds the folder to the settings of the project, once, and keeps the rest", async () => {
     const root = newFolder();
     const settings = path.join(root, ".humanreadable.json");
-    await ignoreFolder(root, "archive");
+    await addFolderTo("ignore", root, "archive");
     writeFileSync(settings, JSON.stringify({ maxFunctionLines: 50, ignore: ["archive/"] }));
-    await ignoreFolder(root, "archive");
-    await ignoreFolder(root, "data/old");
+    await addFolderTo("ignore", root, "archive");
+    await addFolderTo("ignore", root, "data/old");
     expect(JSON.parse(readFileSync(settings, "utf8"))).toEqual({ maxFunctionLines: 50, ignore: ["archive/", "data/old/"] });
   });
 });

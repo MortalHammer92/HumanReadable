@@ -1,4 +1,5 @@
 import { analyzeSource, type AnalyzeOptions } from "../analyze";
+import { isProtected } from "../config";
 import { hasSyntaxError } from "../parser";
 import { analyzableSource } from "../template";
 import type { Fix, Issue, LanguageSpec, Point } from "../types";
@@ -83,7 +84,7 @@ async function applyProven(source: string, fixes: readonly [Issue, Fix][], langu
 /**
  * Applies every safe fix to a source file, pass after pass, until nothing is left to fix. Each
  * fix is checked on its own: if the file would no longer parse, or would no longer say the same
- * thing, that fix is dropped. A file that cannot be parsed to begin with is left alone.
+ * thing, that fix is dropped. A file that cannot be parsed to begin with, or that is protected, is left alone.
  */
 export async function fixSource(
   source: string,
@@ -94,7 +95,7 @@ export async function fixSource(
   let current = source;
   const applied: string[] = [];
   const rejected = new Set<string>();
-  if (await hasSyntaxError(analyzableSource(source, language), language)) {
+  if (isProtected(options.fileName, options) || (await hasSyntaxError(analyzableSource(source, language), language))) {
     return { source, applied };
   }
   const isAllowed = (issue: Issue, fix: Fix): boolean => (fix.safety === "safe" || includeStructural) && !rejected.has(describe(issue, fix));

@@ -32,7 +32,7 @@ export async function listWorkspaceFiles(
   userSettings: AnalyzeOptions,
 ): Promise<{ fileNames: string[]; options: AnalyzeOptions }> {
   const config = await findConfig(folder.uri.fsPath);
-  const options = mergeAnalyzeOptions(userSettings, config ? configToAnalyzeOptions(config.config) : {});
+  const options = mergeAnalyzeOptions(userSettings, config ? configToAnalyzeOptions(config) : {});
   const pattern = new vscode.RelativePattern(folder, supportedFilesPattern());
   const fileNames = (await vscode.workspace.findFiles(pattern, EXCLUDED_FOLDERS))
     .map((uri) => uri.fsPath)

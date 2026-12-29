@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { applySafeCleanup, isIgnored, planCleanup, readOtherFiles, type CleanupItem, type Confidence } from "@humanreadable/core";
+import { applySafeCleanup, isIgnored, isProtected, planCleanup, readOtherFiles, type CleanupItem, type Confidence } from "@humanreadable/core";
 import { displayPath, plural } from "./commands";
 import { parseArguments } from "./options";
 import { loadProject } from "./project";
@@ -34,7 +34,7 @@ export async function cleanupPlanFor(target: string): Promise<{ plan: CleanupIte
   const config = project.config;
   const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
   const otherFiles = await readOtherFiles(target, isSkipped);
-  return { plan: await planCleanup({ root: target, sourceFiles: project.files, otherFiles }), project };
+  return { plan: await planCleanup({ root: target, sourceFiles: project.files, otherFiles, isProtected: (fileName) => isProtected(fileName, project.options) }), project };
 }
 
 /** `clean`: shows what the project no longer uses; `--apply` removes the safe part in one commit. */

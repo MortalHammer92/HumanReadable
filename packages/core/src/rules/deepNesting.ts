@@ -57,6 +57,7 @@ export function createDeepNestingRule(maxDepth: number = DEFAULT_MAX_NESTING_DEP
                 `Code in ${scopeName} is nested ${childDepth} levels deep here (limit: ${maxDepth}). ` +
                 "Deeply nested code is hard to follow: return early, or move the inner part into its own function.",
               ...keywordRange(child),
+              excess: childDepth / maxDepth,
               fix: nestingFix(child, language, language.functionTypes),
             });
           }

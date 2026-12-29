@@ -46,6 +46,8 @@ export interface Issue {
   message: string;
   start: Point;
   end: Point;
+  /** For issues with a limit, how far past it: 2 for a function twice as long as allowed. */
+  excess?: number;
   fix?: Fix;
 }
 

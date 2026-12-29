@@ -142,3 +142,54 @@ export async function setLocallyIgnored(root: string, name: string, isIgnored: b
     // Not a git repository: there is nothing to hide the file from.
   }
 }
+
+/** The text of a file, given by its path in the repository, at a revision. Undefined when it was not there. */
+export function textAtRevision(root: string, revision: string, name: string): string | undefined {
+  try {
+    return execFileSync("git", ["-C", root, "show", `${revision}:${name}`], {
+      encoding: "utf8",
+      maxBuffer: MAX_GIT_OUTPUT_BYTES,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export interface ChangesSince {
+  /** The commit to compare with: where the two histories separated. */
+  base: string;
+  /** For each changed or new file (see pathKey), its name in the repository then, or undefined when it is new. */
+  oldNames: Map<string, string | undefined>;
+}
+
+/** The files that differ from a revision, uncommitted changes and new files included. Fails when the revision is unknown. */
+export async function changedSince(root: string, revision: string): Promise<ChangesSince> {
+  if (revision.startsWith("-")) {
+    throw new Error(`"${revision}" is not a branch, a tag or a commit`);
+  }
+  const [top = root] = (await gitFields(root, ["rev-parse", "--show-toplevel"])).map((field) => field.trim());
+  let base: string;
+  try {
+    base = git(top, ["merge-base", revision, "HEAD"]);
+  } catch {
+    throw new Error(`git does not know "${revision}" here, or its history was not downloaded (in GitHub Actions, use fetch-depth: 0)`);
+  }
+  const oldNames = new Map<string, string | undefined>();
+  const fields = await gitFields(top, ["diff", "--name-status", "-M", "-z", base]);
+  for (let position = 0; position < fields.length; position += 2) {
+    const status = fields[position] ?? "";
+    const oldName = fields[position + 1] ?? "";
+    // A renamed or copied file comes with its old name, then its new one.
+    const hasTwoNames = /^[RC]/.test(status);
+    const name = hasTwoNames ? fields[position + 2] ?? "" : oldName;
+    position += hasTwoNames ? 1 : 0;
+    if (status !== "D") {
+      oldNames.set(pathKey(path.resolve(top, name)), status === "A" ? undefined : oldName);
+    }
+  }
+  for (const name of await gitFields(top, ["ls-files", "--others", "--exclude-standard", "-z"])) {
+    oldNames.set(pathKey(path.resolve(top, name)), undefined);
+  }
+  return { base, oldNames };
+}

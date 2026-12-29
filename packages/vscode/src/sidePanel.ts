@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import {
   agentPrompt,
   byPriority,
-  ignoreFolder,
+  addFolderTo,
   isProvenFix,
   pathKey,
   turnRuleOff,
@@ -251,7 +251,8 @@ export class SidePanel implements vscode.Disposable {
       case "connectAgents":
         return this.connect(request.connected);
       case "leaveOut":
-        return this.leaveOut(request.folder);
+      case "protect":
+        return this.changeFolder(request.type, request.folder);
       case "acceptLanguages":
         return this.acceptLanguages();
       case "copyForAI":
@@ -268,9 +269,11 @@ export class SidePanel implements vscode.Disposable {
     }
   }
 
-  private async leaveOut(folder: string): Promise<void> {
-    await ignoreFolder(workspaceFolder().uri.fsPath, folder);
-    this.showSettingChange(`${folder} is left out from now on (setting "ignore" in .humanreadable.json)`);
+  private async changeFolder(change: "leaveOut" | "protect", folder: string): Promise<void> {
+    const setting = change === "protect" ? "protected" : "ignore";
+    await addFolderTo(setting, workspaceFolder().uri.fsPath, folder);
+    const result = change === "protect" ? "is protected from now on: checked, never changed" : "is left out from now on";
+    this.showSettingChange(`${folder} ${result} (setting "${setting}" in .humanreadable.json)`);
   }
 
   private async acceptLanguages(): Promise<void> {
@@ -361,7 +364,7 @@ export class SidePanel implements vscode.Disposable {
   /** Instructions for the issues that rules cannot fix, in the open file or in the worst files of the project. */
   private promptFor(scope: "file" | "project"): string {
     const document = this.document;
-    const reports = scope === "project" ? [...this.projectFiles].sort(byPriority).slice(0, MAX_PROMPT_FILES) : [];
+    const reports = scope === "project" ? this.projectFiles.filter((file) => !file.isProtected).sort(byPriority).slice(0, MAX_PROMPT_FILES) : [];
     const chosen = document && scope === "file" ? [{ fileName: document.fileName, issues: this.source.issuesOf(document) }] : reports;
     const tasks = chosen.flatMap((file) =>
       toAgentTasks(vscode.workspace.asRelativePath(file.fileName), file.issues.filter((issue) => !hasSafeFix(issue))),

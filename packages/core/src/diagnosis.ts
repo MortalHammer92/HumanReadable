@@ -17,6 +17,7 @@ const ISSUES_PER_FILE = 15;
 // Given to agents at the start of each session: long enough to choose where to look, short enough to be free.
 const BRIEF_FILES = 8;
 const LISTED_FOLDERS = 20;
+const LISTED_PROTECTED_FILES = 40;
 // About 8 MB: still quick to search.
 const MAX_LISTED_ISSUES = 50_000;
 
@@ -64,7 +65,7 @@ function relativePath(root: string, fileName: string): string {
 }
 
 function toImproveFirst(files: readonly FileReport[]): FileReport[] {
-  return files.filter((file) => file.issues.length > 0).sort(byPriority);
+  return files.filter((file) => file.issues.length > 0 && !file.isProtected).sort(byPriority);
 }
 
 function changesOf(file: FileReport): string {
@@ -129,6 +130,17 @@ function copyNote(report: ProjectReport): string[] {
   return folders.length > 0 ? [`Folders that seem to only hold copies of the rest: ${folders.join(", ")}.`] : [];
 }
 
+/** Some files are checked by others, byte by byte: an improvement would break more than it helps. */
+function protectedNote(root: string, report: ProjectReport): string[] {
+  const names = report.files.filter((file) => file.isProtected).map((file) => relativePath(root, file.fileName));
+  if (names.length === 0) {
+    return [];
+  }
+  const listed = names.slice(0, LISTED_PROTECTED_FILES).join(", ");
+  const left = names.length > LISTED_PROTECTED_FILES ? ` and ${names.length - LISTED_PROTECTED_FILES} more` : "";
+  return [`Protected files, never to be changed (setting "protected" in \`.humanreadable.json\`): ${listed}${left}.`];
+}
+
 function buildBrief(root: string, report: ProjectReport, ordered: readonly FileReport[]): string {
   const files = ordered
     .slice(0, BRIEF_FILES)
@@ -137,6 +149,7 @@ function buildBrief(root: string, report: ProjectReport, ordered: readonly FileR
     `HumanReadable, a readability checker, keeps a diagnosis of this project (${report.score}/100, ${report.issueTotal} issues).`,
     `Details, with what to do about each issue: ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE}. One line per issue, to search by file: ${DIAGNOSIS_FOLDER}/${ISSUE_LIST_FILE}.`,
     ...copyNote(report),
+    ...protectedNote(root, report),
     ...(files.length > 0 ? ["Files that would gain the most:", ...files] : []),
     `When the person mentions HumanReadable, ${DIAGNOSIS_FOLDER}/${DIAGNOSIS_FILE} says how to answer: first a diagnosis without changing any file, then the corrections the person chooses. Otherwise this is only background information.`,
   ].join("\n");
@@ -154,6 +167,7 @@ export function buildDiagnosis(root: string, report: ProjectReport, updatedAt: D
     REVIEW_GUIDE,
     CORRECTION_GUIDE,
     ...copyNote(report),
+    ...protectedNote(root, report),
     ruleSection(report.files),
     folderSection(root, report.files),
     "## Files to improve first (hard to read, long, and often changed)",

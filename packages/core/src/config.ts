@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { AnalyzeOptions } from "./analyze";
+import { DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
 import type { LanguageId } from "./types";
 
 export const CONFIG_FILE_NAME = ".humanreadable.json";
@@ -19,11 +20,14 @@ export interface ProjectConfig {
   rules?: Record<string, "on" | "off">;
   maxFunctionLines?: number;
   maxFileLines?: number;
+  maxParameters?: number;
   maxNestingDepth?: number;
   allowedNames?: string[];
   allowedNumbers?: number[];
   /** Files and folders to skip, written like .gitignore lines: `legacy/`, `*.min.js`, `scripts/**`. */
   ignore?: string[];
+  /** Files and folders that are checked but that nothing may change, written like `ignore`: vendored code, audited files… */
+  protected?: string[];
   style?: StyleProfile;
 }
 
@@ -41,10 +45,12 @@ const KNOWN_KEYS = new Set([
   "rules",
   "maxFunctionLines",
   "maxFileLines",
+  "maxParameters",
   "maxNestingDepth",
   "allowedNames",
   "allowedNumbers",
   "ignore",
+  "protected",
   "style",
   "$schema",
 ]);
@@ -59,7 +65,7 @@ export function validateConfig(parsed: unknown, filePath: string): ProjectConfig
     throw new ConfigError(`${filePath}: unknown setting "${unknownKey}". Known settings: ${[...KNOWN_KEYS].join(", ")}.`);
   }
   const config = parsed as ProjectConfig;
-  for (const key of ["maxFunctionLines", "maxFileLines", "maxNestingDepth"] as const) {
+  for (const key of ["maxFunctionLines", "maxFileLines", "maxParameters", "maxNestingDepth"] as const) {
     const limit = config[key];
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
       throw new ConfigError(`${filePath}: "${key}" must be a whole number greater than 0.`);
@@ -108,12 +114,24 @@ async function changeConfig(root: string, change: (config: ProjectConfig, direct
   await fs.writeFile(path.join(directory, CONFIG_FILE_NAME), `${JSON.stringify(config, null, 2)}\n`);
 }
 
-/** Leaves a folder of the project out of every analysis, by adding it to `ignore` in the project's settings file. */
-export function ignoreFolder(root: string, folder: string): Promise<void> {
+/**
+ * Adds a folder of the project to a list of its settings: `ignore` leaves it out of every analysis,
+ * `protected` keeps checking it, but no fix changes it any more.
+ */
+export function addFolderTo(setting: "ignore" | "protected", root: string, folder: string): Promise<void> {
   return changeConfig(root, (config, directory) => {
     const pattern = `${path.relative(directory, path.join(root, folder)).split(path.sep).join("/")}/`;
-    return { ignore: [...new Set([...(config.ignore ?? []), pattern])] };
+    return { [setting]: [...new Set([...(config[setting] ?? []), pattern])] };
   });
+}
+
+/** Accepts a name (HR003) or a number (HR004) everywhere in the project. */
+export function acceptInProject(root: string, accepted: string | number): Promise<void> {
+  return changeConfig(root, (config) =>
+    typeof accepted === "number"
+      ? { allowedNumbers: [...new Set([...(config.allowedNumbers ?? DEFAULT_ALLOWED_NUMBERS), accepted])] }
+      : { allowedNames: [...new Set([...(config.allowedNames ?? []), accepted])] },
+  );
 }
 
 /** Turns a rule off for the whole project, e.g. HR102 when names in two languages are a choice. */
@@ -121,19 +139,21 @@ export function turnRuleOff(root: string, ruleId: string): Promise<void> {
   return changeConfig(root, (config) => ({ rules: { ...config.rules, [ruleId]: "off" } }));
 }
 
-/** Turns the config into analysis options. Fields left out keep the defaults. */
-export function configToAnalyzeOptions(config: ProjectConfig): AnalyzeOptions {
+/** Turns a loaded config into analysis options. Fields left out keep the defaults. */
+export function configToAnalyzeOptions({ config, directory }: Pick<LoadedConfig, "config" | "directory">): AnalyzeOptions {
   const disabledRules = Object.entries(config.rules ?? {})
     .filter(([, state]) => state === "off")
     .map(([rule]) => rule);
   return {
     maxFunctionLines: config.maxFunctionLines,
     maxFileLines: config.maxFileLines,
+    maxParameters: config.maxParameters,
     maxNestingDepth: config.maxNestingDepth,
     allowedNames: config.allowedNames,
     allowedNumbers: config.allowedNumbers,
     disabledRules,
     style: config.style,
+    ...(config.protected ? { protectedFiles: { directory, patterns: config.protected } } : {}),
   };
 }
 
@@ -196,4 +216,10 @@ export function isIgnored(filePath: string, configDirectory: string, patterns: r
     const candidate = parts.slice(0, index + 1).join("/");
     return expressions.some((expression) => expression.test(candidate));
   });
+}
+
+/** True when the project asks that nothing changes this file. */
+export function isProtected(fileName: string | undefined, options: AnalyzeOptions): boolean {
+  const { protectedFiles } = options;
+  return fileName !== undefined && protectedFiles !== undefined && isIgnored(fileName, protectedFiles.directory, protectedFiles.patterns);
 }

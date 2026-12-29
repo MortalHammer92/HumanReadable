@@ -5,6 +5,7 @@ import {
   configToAnalyzeOptions,
   findConfig,
   isIgnored,
+  isProtected,
   planCleanup,
   readOtherFiles,
   type CleanupItem,
@@ -48,10 +49,10 @@ export interface WorkspaceCleanupPlan {
 export async function computeCleanupPlan(folder: vscode.WorkspaceFolder): Promise<WorkspaceCleanupPlan> {
   const root = folder.uri.fsPath;
   const config = await findConfig(root);
-  const { files } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config.config) : {});
+  const { files, options } = await loadWorkspaceFiles(folder, config ? configToAnalyzeOptions(config) : {});
   const isSkipped = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.ignore ?? []));
   const otherFiles = await readOtherFiles(root, isSkipped);
-  return { root, plan: await planCleanup({ root, sourceFiles: files, otherFiles }), sourceFiles: files };
+  return { root, plan: await planCleanup({ root, sourceFiles: files, otherFiles, isProtected: (fileName) => isProtected(fileName, options) }), sourceFiles: files };
 }
 
 /** Shows the cleanup plan of the workspace and, after confirmation, removes the safe part in one git commit. */

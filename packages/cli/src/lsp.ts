@@ -51,7 +51,7 @@ async function optionsFor(fileName: string): Promise<AnalyzeOptions | undefined>
   if (loaded && isIgnored(fileName, loaded.directory, loaded.config.ignore ?? [])) {
     return undefined;
   }
-  return mergeAnalyzeOptions(loaded ? configToAnalyzeOptions(loaded.config) : {}, { fileName });
+  return mergeAnalyzeOptions(loaded ? configToAnalyzeOptions(loaded) : {}, { fileName });
 }
 
 /**

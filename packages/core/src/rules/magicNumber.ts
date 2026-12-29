@@ -39,12 +39,9 @@ function isNamedOnTheSpot(placed: CodeNode, language: LanguageSpec): boolean {
   if (!parent) {
     return false;
   }
-  return language.namedValueSites.some(
-    (site) =>
-      site.nodeType === parent.type &&
-      (site.field === undefined || sameNode(parent.childForFieldName(site.field), placed)) &&
-      (!site.isLabeled || parent.namedChildren.length > 1),
-  );
+  return language.namedValueSites
+    .filter((site) => site.nodeType === parent.type && (!site.isLabeled || parent.namedChildren.length > 1))
+    .some((site) => site.field === undefined || sameNode(parent.childForFieldName(site.field), placed));
 }
 
 // Lists of values, whatever each language calls them.

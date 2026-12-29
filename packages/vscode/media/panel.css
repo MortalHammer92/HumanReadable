@@ -26,7 +26,7 @@ p { margin: 0; }
 .claude { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--mint); border-radius: 12px; }
 .agents { display: flex; align-items: center; gap: 11px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 12px; }
 .agents.connected { border-color: var(--mint); }
-.trail .leave { float: right; text-decoration: underline; }
+.trail .leave { text-decoration: underline; }
 .claude div, .agents div { flex: 1; min-width: 0; }
 .claude b, .claude .quiet, .agents b, .agents .quiet { display: block; overflow-wrap: anywhere; }
 .pulse { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mint); animation: pulse 1.4s ease-in-out infinite; }

@@ -311,6 +311,7 @@ function trail() {
     createTag("button", { onclick: () => openFolder([]) }, "Project"),
     ...steps,
     folder !== "" && createTag("button", { class: "leave", onclick: leaveOut, title: "For copies, archives and installed code: HumanReadable will not read this folder any more" }, "Leave this folder out"),
+    folder !== "" && createTag("button", { class: "leave", onclick: () => send("protect", { folder }), title: "HumanReadable still checks it, but no fix changes it, and your AIs are told not to touch it" }, "Protect"),
   );
 }
 

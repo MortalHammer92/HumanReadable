@@ -107,6 +107,7 @@ export class ProjectTasks {
     for await (const file of readSourceFiles(fileNames)) {
       sourceFiles.push(file);
     }
-    return planCleanup({ root, sourceFiles, otherFiles: await readOtherFiles(root, isSkipped) });
+    const isLocked = (fileName: string): boolean => Boolean(config && isIgnored(fileName, config.directory, config.config.protected ?? []));
+    return planCleanup({ root, sourceFiles, otherFiles: await readOtherFiles(root, isSkipped), isProtected: isLocked });
   }
 }

@@ -2,7 +2,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { analyzeSource, type AnalyzeOptions } from "./analyze";
-import { configToAnalyzeOptions, findConfig, isIgnored } from "./config";
+import { configToAnalyzeOptions, findConfig, isIgnored, isProtected } from "./config";
 import { firstStatement } from "./diagnosis";
 import { fixSource } from "./fixes/fixSource";
 import { skipReason } from "./handwritten";
@@ -26,10 +26,13 @@ export async function readForAnalysis(fileName: string): Promise<ReadableFile | 
   if (!language || source === undefined || isLeftOut || skipReason(fileName, source)) {
     return undefined;
   }
-  return { language, source, options: { ...(config ? configToAnalyzeOptions(config.config) : {}), fileName } };
+  return { language, source, options: { ...(config ? configToAnalyzeOptions(config) : {}), fileName } };
 }
 
 async function fixFile(fileName: string, file: ReadableFile): Promise<string[]> {
+  if (isProtected(fileName, file.options)) {
+    return ["protected by the settings of the project: do not change it"];
+  }
   const fixed = await fixSource(file.source, file.language, file.options);
   if (fixed.applied.length === 0) {
     return ["no automatic fix"];

@@ -31,7 +31,7 @@ describe("project configuration", () => {
   });
 
   it("turns rules off by id or by name", async () => {
-    const options = configToAnalyzeOptions({ rules: { HR004: "off", "vague-name": "off" } });
+    const options = configToAnalyzeOptions({ directory: "/shop", config: { rules: { HR004: "off", "vague-name": "off" } } });
     const issues = await analyzeSource("data = price * 1.2\n", languageFromFileName("a.py")!, options);
     expect(issues).toEqual([]);
   });

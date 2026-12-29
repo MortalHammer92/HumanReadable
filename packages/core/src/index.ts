@@ -5,7 +5,9 @@ export {
   ConfigError,
   configToAnalyzeOptions,
   findConfig,
-  ignoreFolder,
+  acceptInProject,
+  addFolderTo,
+  isProtected,
   turnRuleOff,
   isIgnored,
   mergeAnalyzeOptions,
@@ -52,6 +54,10 @@ export {
   LONG_FUNCTION_RULE_ID,
 } from "./rules/longFunction";
 export { createLongFileRule, DEFAULT_MAX_FILE_LINES, LONG_FILE_RULE_ID } from "./rules/longFile";
+export { COMMENTED_CODE_RULE_ID, createCommentedCodeRule } from "./rules/commentedCode";
+export { COMPLEX_CONDITION_RULE_ID, createComplexConditionRule } from "./rules/complexCondition";
+export { createManyParametersRule, DEFAULT_MAX_PARAMETERS, MANY_PARAMETERS_RULE_ID } from "./rules/manyParameters";
+export { createSilentErrorRule, SILENT_ERROR_RULE_ID } from "./rules/silentError";
 export { createUnusedNameRule, UNUSED_NAME_RULE_ID } from "./rules/unusedName";
 export { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS, MAGIC_NUMBER_RULE_ID } from "./rules/magicNumber";
 export { convertName, createNamingStyleRule, NAMING_STYLE_RULE_ID, nameStyle } from "./rules/namingStyle";
@@ -81,9 +87,20 @@ export { addHooks, AGENT_NAMES, hookedAgents, hookFile, removeHooks, writeAgentP
 export type { AgentName } from "./agentHooks";
 export { findCopyFolders } from "./copyFolders";
 export type { CopyFolder } from "./copyFolders";
-export { addedIssues, checkEdit, editedFiles } from "./editCheck";
+export { addedIssues } from "./addedIssues";
+export { checkEdit, editedFiles } from "./editCheck";
 export type { ToolReport } from "./editCheck";
 export { recentChanges } from "./git";
+export { acceptedFrom, commonCauses } from "./causes";
+export type { Cause } from "./causes";
+export { nextSteps } from "./nextSteps";
+export type { NextStep } from "./nextSteps";
+export { BASELINE_FILE, onlyNewIssues, readBaseline, saveBaseline } from "./baseline";
+export type { Baseline } from "./baseline";
+export { compareWithRevision } from "./since";
+export type { RevisionComparison } from "./since";
+export { buildGuide, guideMarkdown } from "./guide";
+export type { GuideFile, GuideFolder, ProjectGuide, ReadingStep } from "./guide";
 export { byPriority, filePriority, withChangeCounts } from "./priority";
 export { pathKey } from "./files";
 export { runAgentCommand } from "./agentCommands";

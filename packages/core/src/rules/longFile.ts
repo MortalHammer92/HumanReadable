@@ -34,6 +34,7 @@ export function createLongFileRule(maxLines: number = DEFAULT_MAX_FILE_LINES): R
         message:
           `File "${path.basename(fileName ?? "this file")}" has ${length} lines of code (limit: ${maxLines}). ` +
           "Finding something in it takes time: move the functions that belong together into files of their own.",
+        excess: length / maxLines,
         start: { row: 0, column: 0 },
         end: { row: 0, column: Math.max(firstLine.trimEnd().length, 1) },
       }];

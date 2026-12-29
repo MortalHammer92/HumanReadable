@@ -1,6 +1,6 @@
 import type { Readable, Writable } from "node:stream";
 import * as path from "node:path";
-import { agentReport, analyzeProject, applySafeCleanup, toAgentTasks } from "@humanreadable/core";
+import { agentReport, analyzeProject, applySafeCleanup, buildGuide, guideMarkdown, toAgentTasks } from "@humanreadable/core";
 import { cleanupPlanFor } from "./clean";
 import { applySafeFixes, displayPath } from "./commands";
 import { loadProject } from "./project";
@@ -45,6 +45,11 @@ const TOOLS = [
     description: "Readability score out of 100 for a project, and the files that need attention first.",
     inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
   },
+  {
+    name: "humanreadable_guide",
+    description: "How to read a project: where programs start, which files the rest relies on, and what each folder is for. Call it first in an unknown project.",
+    inputSchema: { type: "object", properties: { path: PATH_ARGUMENT } },
+  },
 ];
 
 type ToolArguments = { path?: string; dryRun?: boolean; apply?: boolean };
@@ -75,6 +80,10 @@ async function callTool(name: string, args: ToolArguments): Promise<unknown> {
       .map((file) => ({ file: displayPath(file.fileName), score: file.score, issues: file.issues.length }));
     return { score: report.score, issues: report.issueTotal, files };
   }
+  if (name === "humanreadable_guide") {
+    const root = path.resolve(target);
+    return guideMarkdown(await buildGuide(root, (await loadProject(root, {})).files));
+  }
   throw new MethodNotFound(`Unknown tool: ${name}`);
 }
 
@@ -102,7 +111,7 @@ export function startMcpServer(incoming: Readable, outgoing: Writable, version: 
       case "tools/call":
         try {
           const content = await callTool(request.name ?? "", request.arguments ?? {});
-          return { content: [{ type: "text", text: JSON.stringify(content, null, 2) }] };
+          return { content: [{ type: "text", text: typeof content === "string" ? content : JSON.stringify(content, null, 2) }] };
         } catch (error) {
           if (error instanceof MethodNotFound) {
             throw error;

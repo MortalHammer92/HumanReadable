@@ -197,7 +197,8 @@ function hasReasonForStyle({ node, kind }: DeclaredName, language: LanguageSpec)
   const name = node.text.replace(/^_+/, "");
   const isAcronym = kind === "class" && name.length <= LONGEST_ACRONYM && name === name.toUpperCase();
   const isAlias = kind === "variable" && nameStyle(name) === language.aliasStyle && !isInside(node, language.functionTypes);
-  return isAcronym || isAlias || NAMED_AFTER.test(name) || (kind === "function" && nameStyle(name) === "camelCase" && mayBeInherited(node));
+  const isInherited = kind === "function" && nameStyle(name) === "camelCase" && mayBeInherited(node);
+  return isAcronym || isAlias || isInherited || NAMED_AFTER.test(name);
 }
 
 /** The issue of a name declared once or more, or undefined when its style is fine. */

@@ -66,7 +66,7 @@ describe("MCP server", () => {
 
     toServer.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
     const tools = (await waitFor((message) => message.id === 2)).result.tools.map((tool: any) => tool.name);
-    expect(tools).toEqual(["humanreadable_scan", "humanreadable_fix", "humanreadable_clean", "humanreadable_report"]);
+    expect(tools).toEqual(["humanreadable_scan", "humanreadable_fix", "humanreadable_clean", "humanreadable_report", "humanreadable_guide"]);
 
     toServer.write(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "humanreadable_scan", arguments: { path: project } } })}\n`);
     const scan = JSON.parse((await waitFor((message) => message.id === 3)).result.content[0].text);

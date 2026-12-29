@@ -8,6 +8,7 @@ import {
   configToAnalyzeOptions,
   findConfig,
   isIgnored,
+  isProtected,
   mergeAnalyzeOptions,
   type LoadedConfig,
   useBundledWasm,
@@ -144,7 +145,7 @@ class DiagnosticsController implements vscode.Disposable, IssueSource {
       return undefined;
     }
     // The project's .humanreadable.json is shared with the team, so it wins over personal settings.
-    return mergeAnalyzeOptions(readUserSettings(), loaded ? configToAnalyzeOptions(loaded.config) : {}, {
+    return mergeAnalyzeOptions(readUserSettings(), loaded ? configToAnalyzeOptions(loaded) : {}, {
       fileName: document.fileName,
     });
   }
@@ -289,7 +290,7 @@ function registerCommands(
     }),
     vscode.languages.registerCodeActionsProvider(
       { scheme: "file" },
-      new HumanReadableCodeActions((document) => controller.issuesOf(document)),
+      new HumanReadableCodeActions((document) => controller.issuesOf(document), async (document) => isProtected(document.fileName, (await controller.optionsFor(document)) ?? {})),
       { providedCodeActionKinds: HumanReadableCodeActions.providedCodeActionKinds },
     ),
   ];

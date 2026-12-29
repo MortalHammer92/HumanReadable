@@ -2,6 +2,8 @@
 import { ConfigError } from "@humanreadable/core";
 import { runClean } from "./clean";
 import { runFix, runInit, runReport, runScan, VERSION } from "./commands";
+import { runBaseline } from "./compare";
+import { runGuide } from "./guide";
 import { startLanguageServer } from "./lsp";
 import { startMcpServer } from "./mcp";
 import { optionsHelp, UsageError } from "./options";
@@ -11,6 +13,9 @@ const USAGE = `HumanReadable ${VERSION}
 Usage:
   humanreadable scan [path] [options]    list every issue (exit code 1 if there are any)
   humanreadable report [path] [options]  readability score and the files to look at first
+  humanreadable guide [path]             where to start reading: entry points, central files, folders
+  humanreadable baseline [path]          take a picture of the project; then \`scan --new\` and
+                                         \`report --new\` only show what was added since
   humanreadable fix [path] [--dry-run] [--diff]
                                          apply every safe fix (comments, renames, nesting); --diff shows
                                          each change, --dry-run only previews
@@ -24,6 +29,8 @@ Usage:
 
 Options:
 ${optionsHelp()}
+  --since <revision>             scan and report only show what was added since a branch, a tag or a
+                                 commit; \`report --since main\` sums up a pull request
   --format text|json|sarif|agent output format (default: text). sarif is read by GitHub code scanning;
                                  agent gives each issue as a task an AI coding agent can follow
 
@@ -44,6 +51,8 @@ const COMMANDS: Record<string, (args: string[]) => Promise<number>> = {
   lsp: () => serve(() => startLanguageServer(process.stdin, process.stdout, VERSION, () => process.exit(0))),
   mcp: () => serve(() => startMcpServer(process.stdin, process.stdout, VERSION)),
   scan: runScan,
+  guide: runGuide,
+  baseline: runBaseline,
   report: runReport,
   init: runInit,
   clean: runClean,

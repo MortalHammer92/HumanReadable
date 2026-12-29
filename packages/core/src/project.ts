@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { analyzeSource, type AnalyzeOptions } from "./analyze";
 import { AnalysisCache, type FileAnalysis } from "./cache";
+import { isProtected } from "./config";
 import { findCopyFolders, type CopyFolder } from "./copyFolders";
 import { DUPLICATE_CODE_RULE_ID, duplicateIssues, functionFingerprints, type SourceFile } from "./duplicates";
 import { skipReason } from "./handwritten";
@@ -18,6 +19,8 @@ export interface FileReport {
   changeCount?: number;
   /** True in a folder that only holds copies of the rest of the project. */
   isCopy?: boolean;
+  /** True when the project asks that nothing changes this file. */
+  isProtected?: boolean;
 }
 
 /** A file left out of the analysis because it is not written by hand. */
@@ -83,7 +86,7 @@ export async function analyzeProject(
       skipped.push({ fileName: file.fileName, reason });
       continue;
     }
-    const key = AnalysisCache.keyFor(file.source, options);
+    const key = AnalysisCache.keyFor(file.fileName, file.source, options);
     let analysis = cache?.find(file.fileName, key);
     if (!analysis) {
       analysis = await analyzeFile(file, options);
@@ -115,7 +118,8 @@ function buildReport(
     : duplicateMarkupIssues(analyzed.flatMap(({ view }) => (view ? [view] : [])));
   const reports = analyzed.map(({ fileName, analysis }): FileReport => {
     const issues = [...analysis.issues, ...(copies.get(fileName) ?? []), ...(markupCopies.get(fileName) ?? [])].sort(byPosition);
-    return { fileName, issues, lineTotal: analysis.lineTotal, score: fileScore(issues, analysis.lineTotal) };
+    const locked = isProtected(fileName, options) ? { isProtected: true } : {};
+    return { fileName, issues, lineTotal: analysis.lineTotal, score: fileScore(issues, analysis.lineTotal), ...locked };
   });
   return {
     files: reports,

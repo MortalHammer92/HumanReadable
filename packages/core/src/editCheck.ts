@@ -4,7 +4,9 @@ import * as path from "node:path";
 import { instructionFor } from "./agent";
 import { readForAnalysis } from "./agentCommands";
 import { analyzeSource } from "./analyze";
+import { addedIssues, issueIdentity } from "./addedIssues";
 import { DIAGNOSIS_FOLDER, firstStatement } from "./diagnosis";
+import { findConfig, isIgnored } from "./config";
 import { committedText } from "./git";
 import type { Issue } from "./types";
 
@@ -50,29 +52,12 @@ function textBefore(report: ToolReport, current: string, fileName: string): stri
   return isUndoable ? current.replace(newText, () => oldText) : committedText(fileName);
 }
 
-/** What stays the same when the code around an issue moves or grows: its rule and the name it is about. */
-function identity(issue: Issue): string {
-  const about = /"([^"]+)"/.exec(issue.message)?.[1] ?? firstStatement(issue.message);
-  return `${issue.ruleId} ${about}`;
-}
-
-/** The issues of `after` that `before` did not have. Two equal issues need two in `before`. */
-export function addedIssues(before: readonly Issue[], after: readonly Issue[]): Issue[] {
-  const known = new Map<string, number>();
-  before.forEach((issue) => known.set(identity(issue), (known.get(identity(issue)) ?? 0) + 1));
-  return after.filter((issue) => {
-    const left = known.get(identity(issue)) ?? 0;
-    known.set(identity(issue), left - 1);
-    return left <= 0;
-  });
-}
-
 /** Issues already told in this session: repeating them would only distract an agent that chose to keep them. */
 async function notToldYet(root: string, session: string, fileName: string, issues: readonly Issue[]): Promise<Issue[]> {
   const toldFile = path.join(root, DIAGNOSIS_FOLDER, TOLD_FILE);
   const saved = await fs.readFile(toldFile, "utf8").then((text) => JSON.parse(text) as { session?: string; told?: string[] }).catch(() => undefined);
   const told = new Set(saved?.session === session ? saved.told : []);
-  const nameInList = (issue: Issue): string => `${path.relative(root, fileName)} ${identity(issue)}`;
+  const nameInList = (issue: Issue): string => `${path.relative(root, fileName)} ${issueIdentity(issue)}`;
   const fresh = issues.filter((issue) => !told.has(nameInList(issue)));
   fresh.forEach((issue) => told.add(nameInList(issue)));
   if (fresh.length > 0) {
@@ -111,10 +96,20 @@ function describe(root: string, fileName: string, issues: readonly Issue[]): str
   ].join("\n");
 }
 
+async function isProtectedFile(fileName: string): Promise<boolean> {
+  const loaded = await findConfig(fileName).catch(() => undefined);
+  return loaded !== undefined && isIgnored(fileName, loaded.directory, loaded.config.protected ?? []);
+}
+
 /** What to tell an agent after its change, or undefined when the change added no issue. */
 export async function checkEdit(report: ToolReport, root: string): Promise<string | undefined> {
   const parts: string[] = [];
   for (const fileName of editedFiles(report, root)) {
+    if (await isProtectedFile(fileName)) {
+      const name = path.relative(root, fileName).split(path.sep).join("/");
+      parts.push(`${name} is protected in .humanreadable.json: nothing may change it. Unless the person asked for this change, undo it and tell them.`);
+      continue;
+    }
     const issues = await notToldYet(root, report.session_id ?? "", fileName, await issuesAddedTo(fileName, report, root));
     if (issues.length > 0) {
       parts.push(describe(root, fileName, issues));

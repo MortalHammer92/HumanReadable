@@ -34,6 +34,7 @@ export function createLongFunctionRule(maxLines: number = DEFAULT_MAX_FUNCTION_L
             "A reader has to keep all of it in mind at once: split it into smaller functions with clear names.",
           start,
           end,
+          excess: length / maxLines,
         });
       }
       return issues;

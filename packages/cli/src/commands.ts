@@ -3,10 +3,12 @@ import * as path from "node:path";
 import {
   agentReport,
   unifiedDiff,
-  analyzeProject,
   fixSource,
   toAgentTasks,
   buildStyleProfile,
+  commonCauses,
+  firstStatement,
+  nextSteps,
   CONFIG_FILE_NAME,
   countNameHabits,
   emptyHabits,
@@ -16,8 +18,10 @@ import {
   type LanguageId,
   type NameHabits,
   type ProjectConfig,
+  type ProjectReport,
 } from "@humanreadable/core";
 import { parseArguments, UsageError } from "./options";
+import { comparisonMarkdown, describeComparison, reportFor } from "./compare";
 import { loadProject } from "./project";
 import { toSarif } from "./sarif";
 
@@ -25,6 +29,8 @@ export const VERSION = "1.1.0";
 
 // How many of the worst files the text report lists.
 const REPORT_FILE_LIMIT = 15;
+const LISTED_CAUSES = 8;
+const LISTED_STEPS = 10;
 // Column widths of the text report, so that numbers line up.
 const COUNT_COLUMN_WIDTH = 5;
 const SCORE_COLUMN_WIDTH = 3;
@@ -54,9 +60,9 @@ function singlePath(paths: string[], command: string): string {
 
 /** `scan`: prints every issue, one per line. Exit code 1 when there is at least one. */
 export async function runScan(args: string[]): Promise<number> {
-  const { paths, analyzeOptions, format } = parseArguments(args);
-  const project = await loadProject(singlePath(paths, "scan"), analyzeOptions);
-  const report = await analyzeProject(project.files, project.options);
+  const parsed = parseArguments(args, ["--new"]);
+  const { format } = parsed;
+  const report = await reportFor(singlePath(parsed.paths, "scan"), parsed);
   if (format === "json") {
     console.log(JSON.stringify(report, null, 2));
   } else if (format === "sarif") {
@@ -72,11 +78,38 @@ export async function runScan(args: string[]): Promise<number> {
   return report.issueTotal > 0 ? 1 : 0;
 }
 
+/** One decision settles many issues: these come first. */
+function printCauses(report: ProjectReport): void {
+  const causes = commonCauses(report.files, LISTED_CAUSES);
+  if (causes.length > 0) {
+    console.log(`\nWhat comes back the most (accept it in ${CONFIG_FILE_NAME}, or rename it):`);
+    causes.forEach(({ ruleId, subject, count, fileCount }) => {
+      console.log(`  ${String(count).padStart(COUNT_COLUMN_WIDTH)}  ${ruleId} ${subject}  (${plural(fileCount, "file")})`);
+    });
+  }
+}
+
+function printNextSteps(report: ProjectReport): void {
+  const steps = nextSteps(report.files, LISTED_STEPS);
+  if (steps.length > 0) {
+    console.log(`\nThe ${plural(steps.length, "correction")} that would help the most:`);
+    steps.forEach(({ file, issue }, position) => {
+      console.log(`  ${position + 1}. ${displayPath(file.fileName)}:${issue.start.row + 1}  ${issue.ruleId}  ${firstStatement(issue.message)}`);
+    });
+  }
+}
+
 /** `report`: a summary of the project, its score and the files that need attention first. */
 export async function runReport(args: string[]): Promise<number> {
-  const { paths, analyzeOptions, format } = parseArguments(args);
-  const project = await loadProject(singlePath(paths, "report"), analyzeOptions);
-  const report = await analyzeProject(project.files, project.options);
+  const parsed = parseArguments(args, ["--new"]);
+  const { format, since } = parsed;
+  const target = singlePath(parsed.paths, "report");
+  if (since) {
+    const { root, comparison } = await describeComparison(target, parsed.analyzeOptions, since);
+    console.log(format === "json" ? JSON.stringify(comparison, null, 2) : comparisonMarkdown(root, comparison, since));
+    return 0;
+  }
+  const report = await reportFor(target, parsed);
   if (format === "json") {
     console.log(JSON.stringify(report, null, 2));
     return 0;
@@ -91,6 +124,8 @@ export async function runReport(args: string[]): Promise<number> {
   [...countsByRule].sort(([first], [second]) => first.localeCompare(second)).forEach(([rule, count]) => {
     console.log(`  ${String(count).padStart(COUNT_COLUMN_WIDTH)}  ${rule}`);
   });
+  printCauses(report);
+  printNextSteps(report);
   const worst = report.files.filter((file) => file.issues.length > 0).sort((first, second) => first.score - second.score);
   console.log(`\nFiles to look at first:`);
   worst.slice(0, REPORT_FILE_LIMIT).forEach((file) => {

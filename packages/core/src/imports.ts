@@ -85,7 +85,9 @@ function pythonModuleIndex(root: string, projectFiles: ReadonlySet<string>): Map
   if (!index) {
     index = new Map();
     for (const file of [...projectFiles].filter((fileName) => fileName.endsWith(".py"))) {
-      for (const name of pythonModuleNames(path.relative(root, file).split(path.sep).join("/"))) {
+      // When the folder is itself a package, its files import each other with its name: `from babel.core import …`.
+      const fullName = [path.basename(root), ...path.relative(root, file).split(path.sep)].join("/");
+      for (const name of pythonModuleNames(fullName)) {
         addToList(index, name, file);
       }
     }
@@ -118,7 +120,10 @@ export function resolveImports(
     const isRelative = specifier.startsWith(".");
     const bases = isRelative ? [path.resolve(path.dirname(importer), specifier)] : [path.join(root, specifier), path.join(root, "lib", specifier)];
     for (const base of bases) {
-      const match = extensions.map((extension) => base + extension).find((candidate) => projectFiles.has(candidate));
+      // TypeScript files are imported under the name of the JavaScript file they become: `./cart.js` for cart.ts.
+      const withoutExtension = base.replace(/\.[cm]?jsx?$/, "");
+      const candidates = [base, ...(withoutExtension === base ? [] : [withoutExtension])].flatMap((name) => extensions.map((extension) => name + extension));
+      const match = candidates.find((candidate) => projectFiles.has(candidate));
       if (match) {
         found.add(match);
       }

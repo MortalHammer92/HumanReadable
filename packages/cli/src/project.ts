@@ -21,7 +21,7 @@ export interface LoadedProject {
 /** Reads every supported file under `target`, skipping the files the project config ignores. */
 export async function loadProject(target: string, commandLineOptions: AnalyzeOptions): Promise<LoadedProject> {
   const config = await findConfig(target);
-  const options = mergeAnalyzeOptions(config ? configToAnalyzeOptions(config.config) : {}, commandLineOptions);
+  const options = mergeAnalyzeOptions(config ? configToAnalyzeOptions(config) : {}, commandLineOptions);
   const files: SourceFile[] = [];
   for await (const fileName of findSourceFiles(target)) {
     const language = languageFromFileName(fileName);

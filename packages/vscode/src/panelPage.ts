@@ -38,7 +38,7 @@ export type PanelRequest =
   | { type: "ready" | "tab"; tab: PanelTab }
   | { type: "fixFile" | "fixProject" | "undo" | "clean" | "scanCleanup" | "showClaude" }
   | { type: "connectAgents"; connected: boolean }
-  | { type: "leaveOut"; folder: string }
+  | { type: "leaveOut" | "protect"; folder: string }
   | { type: "acceptLanguages" }
   | { type: "fixIssue"; position: number; version: number }
   | { type: "openIssue"; line: number }

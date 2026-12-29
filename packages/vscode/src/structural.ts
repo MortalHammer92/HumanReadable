@@ -4,8 +4,10 @@ import {
   CONSTANT_NAME,
   extractConstant,
   extractPartial,
+  findConfig,
   findRepeatedMarkup,
   languageFromFileName,
+  isIgnored,
   PARTIAL_NAME,
   type AnalyzeOptions,
   type Issue,
@@ -18,6 +20,18 @@ const PREVIEW = { needsConfirmation: true, label: "HumanReadable" };
 
 function toRange(edit: TextEdit): vscode.Range {
   return new vscode.Range(edit.start.row, edit.start.column, edit.end.row, edit.end.column);
+}
+
+/** Applies a change to several files, unless one of them is protected by the settings of the project. */
+async function applyUnlessProtected(edit: vscode.WorkspaceEdit): Promise<void> {
+  for (const [uri] of edit.entries()) {
+    const loaded = await findConfig(uri.fsPath);
+    if (loaded && isIgnored(uri.fsPath, loaded.directory, loaded.config.protected ?? [])) {
+      void vscode.window.showWarningMessage(`HumanReadable changed nothing: ${vscode.workspace.asRelativePath(uri)} is protected in .humanreadable.json.`);
+      return;
+    }
+  }
+  await vscode.workspace.applyEdit(edit);
 }
 
 /** Puts a magic number (HR004) in a constant named by the user, everywhere it appears in the file. */
@@ -80,7 +94,7 @@ export async function extractPartialCommand(options: AnalyzeOptions): Promise<vo
   for (const [fileName, changes] of extraction.editsByFile) {
     changes.forEach((change) => edit.replace(vscode.Uri.file(fileName), toRange(change), change.newText, PREVIEW));
   }
-  await vscode.workspace.applyEdit(edit);
+  await applyUnlessProtected(edit);
 }
 
 /**
@@ -110,5 +124,5 @@ export async function harmonizeNamesCommand(issues: readonly Issue[], document: 
     void vscode.window.showInformationMessage(`HumanReadable: nothing to rename (${reason}).`);
     return;
   }
-  await vscode.workspace.applyEdit(combined);
+  await applyUnlessProtected(combined);
 }

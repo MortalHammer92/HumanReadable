@@ -1,16 +1,20 @@
 import { isTestFile } from "./languages";
 import { withSyntaxTree } from "./parser";
 import { analyzableSource } from "./template";
+import { createCommentedCodeRule } from "./rules/commentedCode";
+import { createComplexConditionRule } from "./rules/complexCondition";
 import { createDeepNestingRule, DEFAULT_MAX_NESTING_DEPTH } from "./rules/deepNesting";
 import { createLongFileRule, DEFAULT_MAX_FILE_LINES } from "./rules/longFile";
 import { createLongFunctionRule, DEFAULT_MAX_FUNCTION_LINES } from "./rules/longFunction";
 import { createMagicNumberRule, DEFAULT_ALLOWED_NUMBERS } from "./rules/magicNumber";
+import { createManyParametersRule, DEFAULT_MAX_PARAMETERS } from "./rules/manyParameters";
 import { createMixedLanguageRule } from "./rules/mixedLanguage";
 import { createNamingStyleRule } from "./rules/namingStyle";
 import { createRedundantCommentRule } from "./rules/redundantComment";
+import { createSilentErrorRule } from "./rules/silentError";
 import { createUnusedNameRule } from "./rules/unusedName";
 import { createVagueNameRule } from "./rules/vagueName";
-import type { StyleProfile } from "./config";
+import { isProtected, type StyleProfile } from "./config";
 import type { Issue, LanguageSpec, Rule } from "./types";
 
 export interface AnalyzeOptions {
@@ -20,6 +24,8 @@ export interface AnalyzeOptions {
   maxFunctionLines?: number;
   /** Maximum number of lines of code in a file before HR007 flags it. */
   maxFileLines?: number;
+  /** How many values a function can need in the right order before HR009 flags it. */
+  maxParameters?: number;
   /** Maximum nesting depth inside a function before HR002 flags it. */
   maxNestingDepth?: number;
   /** Names that HR003 must accept in this project, e.g. ["df"] in a data-science project. */
@@ -28,6 +34,8 @@ export interface AnalyzeOptions {
   allowedNumbers?: number[];
   /** Rules to skip, by id ("HR004") or by name ("magic-number"). */
   disabledRules?: string[];
+  /** Files that are checked but never changed: their issues come without a fix. */
+  protectedFiles?: { directory: string; patterns: string[] };
   /** The project's habits, used by the consistency rules. */
   style?: StyleProfile;
 }
@@ -46,6 +54,10 @@ function createAllRules(options: AnalyzeOptions): Rule[] {
     createRedundantCommentRule(),
     createUnusedNameRule(),
     createLongFileRule(options.maxFileLines ?? DEFAULT_MAX_FILE_LINES),
+    createComplexConditionRule(),
+    createManyParametersRule(options.maxParameters ?? DEFAULT_MAX_PARAMETERS),
+    createCommentedCodeRule(),
+    createSilentErrorRule(),
     createNamingStyleRule(options.style),
     createMixedLanguageRule(options.style),
   ];
@@ -63,7 +75,8 @@ export async function analyzeSource(
 ): Promise<Issue[]> {
   const rules = createRules(options);
   const context = { language, isTestFile: options.fileName ? isTestFile(options.fileName) : false, fileName: options.fileName };
-  return withSyntaxTree(analyzableSource(source, language), language, (root) =>
+  const issues = await withSyntaxTree(analyzableSource(source, language), language, (root) =>
     rules.flatMap((rule) => rule.check(root, context)).sort(byPosition),
   );
+  return isProtected(options.fileName, options) ? issues.map(({ fix: _notOffered, ...issue }) => issue) : issues;
 }

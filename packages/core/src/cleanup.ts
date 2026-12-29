@@ -39,6 +39,8 @@ export interface CleanupInput {
   root: string;
   sourceFiles: readonly SourceFile[];
   otherFiles: readonly OtherFile[];
+  /** Says which files the project protects: they are shown, never removed or changed. */
+  isProtected?(fileName: string): boolean;
 }
 
 // Files a program, a tool or a framework starts from: nothing imports them, yet they are used.
@@ -299,7 +301,8 @@ export async function planCleanup(project: CleanupInput): Promise<CleanupItem[]>
   const functionItems = functions
     .filter(({ name, item }) => (mentioned.nameCounts.get(name) ?? 0) <= 1 && !listedFiles.has(item.fileName))
     .map(({ item }) => item);
-  return [...fileItems, ...functionItems, ...duplicateItems, ...unreferencedData(dataFiles, mentioned.dataNames)];
+  const plan = [...fileItems, ...functionItems, ...duplicateItems, ...unreferencedData(dataFiles, mentioned.dataNames)];
+  return plan.map((item) => (project.isProtected?.(item.fileName) ? { ...item, confidence: "check", reason: `protected by the settings of the project; ${item.reason}` } : item));
 }
 
 export interface CleanupResult {
