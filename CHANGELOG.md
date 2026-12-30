@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0
+## 1.3.1
 - Five languages: English, French, Spanish, German and Italian, for the panel, the warnings, the messages, the commands and the settings. Follows
   VS Code, or the choice at the bottom of the panel (`humanreadable.language`). AI agents and the command line keep working in English.
 - Correct a large project batch by batch: `next` gives the most useful corrections as instructions, `review` compares the code before and
@@ -12,7 +12,8 @@
 - Leaving a folder out, protecting it or accepting a name can be undone right away.
 - New rules: HR012 empty-test, HR013 history-comment, HR014 placeholder-code.
 - The panel follows your changes: the project's score moves while you type, and after each change on the disk, each commit and each change of the
-  settings. The time of the last update is shown.
+  settings. It also looks at the files every few seconds, for the places where the system does not report changes (WSL, network drives). The
+  time of the last update and the version are shown.
 - Reading Swift files no longer stops the program with Node 24 and 25.
 - Fewer false alarms in Rails projects, found on a real one: views that only end with the same closing tags are not repeated HTML any more, and
   migrations, generated schemas and settings (`config.timeout_in = 30.minutes`, `ENV.fetch("PORT", 3000)`) are left alone.

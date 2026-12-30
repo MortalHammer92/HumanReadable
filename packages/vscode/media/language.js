@@ -30,5 +30,5 @@ function languagePicker() {
     return createTag("option", { value: language, selected: language === state.language ? "" : undefined }, name);
   });
   const choose = ({ target }) => send("language", { language: target.value });
-  return options.length > 0 && createTag("footer", { class: "language" }, createTag("select", { "aria-label": say("Language"), onchange: choose }, ...options));
+  return options.length > 0 && createTag("footer", { class: "language" }, createTag("span", { class: "quiet" }, `HumanReadable ${state.version ?? ""}`), createTag("select", { "aria-label": say("Language"), onchange: choose }, ...options));
 }

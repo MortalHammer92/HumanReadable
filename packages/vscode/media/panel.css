@@ -132,5 +132,5 @@ p.quiet { margin: 6px 0; }
 .progress { height: 6px; margin-top: 14px; border-radius: 3px; background: var(--navy-raised); overflow: hidden; }
 .progress i { display: block; height: 100%; border-radius: 3px; background: var(--mint); transition: width 0.3s; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-.language { margin-top: 22px; text-align: right; }
+.language { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 22px; }
 .language select { padding: 3px 6px; border-radius: 6px; border: 1px solid var(--vscode-dropdown-border, var(--line)); background: var(--vscode-dropdown-background, transparent); color: var(--vscode-dropdown-foreground, inherit); font: inherit; font-size: 12px; }

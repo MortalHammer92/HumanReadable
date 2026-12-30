@@ -1,7 +1,7 @@
 // Notices everything that can change the results: files, settings, commits, and what happened while VS Code was in the background.
 import * as vscode from "vscode";
 import { CONFIG_FILE_NAME } from "@humanreadable/core";
-import { supportedFilesPattern } from "./report";
+import { listWorkspaceFiles, supportedFilesPattern } from "./report";
 
 // Changes that never stop, like a program that writes all the time, must not postpone the work forever.
 const MAX_WAIT_MS = 5000;
@@ -14,11 +14,23 @@ function gitChangesPattern(): vscode.RelativePattern[] {
   return folder ? [new vscode.RelativePattern(vscode.Uri.joinPath(folder.uri, ".git"), GIT_CHANGES)] : [];
 }
 
+/** The files that can change the results, for the check of the disk. */
+export async function listWatchedFiles(): Promise<string[]> {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (!folder) {
+    return [];
+  }
+  const { fileNames } = await listWorkspaceFiles(folder, {});
+  const others = [CONFIG_FILE_NAME, ".git/HEAD", ".git/logs/HEAD"].map((name) => vscode.Uri.joinPath(folder.uri, name).fsPath);
+  return [...fileNames, ...others];
+}
+
 /** Calls `onChange` for each change on the disk, which agents write to directly, and `onReturn` when the user comes back to VS Code. */
 export function watchProject(onChange: () => void, onReturn: () => void): vscode.Disposable[] {
   const patterns = [supportedFilesPattern(), `**/${CONFIG_FILE_NAME}`, ...gitChangesPattern()];
   const watchers = patterns.map((pattern) => vscode.workspace.createFileSystemWatcher(pattern));
   return [
+    vscode.workspace.onDidSaveTextDocument(onChange),
     ...watchers.flatMap((watcher) => [watcher, watcher.onDidChange(onChange), watcher.onDidCreate(onChange), watcher.onDidDelete(onChange)]),
     vscode.window.onDidChangeWindowState(({ focused }) => {
       if (focused) {

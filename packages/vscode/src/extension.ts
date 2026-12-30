@@ -317,7 +317,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const analyzer = new ProjectAnalyzer({ wasmFolder, cacheFile: path.join(storage.fsPath, "analysis-cache.json") });
   const configs = new ProjectConfigs();
   const controller = new DiagnosticsController(configs);
-  const panel = new SidePanel(context.extensionUri, controller, analyzer, readUserSettings, path.join(storage.fsPath, "score-history.json"));
+  const { version } = context.extension.packageJSON as { version: string };
+  const panel = new SidePanel(context.extensionUri, version, controller, analyzer, readUserSettings, path.join(storage.fsPath, "score-history.json"));
   context.subscriptions.push(
     controller,
     panel,

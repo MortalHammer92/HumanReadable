@@ -18,6 +18,8 @@ export type ProjectScope = "all" | "changed" | "new";
 
 /** Everything the page draws. A missing part is shown as "not ready yet". */
 export interface PanelState {
+  /** Version of the extension. */
+  version?: string;
   /** When the project was read last, in milliseconds. */
   updatedAt?: number;
   tab?: PanelTab;

@@ -31,7 +31,8 @@ import type { ProjectAnalyzer } from "./projectAnalyzer";
 import { translate, translateMessage } from "./language";
 import { removeChecked } from "./cleanup";
 import { fixChangedFiles, fixProject } from "./projectFixes";
-import { CalmTimer, Refresher, watchProject } from "./projectChanges";
+import { DiskCheck } from "./diskCheck";
+import { CalmTimer, listWatchedFiles, Refresher, watchProject } from "./projectChanges";
 import { listWorkspaceFiles } from "./report";
 
 // Waiting a little after a save lets several quick saves start only one project analysis.
@@ -97,16 +98,23 @@ export class SidePanel implements vscode.Disposable {
   private readonly unsavedFiles = new Set<string>();
   /** The terminal where Claude Code works on what it was given last. */
   private claudeTerminal?: vscode.Terminal;
+  private readonly diskCheck = new DiskCheck({
+    listFiles: listWatchedFiles,
+    isNeeded: () => this.isWatched || this.agentsConnected,
+    onChange: () => this.scheduleProjectRefresh(),
+  });
   private readonly changeTimer = new CalmTimer(() => this.refreshAfterChange());
 
   constructor(
     extensionUri: vscode.Uri,
+    version: string,
     private readonly source: IssueSource,
     private readonly analyzer: ProjectAnalyzer,
     private readonly userSettings: () => AnalyzeOptions,
     private readonly historyFile: string,
   ) {
     this.page = new PanelPage(extensionUri, (request) => void this.answer(request), () => this.showCurrentTab());
+    this.page.update({ version });
     const projectChanged = (): void => this.scheduleProjectRefresh();
     this.subscriptions = [
       vscode.window.registerWebviewViewProvider("humanreadable.panel", this.page),
@@ -205,6 +213,7 @@ export class SidePanel implements vscode.Disposable {
     const folder = workspaceFolder();
     const root = folder.uri.fsPath;
     this.projectOutdated = false;
+    await this.diskCheck.remember();
     const startedAt = Date.now();
     const { fileNames, options, settings } = await listWorkspaceFiles(folder, this.userSettings());
     const report = await this.analyzer.analyze(root, fileNames, options, (done, total) => this.page.update({ projectStatus: { done, total } }));
@@ -534,16 +543,20 @@ export class SidePanel implements vscode.Disposable {
     }
   }
 
+  /** Whether the user looks at results about the whole project. */
+  private get isWatched(): boolean {
+    return this.tab !== "file" && this.page.isVisible;
+  }
+
   private scheduleProjectRefresh(): void {
     this.projectOutdated = true;
     this.cleanupOutdated = true;
     this.guideOutdated = true;
-    const isWatched = this.tab !== "file" && this.page.isVisible;
-    if (!isWatched && !this.agentsConnected) {
+    if (!this.isWatched && !this.agentsConnected) {
       return;
     }
     // The guide and the cleanup are slower, and change little between two saves.
-    const isQuick = isWatched && this.tab === "project";
+    const isQuick = this.isWatched && this.tab === "project";
     this.changeTimer.ask(isQuick ? SAVE_REFRESH_DELAY_MS : Math.max(SAVE_REFRESH_DELAY_MS, this.lastAnalysisMs * REST_PER_WORK));
   }
 
@@ -556,6 +569,7 @@ export class SidePanel implements vscode.Disposable {
 
   dispose(): void {
     this.changeTimer.dispose();
+    this.diskCheck.dispose();
     this.subscriptions.forEach((subscription) => subscription.dispose());
   }
 }
